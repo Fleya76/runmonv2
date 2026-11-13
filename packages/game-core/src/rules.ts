@@ -1,0 +1,72 @@
+/**
+ * Constantes d'équilibrage. Toute modification qui change un résultat de jeu
+ * (XP, stats, drops, combats) incrémente `RULES_VERSION` : la version est
+ * stockée avec chaque activité et chaque combat pour pouvoir rejouer ou
+ * expliquer un résultat passé avec les règles de l'époque.
+ */
+export const RULES_VERSION = 1;
+
+export const RULES = {
+  /** Niveau maximal d'une créature (specs 3.2). */
+  maxLevel: 50,
+  /** XP (mètres) pour passer du niveau n à n+1 : `xpBase × n^xpExponent`. */
+  xpBase: 500,
+  xpExponent: 1.25,
+  /** Croissance des stats par niveau : `base × (1 + statGrowthPerLevel × (niveau − 1))`. */
+  statGrowthPerLevel: 0.04,
+
+  /** Plafond d'XP comptabilisée par joueur et par jour (anti-triche, specs 5.5). */
+  dailyXpCapM: 60_000,
+  /**
+   * Part de l'XP d'une sortie de marche. Question ouverte des specs (100 % ou 70 %) :
+   * 100 % par défaut, pour ne pas pénaliser le persona « débutant / marcheur ».
+   */
+  walkXpFactor: 1,
+  /** Part de l'XP d'une sortie partagée entre les autres membres de l'équipe (specs 3.5). */
+  teamShareFactor: 0.25,
+
+  team: { max: 5 },
+  reserve: { max: 30 },
+
+  track: {
+    /** Au-delà, un segment n'a pas été parcouru à pied (specs 5.5). */
+    maxSpeedKmh: 25,
+    /** Saut GPS : plus de `jumpDistanceM` en moins de `jumpWindowS` secondes. */
+    jumpDistanceM: 100,
+    jumpWindowS: 5,
+    /** Points moins précis que cela ignorés (précision horizontale annoncée par le GPS). */
+    maxAccuracyM: 50,
+    /** Hystérésis du dénivelé : filtre le bruit de l'altitude GPS. */
+    elevationHysteresisM: 3,
+    /** Part de distance rejetée au-delà de laquelle l'activité entière est refusée (vélo, voiture). */
+    maxRejectedShare: 0.5,
+  },
+
+  drop: {
+    /** Distance minimale pour qu'une rencontre soit possible. */
+    minDistanceM: 1_000,
+    baseChance: 0.3,
+    chancePerKm: 0.04,
+    maxBaseChance: 0.9,
+    /** +2 % par semaine de streak, plafonné à +20 % (specs 6.4). */
+    streakBonusPerWeek: 0.02,
+    maxStreakBonus: 0.2,
+  },
+
+  categories: {
+    /** « Forte chaleur ». */
+    heatMinTemperatureC: 28,
+    /** « Vent fort ». */
+    windMinKmh: 30,
+    /** Sortie de nuit : de 21 h à 6 h, heure locale. */
+    nightStartHour: 21,
+    nightEndHour: 6,
+    /** Terrain accidenté : D+ absolu, ou D+ par kilomètre. */
+    roughMinElevationGainM: 150,
+    roughMinElevationPerKm: 20,
+    /** Endurance : sortie de plus de 15 km. */
+    enduranceMinDistanceM: 15_000,
+    /** Sortie « en ligne » : arrivée à au moins cette part de la distance du départ. */
+    linearMinStartEndShare: 0.4,
+  },
+} as const;

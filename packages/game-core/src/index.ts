@@ -1,0 +1,13 @@
+// Règles du jeu RunMon : TypeScript pur, sans I/O, partagé par l'API (qui fait
+// autorité) et les clients (qui affichent et rejouent). Tout aléa passe par `Rng`.
+export * from './activity/run-context.js';
+export * from './activity/track.js';
+export * from './creature.js';
+export * from './drops.js';
+export * from './elements.js';
+export * from './rng.js';
+export * from './rules.js';
+export * from './species.js';
+export * from './stats.js';
+export * from './training.js';
+export * from './xp.js';
