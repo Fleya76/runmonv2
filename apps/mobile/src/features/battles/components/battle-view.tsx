@@ -1,21 +1,19 @@
 import { ApiError } from '@runmon/api-client';
 import type { Battle, BattleActionDto, BattleSide } from '@runmon/contracts';
-import { findMove, STATUS_RULES } from '@runmon/game-core';
+import { findMove } from '@runmon/game-core';
 import { useRouter } from 'expo-router';
 import { Alert, View } from 'react-native';
-import { CreatureAvatar, speciesInfo } from '@/features/creatures';
+import { speciesInfo } from '@/features/creatures';
 import { DropCard, usePendingDrops } from '@/features/drops';
 import { Banner } from '@/shared/components/banner';
-import { Pill } from '@/shared/components/pill';
-import { ProgressBar } from '@/shared/components/progress-bar';
 import { QueryState } from '@/shared/components/query-state';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
 import { describeApiError } from '@/shared/lib/form-errors';
 import { useBattle, usePlayTurn } from '../battle-queries';
 import { fighterName, lastTurnLines, RESULT_MESSAGES } from '../battle-text';
-
-const STAGE_LABELS = { atk: 'ATQ', def: 'DEF', spd: 'VIT' } as const;
+import { type BattlePlayback, useBattlePlayback } from '../use-battle-playback';
+import { FighterPanel } from './fighter-panel';
 
 const PLAY_ERRORS: Partial<Record<string, string>> = {
   BATTLE_NOT_ENOUGH_BREATH: 'Pas assez de Souffle pour cette capacité.',
@@ -36,46 +34,6 @@ export function BattleView({ battleId }: { battleId: string }) {
     );
   }
   return <BattleContent battle={data} />;
-}
-
-function FighterPanel({ battle, side }: { battle: Battle; side: BattleSide }) {
-  const team = battle.sides[side];
-  const fighter = team.fighters[team.active];
-  if (!fighter) return null;
-  const name = fighterName(battle, side, team.active);
-  const stages = (['atk', 'def', 'spd'] as const).filter((stat) => fighter.stages[stat] !== 0);
-  return (
-    <View
-      accessible
-      accessibilityLabel={`${name}, niveau ${fighter.level}, ${fighter.hp} PV sur ${fighter.maxHp}, Souffle ${fighter.breath} sur ${fighter.maxBreath}`}
-      className="bg-card border-border gap-3 rounded-xl border p-4"
-    >
-      <View className="flex-row items-center gap-3">
-        <CreatureAvatar speciesId={fighter.speciesId} />
-        <View className="flex-1">
-          <Text className="font-bold">{name}</Text>
-          <Text variant="muted">{`Niv. ${fighter.level}`}</Text>
-        </View>
-      </View>
-      <ProgressBar value={fighter.hp / fighter.maxHp} label={`PV de ${name}`} />
-      <Text variant="muted">
-        {`${fighter.hp} / ${fighter.maxHp} PV · Souffle ${fighter.breath} / ${fighter.maxBreath}`}
-      </Text>
-      {fighter.status || stages.length > 0 ? (
-        <View className="flex-row flex-wrap gap-2">
-          {fighter.status ? (
-            <Pill tone="primary" label={STATUS_RULES[fighter.status.kind].label} />
-          ) : null}
-          {stages.map((stat) => (
-            <Pill
-              key={stat}
-              label={`${STAGE_LABELS[stat]} ${fighter.stages[stat] > 0 ? '+' : ''}${fighter.stages[stat]}`}
-            />
-          ))}
-        </View>
-      ) : null}
-    </View>
-  );
 }
 
 function Actions({ battle }: { battle: Battle }) {
@@ -179,24 +137,70 @@ function Result({ battle }: { battle: Battle }) {
   );
 }
 
+/** Lignes affichées pendant un long rejeu (« Auto ») : les dernières seulement. */
+const MAX_PLAYBACK_LINES = 5;
+
+function AnimatedFighter({
+  battle,
+  playback,
+  side,
+}: {
+  battle: Battle;
+  playback: BattlePlayback;
+  side: BattleSide;
+}) {
+  const team = playback.snapshot[side];
+  const fighter = team.fighters[team.active];
+  if (!fighter) return null;
+  const { frame } = playback;
+  const effect = frame?.effect?.side === side ? frame.effect : null;
+  const callout = frame?.callout?.side === side ? frame.callout : null;
+  return (
+    <FighterPanel
+      side={side}
+      name={fighterName(battle, side, team.active)}
+      fighter={fighter}
+      effectKind={effect?.kind ?? null}
+      effectKey={effect ? (frame?.eventIndex ?? null) : null}
+      callout={callout && frame ? { text: callout.text, key: frame.eventIndex } : null}
+    />
+  );
+}
+
 function BattleContent({ battle }: { battle: Battle }) {
-  const lines = lastTurnLines(battle);
+  const playback = useBattlePlayback(battle);
+  const lines = playback.lines?.slice(-MAX_PLAYBACK_LINES) ?? lastTurnLines(battle);
   const active = battle.status === 'active';
   return (
     <View className="gap-4">
-      <FighterPanel battle={battle} side="b" />
-      <FighterPanel battle={battle} side="a" />
+      <AnimatedFighter battle={battle} playback={playback} side="b" />
+      <AnimatedFighter battle={battle} playback={playback} side="a" />
       <View accessibilityLiveRegion="polite" className="bg-muted min-h-20 gap-1 rounded-lg p-3">
         {lines.length > 0 ? (
-          lines.map((line, index) => <Text key={`${battle.step}-${index}`}>{line}</Text>)
+          lines.map((line, index) => (
+            <Text
+              key={`${battle.step}-${index}`}
+              className={index === lines.length - 1 ? 'font-medium' : 'text-muted-foreground'}
+            >
+              {line}
+            </Text>
+          ))
         ) : (
           <Text variant="muted">
             {`${fighterName(battle, 'b', 0)} vous barre la route. Que faites-vous ?`}
           </Text>
         )}
       </View>
-      {active && battle.expecting === 'action' ? <Actions battle={battle} /> : null}
-      {active ? null : <Result battle={battle} />}
+      {playback.playing ? (
+        <Button variant="ghost" onPress={playback.skip}>
+          <Text>Passer</Text>
+        </Button>
+      ) : (
+        <>
+          {active && battle.expecting === 'action' ? <Actions battle={battle} /> : null}
+          {active ? null : <Result battle={battle} />}
+        </>
+      )}
     </View>
   );
 }
