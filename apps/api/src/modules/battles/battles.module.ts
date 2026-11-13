@@ -9,5 +9,6 @@ import { BattlesController } from './presentation/battles.controller.js';
   imports: [ActivitiesModule, CreaturesModule],
   controllers: [BattlesController],
   providers: [BattlesService, BattlesRepository],
+  exports: [BattlesService],
 })
 export class BattlesModule {}

@@ -29,6 +29,10 @@ model User {
   activities          Activity[]
   drops               Drop[]
   battles             Battle[]
+  zones               Zone[]
+  cells               Cell[]
+  siegesAttacked      Siege[]              @relation("SiegeAttacker")
+  siegesDefended      Siege[]              @relation("SiegeDefender")
 
   @@map("users")
 }
@@ -135,8 +139,9 @@ model Creature {
   createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  owner User  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   drop  Drop?
+  zones Zone[]
 
   @@index([ownerId, location])
   @@map("creatures")
@@ -194,8 +199,9 @@ model Activity {
   result         Json
   createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  owner User  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  drop  Drop?
+  owner  User    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  drop   Drop?
+  sieges Siege[]
 
   @@unique([ownerId, source, externalId])
   @@index([ownerId, id(sort: Desc)])
@@ -236,6 +242,7 @@ model Drop {
 
 enum BattleMode {
   wild
+  siege
 
   @@map("battle_mode")
 }
@@ -247,44 +254,135 @@ enum BattleStatus {
   @@map("battle_status")
 }
 
+/// Rencontre : `captured`, `escaped`, `lost`, `fled`. Siège (attaquant) : `won`, `lost`, `fled`.
 enum BattleResult {
   captured
   escaped
   lost
   fled
+  won
 
   @@map("battle_result")
 }
 
 /// Combat (specs 4) : la graine, les équipes de départ et les actions jouées suffisent à
 /// rejouer le combat à l'identique avec `@runmon/game-core` ; l'état n'est donc pas stocké.
-/// CHECK (migration) : `step` positif ; un combat terminé a un résultat et une date de fin.
+/// CHECK (migration) : `step` positif ; un combat terminé a un résultat et une date de fin ;
+/// une seule origine (rencontre ou siège).
 model Battle {
-  id           String        @id @default(uuid(7)) @db.Uuid
-  ownerId      String        @map("owner_id") @db.Uuid
-  mode         BattleMode
-  dropId       String?       @unique @map("drop_id") @db.Uuid
-  status       BattleStatus  @default(active)
+  id              String        @id @default(uuid(7)) @db.Uuid
+  ownerId         String        @map("owner_id") @db.Uuid
+  mode            BattleMode
+  dropId          String?       @unique @map("drop_id") @db.Uuid
+  siegeId         String?       @unique @map("siege_id") @db.Uuid
+  /// Profil d'IA de l'adversaire, pour choisir ses actions aux tours suivants.
+  opponentProfile AiProfile     @default(aggressive) @map("opponent_profile")
+  status          BattleStatus  @default(active)
   /// Tirée par le serveur au départ ; jamais choisie par le client.
-  seed         Int
-  rulesVersion Int           @map("rules_version")
-  clearSky     Boolean       @default(false) @map("clear_sky")
+  seed            Int
+  rulesVersion    Int           @map("rules_version")
+  clearSky        Boolean       @default(false) @map("clear_sky")
   /// Équipes au départ (`BattleTeamInput` de game-core), figées pour le rejeu.
-  teams        Json
+  teams           Json
   /// Actions jouées, dans l'ordre (`TurnActions[]` de game-core).
-  turns        Json          @default("[]")
+  turns           Json          @default("[]")
   /// Nombre d'actions jouées (longueur de `turns`), pour l'idempotence des actions.
-  step         Int           @default(0)
-  result       BattleResult?
+  step            Int           @default(0)
+  result          BattleResult?
   /// Au-delà, le combat se termine en combat rapide.
-  expiresAt    DateTime?     @map("expires_at") @db.Timestamptz(3)
-  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
-  finishedAt   DateTime?     @map("finished_at") @db.Timestamptz(3)
+  expiresAt       DateTime?     @map("expires_at") @db.Timestamptz(3)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  finishedAt      DateTime?     @map("finished_at") @db.Timestamptz(3)
 
-  owner User  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  drop  Drop? @relation(fields: [dropId], references: [id], onDelete: Cascade)
+  owner User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  drop  Drop?  @relation(fields: [dropId], references: [id], onDelete: Cascade)
+  siege Siege? @relation(fields: [siegeId], references: [id], onDelete: Cascade)
 
   @@index([ownerId, status])
   @@map("battles")
+}
+
+enum AiProfile {
+  aggressive
+  attrition
+  counter
+
+  @@map("ai_profile")
+}
+
+/// Zone (specs 5.1) : groupe de cellules contiguës d'un même joueur, défendu par une créature.
+/// Recalculée après chaque changement de cellules ; la plus grande partie garde l'identifiant.
+model Zone {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  ownerId            String    @map("owner_id") @db.Uuid
+  /// `null` : zone non défendue, ses cellules se prennent sans combat.
+  defenderCreatureId String?   @map("defender_creature_id") @db.Uuid
+  aiProfile          AiProfile @default(aggressive) @map("ai_profile")
+  shieldUntil        DateTime? @map("shield_until") @db.Timestamptz(3)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  owner    User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  defender Creature? @relation(fields: [defenderCreatureId], references: [id], onDelete: SetNull)
+  cells    Cell[]
+  sieges   Siege[]
+
+  @@index([ownerId])
+  @@map("zones")
+}
+
+/// Cellule H3 (résolution 9) détenue par un joueur. Une cellule sans ligne est neutre ; une
+/// cellule non recourue depuis 30 jours (`last_run_at`) est traitée comme neutre.
+model Cell {
+  /// Index H3 en hexadécimal. CHECK (migration) : `last_run_at` ≥ `captured_at`.
+  h3         String   @id
+  ownerId    String   @map("owner_id") @db.Uuid
+  /// `null` le temps d'un recalcul des zones, dans la même transaction.
+  zoneId     String?  @map("zone_id") @db.Uuid
+  capturedAt DateTime @map("captured_at") @db.Timestamptz(3)
+  lastRunAt  DateTime @map("last_run_at") @db.Timestamptz(3)
+
+  owner User  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  zone  Zone? @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId])
+  @@index([zoneId])
+  @@map("cells")
+}
+
+enum SiegeStatus {
+  pending
+  won
+  lost
+
+  @@map("siege_status")
+}
+
+/// Siège (specs 5.2) : déclenché par une sortie qui traverse au moins 30 % d'une zone ennemie
+/// défendue. L'attaquant a 24 h pour le jouer, sinon il se règle en combat rapide.
+/// CHECK (migration) : un siège réglé a une date de règlement, un siège en attente n'en a pas.
+model Siege {
+  id         String      @id @default(uuid(7)) @db.Uuid
+  zoneId     String?     @map("zone_id") @db.Uuid
+  attackerId String      @map("attacker_id") @db.Uuid
+  defenderId String      @map("defender_id") @db.Uuid
+  activityId String      @map("activity_id") @db.Uuid
+  /// Cellules de la zone traversées par la sortie : l'enjeu du siège.
+  cells      String[]
+  status     SiegeStatus @default(pending)
+  expiresAt  DateTime    @map("expires_at") @db.Timestamptz(3)
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  resolvedAt DateTime?   @map("resolved_at") @db.Timestamptz(3)
+
+  zone     Zone?    @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+  attacker User     @relation("SiegeAttacker", fields: [attackerId], references: [id], onDelete: Cascade)
+  defender User     @relation("SiegeDefender", fields: [defenderId], references: [id], onDelete: Cascade)
+  activity Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  battle   Battle?
+
+  @@index([attackerId, status])
+  @@index([defenderId, createdAt(sort: Desc)])
+  @@index([zoneId, attackerId, createdAt])
+  @@map("sieges")
 }

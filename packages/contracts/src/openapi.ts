@@ -5,6 +5,7 @@ import { registerBattlePaths } from './battles/openapi.js';
 import { registerCreaturePaths } from './creatures/openapi.js';
 import { registerHealthPaths } from './health/openapi.js';
 import { registerProjectPaths } from './projects/openapi.js';
+import { registerTerritoryPaths } from './territories/openapi.js';
 
 export type OpenApiDocument = ReturnType<OpenApiGeneratorV31['generateDocument']>;
 type DocumentConfig = Parameters<OpenApiGeneratorV31['generateDocument']>[0];
@@ -22,6 +23,7 @@ export function buildOpenApiDocument(): OpenApiDocument {
   registerCreaturePaths(registry);
   registerActivityPaths(registry);
   registerBattlePaths(registry);
+  registerTerritoryPaths(registry);
 
   const config: DocumentConfig = {
     openapi: '3.1.0',

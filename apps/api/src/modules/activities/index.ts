@@ -1,5 +1,10 @@
 export { ActivitiesModule } from './activities.module.js';
 export {
+  type AcceptedRun,
+  type AcceptedRunHook,
+  ActivitiesService,
+} from './application/activities.service.js';
+export {
   ActivitiesRepository,
   type DropRecord,
   OPEN_DROP_STATUSES,

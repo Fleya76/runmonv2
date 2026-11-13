@@ -39,6 +39,14 @@ const dateFormat = new Intl.DateTimeFormat('fr-FR', {
   minute: '2-digit',
 });
 
+/** Temps restant avant une échéance, arrondi : « 5 h », « 40 min », « moins d’une minute ». */
+export function formatTimeLeft(untilIso: string, now = Date.now()): string {
+  const minutes = Math.floor((Date.parse(untilIso) - now) / 60_000);
+  if (minutes < 1) return 'moins d’une minute';
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} h`;
+}
+
 export function formatDateTime(iso: string): string {
   return dateFormat.format(new Date(iso));
 }

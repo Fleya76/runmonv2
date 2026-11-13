@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { creatureGainSchema, type CreatureGainDto } from '@runmon/contracts';
+import {
+  creatureGainSchema,
+  type CreatureGainDto,
+  type TerritoryOutcome,
+  territoryOutcomeSchema,
+} from '@runmon/contracts';
 import { z } from 'zod';
 import { PrismaService } from '../../../common/database/prisma.service.js';
 import {
@@ -37,6 +42,23 @@ const storedResultSchema = z.object({ gains: z.array(creatureGainSchema) });
 export function storedGains(record: Activity): CreatureGainDto[] {
   const parsed = storedResultSchema.safeParse(record.result);
   return parsed.success ? parsed.data.gains : [];
+}
+
+export const EMPTY_TERRITORY: TerritoryOutcome = {
+  capturedCells: 0,
+  refreshedCells: 0,
+  takenCells: 0,
+  sieges: [],
+};
+
+/**
+ * Ce que la sortie a changé sur la carte, au moment de son envoi : un renvoi
+ * de la même sortie redonne le même résultat. L'état actuel des sièges se lit
+ * dans `GET /sieges`.
+ */
+export function storedTerritory(record: Activity): TerritoryOutcome {
+  const parsed = z.object({ territory: territoryOutcomeSchema }).safeParse(record.result);
+  return parsed.success ? parsed.data.territory : EMPTY_TERRITORY;
 }
 
 export interface NewActivity {
@@ -196,6 +218,24 @@ export class ActivitiesRepository {
 
   createDrop(tx: Prisma.TransactionClient, ownerId: string, activityId: string, speciesId: string) {
     return tx.drop.create({ data: { ownerId, activityId, speciesId }, include: dropInclude });
+  }
+
+  /** Ajoute le résultat de la carte au résultat stocké de la sortie. */
+  async saveTerritory(
+    tx: Prisma.TransactionClient,
+    activity: Activity,
+    gains: CreatureGainDto[],
+    territory: TerritoryOutcome,
+  ): Promise<Prisma.JsonValue> {
+    const result = {
+      gains: gains.map((gain) => ({ ...gain, trainingPoints: { ...gain.trainingPoints } })),
+      territory: {
+        ...territory,
+        sieges: territory.sieges.map((siege) => ({ ...siege, center: { ...siege.center } })),
+      },
+    };
+    await tx.activity.update({ where: { id: activity.id }, data: { result } });
+    return result;
   }
 
   listDrops(ownerId: string, statuses: DropStatus[]) {

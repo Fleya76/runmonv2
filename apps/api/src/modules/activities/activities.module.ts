@@ -27,6 +27,6 @@ import { ActivitiesController, DropsController } from './presentation/activities
           : new NoWeatherProvider(),
     },
   ],
-  exports: [ActivitiesRepository],
+  exports: [ActivitiesRepository, ActivitiesService],
 })
 export class ActivitiesModule {}

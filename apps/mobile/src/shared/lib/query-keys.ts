@@ -14,4 +14,8 @@ export const gameKeys = {
   drops: ['drops'] as const,
   battles: ['battles'] as const,
   battle: (id: string) => [...gameKeys.battles, id] as const,
+  territory: ['territory'] as const,
+  territoryCells: (box: string) => [...gameKeys.territory, 'cells', box] as const,
+  zones: () => [...gameKeys.territory, 'zones'] as const,
+  sieges: () => [...gameKeys.territory, 'sieges'] as const,
 };

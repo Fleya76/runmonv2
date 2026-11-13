@@ -14,11 +14,12 @@ export function moveName(moveId: string): string {
   return findMove(moveId)?.name ?? moveId;
 }
 
-/** Nom affiché d'une créature du combat ; la créature adverse est « sauvage ». */
+/** Nom affiché d'une créature du combat ; l'adversaire est « sauvage » ou « défenseur ». */
 export function fighterName(battle: Battle, side: BattleSide, index: number): string {
   const fighter = battle.sides[side].fighters[index];
   const name = fighter ? (findSpecies(fighter.speciesId)?.name ?? fighter.speciesId) : '?';
-  return side === 'b' ? `${name} sauvage` : name;
+  if (side === 'a') return name;
+  return battle.mode === 'siege' ? `${name} (défenseur)` : `${name} sauvage`;
 }
 
 function percent(value: number): string {
@@ -89,9 +90,30 @@ export function lastTurnLines(battle: Battle): string[] {
     .filter((line) => line !== null);
 }
 
-export const RESULT_MESSAGES = {
+const WILD_RESULTS = {
   captured: (name: string) => `${name} est capturé !`,
   escaped: (name: string) => `${name} est vaincu, mais s’échappe avant la capture.`,
   lost: (name: string) => `${name} l’emporte et s’enfuit. L’XP de votre sortie est conservée.`,
   fled: (name: string) => `Vous avez pris la fuite : ${name} est parti.`,
+  won: (name: string) => `${name} est vaincu.`,
 } as const;
+
+const SIEGE_RESULTS = {
+  won: () => 'Victoire : les cellules traversées sont à vous !',
+  lost: (name: string) => `${name} tient bon : la zone est protégée pendant 6 h.`,
+  fled: () => 'Vous avez abandonné le siège : la zone reste à son défenseur.',
+  captured: () => 'Siège terminé.',
+  escaped: () => 'Siège terminé.',
+} as const;
+
+/** Phrase de fin de combat, selon le mode et l'issue ; `null` tant qu'il continue. */
+export function resultMessage(battle: Battle, opponentName: string): string | null {
+  if (!battle.result) return null;
+  const messages = battle.mode === 'siege' ? SIEGE_RESULTS : WILD_RESULTS;
+  return messages[battle.result](opponentName);
+}
+
+/** Issue favorable au joueur (ton de la bannière de fin). */
+export function isVictory(battle: Battle): boolean {
+  return battle.result === 'captured' || battle.result === 'won';
+}

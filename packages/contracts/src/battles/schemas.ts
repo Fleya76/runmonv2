@@ -12,7 +12,7 @@ export const BattleErrorCode = {
   NoActiveCreature: 'BATTLE_NO_ACTIVE_CREATURE',
 } as const;
 
-/** Camp `a` : le joueur ; camp `b` : son adversaire (la créature sauvage). */
+/** Camp `a` : le joueur ; camp `b` : son adversaire (créature sauvage ou défenseur). */
 export const battleSideSchema = z.enum(['a', 'b']).meta({ id: 'BattleSide' });
 export const statusKindSchema = z.enum(STATUS_KINDS).meta({ id: 'StatusKind' });
 const stageStatSchema = z.enum(['atk', 'def', 'spd']);
@@ -114,19 +114,21 @@ export const battleEventSchema = z
   .meta({ id: 'BattleEvent' });
 
 /**
- * Issue d'une rencontre sauvage pour le joueur : capturée, échappée (combat
- * gagné, capture ratée), perdue, ou fuite du joueur.
+ * Issue pour le joueur. Rencontre : capturée, échappée (combat gagné, capture
+ * ratée), perdue, ou fuite. Siège : gagné (cellules prises), perdu, ou fuite.
  */
-export const wildResultSchema = z
-  .enum(['captured', 'escaped', 'lost', 'fled'])
-  .meta({ id: 'WildResult' });
+export const battleResultSchema = z
+  .enum(['captured', 'escaped', 'lost', 'fled', 'won'])
+  .meta({ id: 'BattleResult' });
 
 export const battleSchema = z
   .object({
     id: z.uuid(),
-    mode: z.enum(['wild']),
-    /** Rencontre à l'origine du combat. */
+    mode: z.enum(['wild', 'siege']),
+    /** Rencontre à l'origine du combat (mode `wild`). */
     dropId: z.uuid().nullable(),
+    /** Siège à l'origine du combat (mode `siege`). */
+    siegeId: z.uuid().nullable(),
     status: z.enum(['active', 'finished']),
     /** Nombre d'actions jouées : à renvoyer avec la prochaine action. */
     step: z.number().int(),
@@ -135,9 +137,9 @@ export const battleSchema = z
     /** Ce que le serveur attend du joueur : une action, un remplacement, ou rien. */
     expecting: z.enum(['action', 'replace']).nullable(),
     sides: z.object({ a: battleTeamSchema, b: battleTeamSchema }),
-    /** Chance de réussir une capture maintenant (0 à 1). */
+    /** Chance de réussir une capture maintenant (0 à 1) ; 0 hors rencontre. */
     captureChance: z.number(),
-    result: nullable(wildResultSchema),
+    result: nullable(battleResultSchema),
     events: z.array(battleEventSchema),
     /** Sans action d'ici là, le combat se termine en combat rapide. */
     expiresAt: z.iso.datetime().nullable(),
@@ -174,7 +176,7 @@ export const battleIdParamsSchema = z.object({ battleId: z.uuid() });
 export type BattleSide = z.infer<typeof battleSideSchema>;
 export type BattleFighterDto = z.infer<typeof battleFighterSchema>;
 export type BattleEventDto = z.infer<typeof battleEventSchema>;
-export type WildResultDto = z.infer<typeof wildResultSchema>;
+export type BattleResultDto = z.infer<typeof battleResultSchema>;
 export type Battle = z.infer<typeof battleSchema>;
 export type BattleActionDto = z.infer<typeof battleActionSchema>;
 export type BattleTurnRequest = z.infer<typeof battleTurnRequestSchema>;

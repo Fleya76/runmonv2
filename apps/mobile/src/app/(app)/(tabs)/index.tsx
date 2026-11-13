@@ -7,6 +7,7 @@ import { useAuth, useCurrentUser } from '@/features/auth';
 import { ActiveCreature } from '@/features/creatures';
 import { PendingDrops } from '@/features/drops';
 import { PlayerSummary, usePlayer } from '@/features/player';
+import { SiegesToPlay } from '@/features/territory';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
 import { useColors } from '@/shared/lib/theme';
@@ -55,6 +56,7 @@ export default function HomeScreen() {
       </Button>
 
       <PendingDrops />
+      <SiegesToPlay />
 
       <Button
         variant="ghost"

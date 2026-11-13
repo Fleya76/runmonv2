@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { straightTrack } from '../test-fixtures.js';
-import { creditableXp, isLinearTrack, summarizeTrack, timeOverlapRatio } from './track.js';
+import {
+  creditableXp,
+  isLinearTrack,
+  summarizeTrack,
+  timeOverlapRatio,
+  validSegments,
+} from './track.js';
 
 describe('summarizeTrack (anti-triche, specs 5.5)', () => {
   it('mesure un footing à 10 km/h', () => {
@@ -118,5 +124,18 @@ describe('creditableXp', () => {
     expect(
       creditableXp({ validDistanceM: 5_000, kind: 'run', alreadyCreditedTodayM: 60_000 }),
     ).toBe(0);
+  });
+});
+
+describe('validSegments', () => {
+  it('ne garde que les segments qui comptent, avec leur longueur', () => {
+    const walk = straightTrack({ points: 11, speedKmh: 10, stepS: 5 });
+    const segments = validSegments(walk);
+    expect(segments).toHaveLength(10);
+    const total = segments.reduce((sum, segment) => sum + segment.distanceM, 0);
+    expect(total).toBeCloseTo(summarizeTrack(walk).validDistanceM, -1);
+
+    const car = straightTrack({ points: 11, speedKmh: 60, stepS: 5 });
+    expect(validSegments(car)).toEqual([]);
   });
 });

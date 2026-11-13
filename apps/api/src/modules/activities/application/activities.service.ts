@@ -3,10 +3,13 @@ import { Injectable } from '@nestjs/common';
 import {
   ActivityErrorCode,
   type CreateActivityRequest,
+  type TerritoryOutcome,
+  type TrackPointDto,
   type ListActivitiesQuery,
 } from '@runmon/contracts';
 import { cleanTrack, encodePolyline, RULES_VERSION, summarizeTrack } from '@runmon/game-core';
 import { AppError } from '../../../common/errors/app-error.js';
+import type { Prisma } from '../../../generated/prisma/client.js';
 import { CreaturesRepository, playerNotOnboarded, toCreatureState } from '../../creatures/index.js';
 import {
   approximateUtcOffsetSeconds,
@@ -25,8 +28,28 @@ import { WeatherProvider } from '../infrastructure/weather.provider.js';
  * (distance, dénivelé, météo, XP, PE, rencontre). Le client n'envoie jamais
  * de résultat.
  */
+/** Sortie acceptée, telle que la reçoit un point d'extension (la carte). */
+export interface AcceptedRun {
+  ownerId: string;
+  activityId: string;
+  points: readonly TrackPointDto[];
+  now: Date;
+}
+
+export type AcceptedRunHook = (
+  tx: Prisma.TransactionClient,
+  run: AcceptedRun,
+) => Promise<TerritoryOutcome>;
+
 @Injectable()
 export class ActivitiesService {
+  private acceptedRunHook: AcceptedRunHook | null = null;
+
+  /** La carte s'enregistre ici : ce module ne dépend pas des territoires. */
+  onAcceptedRun(hook: AcceptedRunHook): void {
+    this.acceptedRunHook = hook;
+  }
+
   constructor(
     private readonly activities: ActivitiesRepository,
     private readonly creatures: CreaturesRepository,
@@ -104,7 +127,15 @@ export class ActivitiesService {
         const drop = outcome.dropSpeciesId
           ? await this.activities.createDrop(tx, ownerId, activity.id, outcome.dropSpeciesId)
           : null;
-        return { ...activity, drop };
+        if (outcome.status !== 'accepted' || !this.acceptedRunHook) return { ...activity, drop };
+        const territory = await this.acceptedRunHook(tx, {
+          ownerId,
+          activityId: activity.id,
+          points: request.points,
+          now: new Date(),
+        });
+        const result = await this.activities.saveTerritory(tx, activity, outcome.gains, territory);
+        return { ...activity, result, drop };
       });
     } catch (error) {
       if (error instanceof ActivityAlreadyRecordedError) {

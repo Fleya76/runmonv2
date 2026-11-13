@@ -830,12 +830,16 @@
                 "type": "null"
               }
             ]
+          },
+          "territory": {
+            "$ref": "#/components/schemas/TerritoryOutcome"
           }
         },
         "required": [
           "activity",
           "gains",
-          "drop"
+          "drop",
+          "territory"
         ]
       },
       "Activity": {
@@ -1064,6 +1068,125 @@
           "fled"
         ]
       },
+      "TerritoryOutcome": {
+        "type": "object",
+        "properties": {
+          "capturedCells": {
+            "type": "integer"
+          },
+          "refreshedCells": {
+            "type": "integer"
+          },
+          "takenCells": {
+            "type": "integer"
+          },
+          "sieges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Siege"
+            }
+          }
+        },
+        "required": [
+          "capturedCells",
+          "refreshedCells",
+          "takenCells",
+          "sieges"
+        ]
+      },
+      "Siege": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "attacker",
+              "defender"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/SiegeStatus"
+          },
+          "zoneId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "cellCount": {
+            "type": "integer"
+          },
+          "center": {
+            "$ref": "#/components/schemas/LatLon"
+          },
+          "battleId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resolvedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "status",
+          "zoneId",
+          "cellCount",
+          "center",
+          "battleId",
+          "expiresAt",
+          "createdAt",
+          "resolvedAt"
+        ]
+      },
+      "SiegeStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "won",
+          "lost"
+        ]
+      },
+      "LatLon": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lon": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          }
+        },
+        "required": [
+          "lat",
+          "lon"
+        ]
+      },
       "CreateActivityRequest": {
         "type": "object",
         "properties": {
@@ -1212,10 +1335,18 @@
           "mode": {
             "type": "string",
             "enum": [
-              "wild"
+              "wild",
+              "siege"
             ]
           },
           "dropId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "siegeId": {
             "type": [
               "string",
               "null"
@@ -1267,7 +1398,7 @@
           "result": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/WildResult"
+                "$ref": "#/components/schemas/BattleResult"
               },
               {
                 "type": "null"
@@ -1303,6 +1434,7 @@
           "id",
           "mode",
           "dropId",
+          "siegeId",
           "status",
           "step",
           "turn",
@@ -1428,13 +1560,14 @@
           "soaked"
         ]
       },
-      "WildResult": {
+      "BattleResult": {
         "type": "string",
         "enum": [
           "captured",
           "escaped",
           "lost",
-          "fled"
+          "fled",
+          "won"
         ]
       },
       "BattleEvent": {
@@ -2035,6 +2168,162 @@
               "kind"
             ]
           }
+        ]
+      },
+      "TerritoryCellsResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TerritoryCell"
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "truncated"
+        ]
+      },
+      "TerritoryCell": {
+        "type": "object",
+        "properties": {
+          "h3": {
+            "type": "string"
+          },
+          "boundary": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LatLon"
+            }
+          },
+          "owner": {
+            "type": "string",
+            "enum": [
+              "mine",
+              "rival"
+            ]
+          },
+          "zoneId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "shielded": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "h3",
+          "boundary",
+          "owner",
+          "zoneId",
+          "shielded"
+        ]
+      },
+      "ZoneListResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Zone"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "Zone": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cellCount": {
+            "type": "integer"
+          },
+          "center": {
+            "$ref": "#/components/schemas/LatLon"
+          },
+          "defenderCreatureId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "aiProfile": {
+            "$ref": "#/components/schemas/AiProfile"
+          },
+          "shieldUntil": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "cellCount",
+          "center",
+          "defenderCreatureId",
+          "aiProfile",
+          "shieldUntil",
+          "createdAt"
+        ]
+      },
+      "AiProfile": {
+        "type": "string",
+        "enum": [
+          "aggressive",
+          "attrition",
+          "counter"
+        ]
+      },
+      "UpdateZoneDefenseRequest": {
+        "type": "object",
+        "properties": {
+          "defenderCreatureId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "aiProfile": {
+            "$ref": "#/components/schemas/AiProfile"
+          }
+        },
+        "required": [
+          "defenderCreatureId",
+          "aiProfile"
+        ]
+      },
+      "SiegeListResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Siege"
+            }
+          }
+        },
+        "required": [
+          "items"
         ]
       }
     },
@@ -4075,6 +4364,390 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable ou non visible pour cet utilisateur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/territory/cells": {
+      "get": {
+        "operationId": "listTerritoryCells",
+        "tags": [
+          "territory"
+        ],
+        "summary": "Cellules détenues dans une zone de carte",
+        "description": "Côté de la zone limité à 0,2° → 400 `TERRITORY_AREA_TOO_LARGE` au-delà. Les cellules neutres ne sont pas listées ; une cellule non recourue depuis 30 jours est neutre. Le propriétaire d’une cellule adverse n’est pas révélé.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": -90,
+              "maximum": 90
+            },
+            "required": false,
+            "name": "minLat",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": -180,
+              "maximum": 180
+            },
+            "required": false,
+            "name": "minLon",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": -90,
+              "maximum": 90
+            },
+            "required": false,
+            "name": "maxLat",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": -180,
+              "maximum": 180
+            },
+            "required": false,
+            "name": "maxLon",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cellules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerritoryCellsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/zones": {
+      "get": {
+        "operationId": "listZones",
+        "tags": [
+          "territory"
+        ],
+        "summary": "Mes zones et leurs défenseurs",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Zones.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZoneListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/zones/{zoneId}/defense": {
+      "put": {
+        "operationId": "updateZoneDefense",
+        "tags": [
+          "territory"
+        ],
+        "summary": "Choisir le défenseur d’une zone et son profil d’IA",
+        "description": "Créature d’un autre joueur → 404 `CREATURE_NOT_FOUND` ; zone d’un autre joueur → 404 `ZONE_NOT_FOUND`.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "zoneId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateZoneDefenseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "La zone.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Zone"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable ou non visible pour cet utilisateur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sieges": {
+      "get": {
+        "operationId": "listSieges",
+        "tags": [
+          "territory"
+        ],
+        "summary": "Mes sièges : à jouer, et récents (en attaque comme en défense)",
+        "description": "Un siège non joué sous 24 h est d’abord réglé en combat rapide.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sièges.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiegeListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sieges/{siegeId}/battle": {
+      "post": {
+        "operationId": "startSiegeBattle",
+        "tags": [
+          "territory"
+        ],
+        "summary": "Jouer un siège : combat contre le défenseur de la zone",
+        "description": "Engage (ou reprend) le combat 1 contre 1 entre la créature active et le défenseur, joué par son IA. Zone sans défenseur : les cellules sont prises sans combat et le siège revient réglé, sans `battleId`. Idempotent : un siège engagé ou réglé est renvoyé tel quel. Aucune créature active → 409 `BATTLE_NO_ACTIVE_CREATURE` ; siège d’un autre joueur → 404 `SIEGE_NOT_FOUND`.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "siegeId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Le siège.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Siege"
                 }
               }
             }

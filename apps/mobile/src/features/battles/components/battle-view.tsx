@@ -11,7 +11,7 @@ import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
 import { describeApiError } from '@/shared/lib/form-errors';
 import { useBattle, usePlayTurn } from '../battle-queries';
-import { fighterName, lastTurnLines, RESULT_MESSAGES } from '../battle-text';
+import { fighterName, isVictory, lastTurnLines, resultMessage } from '../battle-text';
 import { type BattlePlayback, useBattlePlayback } from '../use-battle-playback';
 import { FighterPanel } from './fighter-panel';
 
@@ -89,14 +89,16 @@ function Actions({ battle }: { battle: Battle }) {
           );
         })}
       </View>
-      <Button
-        variant="secondary"
-        disabled={play.isPending}
-        pending={pendingKind?.kind === 'capture'}
-        onPress={() => send({ kind: 'capture' })}
-      >
-        <Text>{`Capturer (${Math.round(battle.captureChance * 100)} %)`}</Text>
-      </Button>
+      {battle.mode === 'wild' ? (
+        <Button
+          variant="secondary"
+          disabled={play.isPending}
+          pending={pendingKind?.kind === 'capture'}
+          onPress={() => send({ kind: 'capture' })}
+        >
+          <Text>{`Capturer (${Math.round(battle.captureChance * 100)} %)`}</Text>
+        </Button>
+      ) : null}
       <View className="flex-row gap-2">
         <Button
           variant="ghost"
@@ -118,18 +120,19 @@ function Actions({ battle }: { battle: Battle }) {
 function Result({ battle }: { battle: Battle }) {
   const router = useRouter();
   const drops = usePendingDrops();
-  const wild = battle.sides.b.fighters[0];
-  const name = wild ? speciesInfo(wild.speciesId).name : 'La créature';
+  const opponent = battle.sides.b.fighters[0];
+  const name = opponent ? speciesInfo(opponent.speciesId).name : 'La créature';
   const drop = drops.data?.find((item) => item.id === battle.dropId);
+  const message = resultMessage(battle, name);
   return (
     <View className="gap-4">
-      {battle.result ? (
-        <Banner
-          tone={battle.result === 'captured' ? 'success' : 'error'}
-          message={RESULT_MESSAGES[battle.result](name)}
-        />
-      ) : null}
+      {message ? <Banner tone={isVictory(battle) ? 'success' : 'error'} message={message} /> : null}
       {battle.result === 'captured' && drop ? <DropCard drop={drop} /> : null}
+      {battle.mode === 'siege' ? (
+        <Button onPress={() => router.navigate('/map')}>
+          <Text>Voir la carte</Text>
+        </Button>
+      ) : null}
       <Button variant="outline" onPress={() => router.dismissTo('/')}>
         <Text>Retour à l’accueil</Text>
       </Button>

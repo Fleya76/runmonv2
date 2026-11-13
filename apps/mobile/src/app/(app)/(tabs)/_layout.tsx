@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Footprints, Home, PawPrint } from 'lucide-react-native';
+import { Footprints, Home, MapIcon, PawPrint } from 'lucide-react-native';
 import { useColors } from '@/shared/lib/theme';
 
 export default function TabsLayout() {
@@ -26,6 +26,13 @@ export default function TabsLayout() {
         options={{
           title: 'Créatures',
           tabBarIcon: ({ color, size }) => <PawPrint color={color} size={size} aria-hidden />,
+        }}
+      />
+      <Tabs.Screen
+        name="map"
+        options={{
+          title: 'Carte',
+          tabBarIcon: ({ color, size }) => <MapIcon color={color} size={size} aria-hidden />,
         }}
       />
       <Tabs.Screen

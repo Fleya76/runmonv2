@@ -32,6 +32,31 @@ export interface TrackSummary {
 
 const EARTH_RADIUS_M = 6_371_008.8;
 
+/** Raison du rejet d'un segment entre deux points retenus, ou `null` s'il compte. */
+export function segmentRejection(a: TrackPoint, b: TrackPoint): 'gps-jump' | 'too-fast' | null {
+  const rules = RULES.track;
+  const dt = (b.t - a.t) / 1000;
+  const d = haversineM(a, b);
+  if (d > rules.jumpDistanceM && dt < rules.jumpWindowS) return 'gps-jump';
+  if (d / dt > (rules.maxSpeedKmh * 1000) / 3600) return 'too-fast';
+  return null;
+}
+
+/** Segments valides d'un tracé (ceux qui comptent pour le jeu), avec leur longueur. */
+export function validSegments(
+  points: readonly TrackPoint[],
+): { a: TrackPoint; b: TrackPoint; distanceM: number }[] {
+  const { kept } = cleanTrack(points);
+  const segments: { a: TrackPoint; b: TrackPoint; distanceM: number }[] = [];
+  for (let i = 1; i < kept.length; i += 1) {
+    const a = kept[i - 1];
+    const b = kept[i];
+    if (!a || !b || segmentRejection(a, b) !== null) continue;
+    segments.push({ a, b, distanceM: haversineM(a, b) });
+  }
+  return segments;
+}
+
 export function haversineM(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
   const rad = Math.PI / 180;
   const dLat = (b.lat - a.lat) * rad;
@@ -74,8 +99,6 @@ export function cleanTrack(points: readonly TrackPoint[]): {
  */
 export function summarizeTrack(points: readonly TrackPoint[]): TrackSummary {
   const rules = RULES.track;
-  const maxSpeedMs = (rules.maxSpeedKmh * 1000) / 3600;
-
   const { kept, inaccuratePoints } = cleanTrack(points);
 
   const first = kept[0];
@@ -107,15 +130,15 @@ export function summarizeTrack(points: readonly TrackPoint[]): TrackSummary {
     const a = kept[i - 1];
     const b = kept[i];
     if (!a || !b) continue;
-    const dt = (b.t - a.t) / 1000;
     const d = haversineM(a, b);
     rawDistanceM += d;
 
-    if (d > rules.jumpDistanceM && dt < rules.jumpWindowS) {
+    const rejection = segmentRejection(a, b);
+    if (rejection === 'gps-jump') {
       gpsJumps += 1;
       continue;
     }
-    if (d / dt > maxSpeedMs) {
+    if (rejection === 'too-fast') {
       tooFastSegments += 1;
       continue;
     }

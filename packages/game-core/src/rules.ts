@@ -91,6 +91,26 @@ export const RULES = {
     baseChance: { common: 0.5, rare: 0.4, epic: 0.3, legendary: 0.2 },
   },
 
+  /** Territoires et sièges (specs 5.1 et 5.2). */
+  territory: {
+    /** Résolution H3 des cellules : environ 0,1 km², un pâté de maisons. */
+    h3Resolution: 9,
+    /** Distance minimale parcourue dans une cellule pour la capturer. */
+    minCellDistanceM: 150,
+    /** Part des cellules d'une zone ennemie à traverser pour déclencher un siège. */
+    siegeMinShare: 0.3,
+    /** Délai pour jouer un siège ; au-delà, il se règle en combat rapide. */
+    siegeWindowH: 24,
+    /** Un siège par zone et par attaquant sur cette durée. */
+    siegeCooldownH: 24,
+    /** Bouclier après une défense réussie. */
+    defenseShieldH: 6,
+    /** Bouclier d'une zone nouvellement formée. */
+    newZoneShieldH: 24,
+    /** Une cellule non recourue depuis ce délai redevient neutre. */
+    cellDecayDays: 30,
+  },
+
   categories: {
     /** « Forte chaleur ». */
     heatMinTemperatureC: 28,

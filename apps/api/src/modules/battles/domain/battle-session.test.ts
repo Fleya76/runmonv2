@@ -2,11 +2,13 @@ import {
   BASE_MOVE_ID,
   BattleRuleError,
   RULES_VERSION,
+  WILD_AI_PROFILE,
   wildCreature,
   wildResult,
 } from '@runmon/game-core';
 import { describe, expect, it } from 'vitest';
 import {
+  battleResult,
   type BattleSetup,
   isExpired,
   nextDeadline,
@@ -18,6 +20,7 @@ function setup(turns: BattleSetup['turns'] = []): BattleSetup {
   const player = { ...wildCreature('flamorce', 8), id: '0190f6c2-0000-7000-8000-000000000001' };
   return {
     mode: 'wild',
+    opponentProfile: WILD_AI_PROFILE,
     seed: 42,
     rulesVersion: RULES_VERSION,
     clearSky: false,
@@ -63,6 +66,16 @@ describe('session de combat', () => {
     expect(() => playCommand(base, replay(base).state, { kind: 'move', move: 'foudre' })).toThrow(
       BattleRuleError,
     );
+  });
+
+  it('donne l’issue d’un siège du point de vue de l’attaquant', () => {
+    const siege: BattleSetup = { ...setup(), mode: 'siege', opponentProfile: 'counter' };
+    expect(replay(siege).state.capture).toBeNull();
+    const fled = playCommand(siege, replay(siege).state, { kind: 'flee' });
+    expect(battleResult('siege', fled.state)).toBe('fled');
+    const auto = playCommand(siege, replay(siege).state, { kind: 'auto' });
+    expect(['won', 'lost']).toContain(battleResult('siege', auto.state));
+    expect(battleResult('siege', replay(siege).state)).toBeNull();
   });
 
   it('expire 5 minutes après la dernière action', () => {

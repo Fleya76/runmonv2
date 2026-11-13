@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { speciesInfo, typeLabel, useCreatures } from '@/features/creatures';
 import { DropCard } from '@/features/drops';
+import { TerritoryOutcomeCard } from '@/features/territory';
 import { Banner } from '@/shared/components/banner';
 import { Pill } from '@/shared/components/pill';
 import { QueryState } from '@/shared/components/query-state';
@@ -128,6 +129,8 @@ function ResultView({ result }: { result: ActivityResultDto }) {
           </CardContent>
         </Card>
       ) : null}
+
+      <TerritoryOutcomeCard outcome={result.territory} />
 
       {drop ? <DropCard drop={drop} /> : null}
 

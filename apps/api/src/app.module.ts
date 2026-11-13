@@ -12,6 +12,7 @@ import { DocsModule } from './modules/docs/index.js';
 import { HealthModule } from './modules/health/index.js';
 import { PlayerModule } from './modules/player/index.js';
 import { ProjectsModule } from './modules/projects/index.js';
+import { TerritoriesModule } from './modules/territories/index.js';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { ProjectsModule } from './modules/projects/index.js';
     CreaturesModule,
     ActivitiesModule,
     BattlesModule,
+    TerritoriesModule,
     PlayerModule,
   ],
 })

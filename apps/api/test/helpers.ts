@@ -31,6 +31,7 @@ export async function signUp(app: NestExpressApplication, displayName = 'Ada') {
     user,
     get: (url: string) => request(server).get(url).auth(session.token, bearer),
     post: (url: string) => request(server).post(url).auth(session.token, bearer),
+    put: (url: string) => request(server).put(url).auth(session.token, bearer),
     patch: (url: string) => request(server).patch(url).auth(session.token, bearer),
     delete: (url: string) => request(server).delete(url).auth(session.token, bearer),
   };

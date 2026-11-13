@@ -14,13 +14,16 @@ import {
   type Side,
   startBattle,
   type TurnActions,
-  WILD_AI_PROFILE,
+  wildResult,
 } from '@runmon/game-core';
-import type { BattleActionDto } from '@runmon/contracts';
+import type { BattleActionDto, BattleResultDto } from '@runmon/contracts';
 
 /** Ce que le serveur stocke d'un combat : assez pour le rejouer à l'identique. */
 export interface BattleSetup {
-  mode: 'wild';
+  /** `wild` : rencontre (capture possible) ; `siege` : contre le défenseur d'une zone. */
+  mode: 'wild' | 'siege';
+  /** IA de l'adversaire (camp `b`). */
+  opponentProfile: AiProfile;
   seed: number;
   rulesVersion: number;
   clearSky: boolean;
@@ -33,17 +36,31 @@ export const PLAYER_AUTO_PROFILE: AiProfile = 'aggressive';
 
 const IDLE_TIMEOUT_MS = RULES.battle.idleTimeoutS * 1000;
 
-function opponentProfile(setup: Pick<BattleSetup, 'mode'>): AiProfile {
-  return setup.mode === 'wild' ? WILD_AI_PROFILE : 'aggressive';
-}
+type SetupRules = Pick<BattleSetup, 'mode' | 'opponentProfile'>;
 
 export function initialState(setup: BattleSetup): BattleState {
-  const wild = setup.teams.b.creatures[0];
-  if (!wild) throw new Error('Combat sans adversaire');
+  const opponent = setup.teams.b.creatures[0];
+  if (!opponent) throw new Error('Combat sans adversaire');
   return startBattle(setup.teams, setup.seed, setup.rulesVersion, {
     clearSky: setup.clearSky,
-    capture: { by: 'a', baseChance: captureBaseChance(wild.speciesId) },
+    capture:
+      setup.mode === 'wild' ? { by: 'a', baseChance: captureBaseChance(opponent.speciesId) } : null,
   });
+}
+
+/**
+ * Issue pour le joueur (camp `a`) d'un combat terminé. Siège : gagné, perdu,
+ * ou abandonné ; une égalité aux PV ne prend rien au défenseur.
+ */
+export function battleResult(
+  mode: BattleSetup['mode'],
+  state: BattleState,
+): BattleResultDto | null {
+  const outcome = state.outcome;
+  if (!outcome) return null;
+  if (mode === 'wild') return wildResult(state);
+  if (outcome.reason === 'forfeit' && outcome.winner === 'b') return 'fled';
+  return outcome.winner === 'a' ? 'won' : 'lost';
 }
 
 /** État courant et journal complet, rejoués depuis la graine et les actions stockées. */
@@ -63,11 +80,11 @@ export interface PlayedTurns {
  * combat rapide. Lève `BattleRuleError` si l'action est refusée par les règles.
  */
 export function playCommand(
-  setup: Pick<BattleSetup, 'mode'>,
+  setup: SetupRules,
   state: BattleState,
   command: BattleActionDto,
 ): PlayedTurns {
-  const opponent = opponentProfile(setup);
+  const opponent = setup.opponentProfile;
   if (command.kind === 'auto') {
     const run = runQuickBattle(state, { a: PLAYER_AUTO_PROFILE, b: opponent });
     return { turns: run.turns, state: run.state, events: run.events };
@@ -79,7 +96,7 @@ export function playCommand(
 }
 
 /** Fin d'un combat abandonné : combat rapide à partir de l'état courant (specs 4.5). */
-export function finishIdle(setup: Pick<BattleSetup, 'mode'>, state: BattleState): PlayedTurns {
+export function finishIdle(setup: SetupRules, state: BattleState): PlayedTurns {
   return playCommand(setup, state, { kind: 'auto' });
 }
 

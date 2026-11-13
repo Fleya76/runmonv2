@@ -15,3 +15,4 @@ Une décision par fichier, numérotée, jamais réécrite : une décision rempla
 | [0008](0008-moteur-de-combat.md)              | Moteur de combat dans game-core, écarts d'équilibrage aux specs              | Acceptée |
 | [0009](0009-catalogue-especes-game-core.md)   | Catalogue des espèces dans game-core, pas en base                            | Acceptée |
 | [0010](0010-rencontres-sauvages.md)           | Rencontres sauvages : capture en combat, combat rejoué depuis ses actions    | Acceptée |
+| [0011](0011-territoires-h3-sieges.md)         | Territoires H3 et sièges                                                     | Acceptée |

@@ -21,6 +21,7 @@ const battle: Battle = {
   id: '0190f6c2-0000-7000-8000-000000000001',
   mode: 'wild',
   dropId: null,
+  siegeId: null,
   status: 'active',
   step: 1,
   turn: 1,

@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
   BattleErrorCode,
+  type BattleResultDto,
   type BattleTurnRequest,
   DropErrorCode,
   weatherSchema,
@@ -13,14 +14,15 @@ import {
   type BattleState,
   RULES_VERSION,
   type TurnActions,
+  WILD_AI_PROFILE,
   wildCreature,
-  wildResult,
 } from '@runmon/game-core';
 import { AppError } from '../../../common/errors/app-error.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { ActivitiesRepository } from '../../activities/index.js';
 import { CreaturesRepository, playerNotOnboarded, toCreatureState } from '../../creatures/index.js';
 import {
+  battleResult,
   type BattleSetup,
   finishIdle,
   isExpired,
@@ -47,13 +49,77 @@ function view(record: BattleRecord): BattleView {
   return { record, run: replay(toSetup(record)) };
 }
 
+/**
+ * Suite donnée à un combat terminé par la feature qui l'a lancé (un siège
+ * prend des cellules ou pose un bouclier), dans la même transaction.
+ */
+export type BattleFinishedHandler = (
+  tx: Prisma.TransactionClient,
+  record: BattleRecord,
+  result: BattleResultDto,
+  now: Date,
+) => Promise<void>;
+
+/** Combat à créer : tout sauf la graine, tirée ici, et les actions, vides au départ. */
+export type NewBattle = Omit<BattleSetup, 'seed' | 'rulesVersion' | 'turns'> & {
+  dropId?: string | null;
+  siegeId?: string | null;
+};
+
 @Injectable()
 export class BattlesService {
+  private readonly finishHandlers = new Map<BattleSetup['mode'], BattleFinishedHandler>();
+
   constructor(
     private readonly battles: BattlesRepository,
     private readonly drops: ActivitiesRepository,
     private readonly creatures: CreaturesRepository,
   ) {}
+
+  /** Une feature (les sièges) déclare la suite de ses combats, sans dépendance circulaire. */
+  onFinished(mode: BattleSetup['mode'], handler: BattleFinishedHandler): void {
+    this.finishHandlers.set(mode, handler);
+  }
+
+  /**
+   * Crée un combat dans la transaction de l'appelant, qui tient déjà le
+   * verrou du joueur. `finishNow` : réglé aussitôt en combat rapide (siège
+   * non joué à temps).
+   */
+  async create(
+    tx: Prisma.TransactionClient,
+    ownerId: string,
+    battle: NewBattle,
+    now: Date,
+    options: { finishNow?: boolean } = {},
+  ): Promise<BattleView> {
+    const record = await this.battles.create(tx, ownerId, {
+      ...battle,
+      // Tirée par le serveur : le client ne peut pas choisir l'aléa du combat.
+      seed: randomInt(0, 2 ** 31),
+      rulesVersion: RULES_VERSION,
+      expiresAt: nextDeadline(now),
+    });
+    return options.finishNow ? this.finishNow(tx, ownerId, record, now) : view(record);
+  }
+
+  findBySiege(ownerId: string, siegeId: string, tx: Prisma.TransactionClient) {
+    return this.battles.findBySiege(ownerId, siegeId, tx);
+  }
+
+  /** Termine un combat en cours en combat rapide, à partir de son état courant. */
+  async finishNow(
+    tx: Prisma.TransactionClient,
+    ownerId: string,
+    record: BattleRecord,
+    now: Date,
+  ): Promise<BattleView> {
+    const current = view(record);
+    if (record.status !== 'active') return current;
+    const setup = toSetup(record);
+    const played = finishIdle(setup, current.run.state);
+    return this.persist(tx, ownerId, record, setup, played.turns, played.state, now);
+  }
 
   /**
    * Engage le combat contre la créature d'un drop (rencontre sauvage), ou
@@ -81,20 +147,21 @@ export class BattlesService {
       const weather = weatherSchema.safeParse(
         await this.drops.activityWeather(ownerId, drop.activityId, tx),
       );
-      const record = await this.battles.create(tx, ownerId, {
-        mode: 'wild',
-        dropId,
-        // Tirée par le serveur : le client ne peut pas choisir l'aléa du combat.
-        seed: randomInt(0, 2 ** 31),
-        rulesVersion: RULES_VERSION,
-        clearSky: weather.success && weather.data.condition === 'clear',
-        teams: {
-          a: { creatures: [player] },
-          b: { creatures: [wildCreature(drop.speciesId, player.level)] },
+      return this.create(
+        tx,
+        ownerId,
+        {
+          mode: 'wild',
+          opponentProfile: WILD_AI_PROFILE,
+          dropId,
+          clearSky: weather.success && weather.data.condition === 'clear',
+          teams: {
+            a: { creatures: [player] },
+            b: { creatures: [wildCreature(drop.speciesId, player.level)] },
+          },
         },
-        expiresAt: nextDeadline(now),
-      });
-      return view(record);
+        now,
+      );
     });
   }
 
@@ -159,11 +226,8 @@ export class BattlesService {
     record: BattleRecord,
     now: Date,
   ): Promise<BattleView> {
-    const current = view(record);
-    if (record.status !== 'active' || !isExpired(record.expiresAt, now)) return current;
-    const setup = toSetup(record);
-    const played = finishIdle(setup, current.run.state);
-    return this.persist(tx, ownerId, record, setup, played.turns, played.state, now);
+    if (record.status !== 'active' || !isExpired(record.expiresAt, now)) return view(record);
+    return this.finishNow(tx, ownerId, record, now);
   }
 
   private async persist(
@@ -175,7 +239,7 @@ export class BattlesService {
     state: BattleState,
     now: Date,
   ): Promise<BattleView> {
-    const result = wildResult(state);
+    const result = battleResult(setup.mode, state);
     const finished = state.outcome !== null;
     const saved = await this.battles.saveProgress(tx, ownerId, record.id, record.step, {
       turns: [...setup.turns, ...turns],
@@ -193,6 +257,8 @@ export class BattlesService {
         status: result === 'captured' ? 'captured' : 'fled',
       });
     }
+    const handler = this.finishHandlers.get(setup.mode);
+    if (finished && result && handler) await handler(tx, saved, result, now);
     return view(saved);
   }
 }

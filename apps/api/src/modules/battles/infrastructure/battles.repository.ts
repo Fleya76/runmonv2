@@ -43,6 +43,7 @@ const turnsSchema = z.array(z.object({ a: actionSchema.nullable(), b: actionSche
 export function toSetup(record: BattleRecord): BattleSetup {
   return {
     mode: record.mode,
+    opponentProfile: record.opponentProfile,
     seed: record.seed,
     rulesVersion: record.rulesVersion,
     clearSky: record.clearSky,
@@ -97,16 +98,26 @@ export class BattlesRepository {
     return db.battle.findFirst({ where: { dropId, ownerId } });
   }
 
+  findBySiege(ownerId: string, siegeId: string, db: Db = this.prisma) {
+    return db.battle.findFirst({ where: { siegeId, ownerId } });
+  }
+
   create(
     tx: Prisma.TransactionClient,
     ownerId: string,
-    data: Omit<BattleSetup, 'turns'> & { dropId: string; expiresAt: Date },
+    data: Omit<BattleSetup, 'turns'> & {
+      dropId?: string | null;
+      siegeId?: string | null;
+      expiresAt: Date;
+    },
   ) {
     return tx.battle.create({
       data: {
         ownerId,
         mode: data.mode,
-        dropId: data.dropId,
+        opponentProfile: data.opponentProfile,
+        dropId: data.dropId ?? null,
+        siegeId: data.siegeId ?? null,
         seed: data.seed,
         rulesVersion: data.rulesVersion,
         clearSky: data.clearSky,

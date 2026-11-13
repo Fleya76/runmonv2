@@ -11,6 +11,7 @@ import {
   type ActivityRecord,
   type DropRecord,
   storedGains,
+  storedTerritory,
 } from '../infrastructure/activities.repository.js';
 
 const categoriesSchema = z.array(elementTypeSchema);
@@ -55,5 +56,6 @@ export function toActivityResultDto(activity: ActivityRecord): ActivityResult {
     activity: toActivityDto(activity),
     gains: storedGains(activity),
     drop: activity.drop ? toDropDto(activity.drop) : null,
+    territory: storedTerritory(activity),
   };
 }

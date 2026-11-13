@@ -27,8 +27,8 @@ export function usePlayTurn(battleId: string) {
       queryClient.setQueryData(gameKeys.battle(battleId), battle);
       if (battle.status === 'finished') {
         await Promise.all(
-          [gameKeys.drops, gameKeys.activities, gameKeys.creatures].map((queryKey) =>
-            queryClient.invalidateQueries({ queryKey }),
+          [gameKeys.drops, gameKeys.activities, gameKeys.creatures, gameKeys.territory].map(
+            (queryKey) => queryClient.invalidateQueries({ queryKey }),
           ),
         );
       }

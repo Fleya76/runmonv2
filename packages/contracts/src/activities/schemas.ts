@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { nullable } from '../common/nullable.js';
 import { creatureSchema, elementTypeSchema, statsSchema } from '../creatures/schemas.js';
+import { territoryOutcomeSchema } from '../territories/schemas.js';
 
 export const ActivityErrorCode = {
   NotFound: 'ACTIVITY_NOT_FOUND',
@@ -119,6 +120,8 @@ export const activityResultSchema = z
     activity: activitySchema,
     gains: z.array(creatureGainSchema),
     drop: nullable(dropSchema),
+    /** Cellules capturées et sièges déclenchés (vide pour une sortie refusée). */
+    territory: territoryOutcomeSchema,
   })
   .meta({ id: 'ActivityResult' });
 

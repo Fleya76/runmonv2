@@ -23,9 +23,13 @@ export function useSubmitActivity() {
     onSuccess: (result) => {
       queryClient.setQueryData(gameKeys.activity(result.activity.id), result);
       return Promise.all(
-        [gameKeys.activities, gameKeys.creatures, gameKeys.player, gameKeys.drops].map((queryKey) =>
-          queryClient.invalidateQueries({ queryKey }),
-        ),
+        [
+          gameKeys.activities,
+          gameKeys.creatures,
+          gameKeys.player,
+          gameKeys.drops,
+          gameKeys.territory,
+        ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
       );
     },
   });

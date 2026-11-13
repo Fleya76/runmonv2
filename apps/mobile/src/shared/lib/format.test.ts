@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDistance, formatDuration, formatPace } from './format';
+import { formatDistance, formatDuration, formatPace, formatTimeLeft } from './format';
 
 // Intl insère des espaces insécables : on les normalise pour comparer.
 const plain = (value: string) => value.replace(/\s/g, ' ');
@@ -28,5 +28,14 @@ describe('formatPace', () => {
 
   it('n’affiche rien de significatif au tout début', () => {
     expect(formatPace(30, 50)).toBe('—');
+  });
+});
+
+describe('formatTimeLeft', () => {
+  const now = Date.parse('2026-11-13T12:00:00Z');
+  it('arrondit aux heures, puis aux minutes', () => {
+    expect(formatTimeLeft('2026-11-14T11:30:00Z', now)).toBe('23 h');
+    expect(formatTimeLeft('2026-11-13T12:40:00Z', now)).toBe('40 min');
+    expect(formatTimeLeft('2026-11-13T12:00:30Z', now)).toBe('moins d’une minute');
   });
 });

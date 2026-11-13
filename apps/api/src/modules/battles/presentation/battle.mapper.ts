@@ -33,6 +33,7 @@ export function toBattleDto({ record, run }: BattleView): Battle {
     id: record.id,
     mode: record.mode,
     dropId: record.dropId,
+    siegeId: record.siegeId,
     status: record.status,
     step: record.step,
     turn: state.turn,
