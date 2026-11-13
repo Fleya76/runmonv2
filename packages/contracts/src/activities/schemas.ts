@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { nullable } from '../common/nullable.js';
 import { creatureSchema, elementTypeSchema, statsSchema } from '../creatures/schemas.js';
 
 export const ActivityErrorCode = {
@@ -70,7 +71,7 @@ export const activitySchema = z
     /** XP réellement créditée (plafond quotidien appliqué). */
     creditedXp: z.number().int(),
     categories: z.array(elementTypeSchema),
-    weather: weatherSchema.nullable(),
+    weather: nullable(weatherSchema),
     /** Tracé validé, encodé en polyline (précision 5). */
     polyline: z.string(),
     createdAt: z.iso.datetime(),
@@ -106,7 +107,7 @@ export const activityResultSchema = z
   .object({
     activity: activitySchema,
     gains: z.array(creatureGainSchema),
-    drop: dropSchema.nullable(),
+    drop: nullable(dropSchema),
   })
   .meta({ id: 'ActivityResult' });
 
@@ -133,7 +134,7 @@ export const claimDropRequestSchema = z
   .meta({ id: 'ClaimDropRequest' });
 
 export const claimDropResponseSchema = z
-  .object({ drop: dropSchema, creature: creatureSchema.nullable() })
+  .object({ drop: dropSchema, creature: nullable(creatureSchema) })
   .meta({ id: 'ClaimDropResponse' });
 
 export type ActivityKind = z.infer<typeof activityKindSchema>;

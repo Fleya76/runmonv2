@@ -434,7 +434,14 @@
             ]
           },
           "evolveCondition": {
-            "$ref": "#/components/schemas/EvolutionCondition"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvolutionCondition"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "quest": {
             "type": [
@@ -518,10 +525,7 @@
         ]
       },
       "EvolutionCondition": {
-        "type": [
-          "object",
-          "null"
-        ],
+        "type": "object",
         "properties": {
           "metric": {
             "type": "string"
@@ -659,7 +663,14 @@
                 ]
               },
               "condition": {
-                "$ref": "#/components/schemas/EvolutionCondition"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/EvolutionCondition"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "progress": {
                 "type": [
@@ -811,7 +822,14 @@
             }
           },
           "drop": {
-            "$ref": "#/components/schemas/Drop"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Drop"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -869,7 +887,14 @@
             }
           },
           "weather": {
-            "$ref": "#/components/schemas/Weather"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Weather"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "polyline": {
             "type": "string"
@@ -921,10 +946,7 @@
         ]
       },
       "Weather": {
-        "type": [
-          "object",
-          "null"
-        ],
+        "type": "object",
         "properties": {
           "condition": {
             "type": "string",
@@ -979,10 +1001,7 @@
         ]
       },
       "Drop": {
-        "type": [
-          "object",
-          "null"
-        ],
+        "type": "object",
         "properties": {
           "id": {
             "type": "string",
@@ -1142,15 +1161,12 @@
             "$ref": "#/components/schemas/Drop"
           },
           "creature": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/Creature"
               },
               {
-                "type": [
-                  "object",
-                  "null"
-                ]
+                "type": "null"
               }
             ]
           }

@@ -13,7 +13,16 @@
     "android": {
       "package": "com.example.runmon"
     },
-    "plugins": ["expo-router", "expo-secure-store"],
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "RunMon utilise votre position pendant une sortie pour mesurer la distance parcourue et faire progresser vos créatures."
+        }
+      ]
+    ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true

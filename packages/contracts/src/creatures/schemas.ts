@@ -1,5 +1,6 @@
 import { ELEMENT_TYPES, RARITIES, STARTER_IDS, STAT_KEYS } from '@runmon/game-core';
 import { z } from 'zod';
+import { nullable } from '../common/nullable.js';
 
 export const CreatureErrorCode = {
   NotFound: 'CREATURE_NOT_FOUND',
@@ -55,7 +56,7 @@ export const speciesSchema = z
     starter: z.boolean(),
     evolvesTo: z.string().nullable(),
     evolveLevel: z.number().int().nullable(),
-    evolveCondition: evolutionConditionSchema.nullable(),
+    evolveCondition: nullable(evolutionConditionSchema),
     quest: z.string().nullable(),
   })
   .meta({ id: 'Species' });
@@ -106,7 +107,7 @@ export const creatureSchema = z
       canEvolve: z.boolean(),
       toSpeciesId: z.string().nullable(),
       level: z.number().int().nullable(),
-      condition: evolutionConditionSchema.nullable(),
+      condition: nullable(evolutionConditionSchema),
       /** Avancement de la condition de course, entre 0 et 1 ; `null` au stade final. */
       progress: z.number().min(0).max(1).nullable(),
     }),

@@ -1,5 +1,39 @@
 import { Stack } from 'expo-router';
+import { View } from 'react-native';
+import { usePlayer } from '@/features/player';
+import { QueryState } from '@/shared/components/query-state';
 
+/**
+ * Tant que le starter n'est pas choisi, seul l'onboarding est accessible.
+ * L'API reste seule juge : elle refuse les sorties d'un joueur sans starter.
+ */
 export default function AppLayout() {
-  return <Stack />;
+  const { data: player, error, isPending, refetch } = usePlayer();
+
+  if (!player) {
+    return (
+      <View className="bg-background flex-1 justify-center p-6">
+        <QueryState
+          isPending={isPending}
+          error={error}
+          onRetry={() => void refetch()}
+          loadingLabel="Chargement du profil"
+        />
+      </View>
+    );
+  }
+
+  return (
+    <Stack>
+      <Stack.Protected guard={player.onboarded}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="run" options={{ presentation: 'fullScreenModal' }} />
+        <Stack.Screen name="activity/[activityId]" options={{ title: 'Sortie' }} />
+        <Stack.Screen name="creature/[creatureId]" options={{ title: 'Créature' }} />
+      </Stack.Protected>
+      <Stack.Protected guard={!player.onboarded}>
+        <Stack.Screen name="onboarding" options={{ headerShown: false }} />
+      </Stack.Protected>
+    </Stack>
+  );
 }

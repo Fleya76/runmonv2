@@ -1,0 +1,15 @@
+/**
+ * Clés de cache des données de jeu, partagées entre features : une sortie
+ * enregistrée change les créatures, le profil et les rencontres, qu'il faut
+ * invalider sans importer les fichiers internes des autres features.
+ */
+export const gameKeys = {
+  player: ['player'] as const,
+  creatures: ['creatures'] as const,
+  creatureLists: () => [...gameKeys.creatures, 'list'] as const,
+  creature: (id: string) => [...gameKeys.creatures, 'detail', id] as const,
+  activities: ['activities'] as const,
+  activityList: () => [...gameKeys.activities, 'list'] as const,
+  activity: (id: string) => [...gameKeys.activities, 'detail', id] as const,
+  drops: ['drops'] as const,
+};
