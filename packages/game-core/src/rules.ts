@@ -53,6 +53,35 @@ export const RULES = {
     maxStreakBonus: 0.2,
   },
 
+  /** Combat (specs 4). */
+  battle: {
+    maxTurns: 15,
+    /** Aléa de dégâts : facteur uniforme dans [1 − x, 1 + x]. */
+    damageSpread: 0.1,
+    critChance: 0.1,
+    critMultiplier: 1.5,
+    /** Esquive : base + max(0, VIT cible − VIT attaquant) / diviseur (en points de %), plafonnée. */
+    dodgeBase: 0.05,
+    dodgeSpeedDivisor: 1_000,
+    dodgeMax: 0.25,
+    /** Souffle max : 3 + PV de base / 50, plafonné à 8. */
+    breathBase: 3,
+    breathPerBaseHp: 50,
+    breathMax: 8,
+    breathRegen: 1,
+    /** Crans de stats : de −2 à +2, ±20 % par cran. */
+    maxStage: 2,
+    stageStep: 0.2,
+    /** Triangle des postures : +10 % de dégâts pour la posture gagnante. */
+    postureWinBonus: 0.1,
+    /** Capacité de type disponible à partir de ce niveau. */
+    typeMoveLevel: 10,
+    /** Temps de réponse avant que l'IA joue à la place du joueur. */
+    turnTimeoutS: 30,
+    /** Inactivité au-delà de laquelle le combat se termine en combat rapide. */
+    idleTimeoutS: 300,
+  },
+
   categories: {
     /** « Forte chaleur ». */
     heatMinTemperatureC: 28,

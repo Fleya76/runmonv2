@@ -12,3 +12,4 @@ Une décision par fichier, numérotée, jamais réécrite : une décision rempla
 | [0005](0005-postgresql-utc.md)                | Sessions PostgreSQL forcées en UTC                                           | Acceptée |
 | [0006](0006-audit-dependances.md)             | Audit des dépendances et exceptions                                          | Acceptée |
 | [0007](0007-ui-tailwind-shadcn-nativewind.md) | Tailwind 4 + shadcn/ui (web), NativeWind 4 + React Native Reusables (mobile) | Acceptée |
+| [0008](0008-moteur-de-combat.md)              | Moteur de combat dans game-core, écarts d'équilibrage aux specs              | Acceptée |

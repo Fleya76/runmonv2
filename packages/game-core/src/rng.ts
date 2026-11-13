@@ -12,6 +12,11 @@ export interface Rng {
   chance(p: number): boolean;
   /** Élément tiré selon des poids positifs ; `undefined` si la liste est vide ou les poids nuls. */
   weighted<T>(items: readonly T[], weight: (item: T) => number): T | undefined;
+  /**
+   * État interne courant. `createRng(rng.state())` reprend la suite exactement
+   * là où elle s'est arrêtée : un combat stocké entre deux tours reste déterministe.
+   */
+  state(): number;
 }
 
 /** Générateur mulberry32 : rapide, 32 bits d'état, suffisant pour un jeu (pas pour de la crypto). */
@@ -47,6 +52,9 @@ export function createRng(seed: number): Rng {
         if ((weights[i] ?? 0) > 0) return items[i];
       }
       return undefined;
+    },
+    state() {
+      return state;
     },
   };
 }

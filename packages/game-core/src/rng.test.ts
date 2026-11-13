@@ -9,6 +9,15 @@ describe('createRng', () => {
     for (const [x, y] of draws) expect(x).toBe(y);
   });
 
+  it('reprend la suite à partir de son état', () => {
+    const rng = createRng(42);
+    rng.next();
+    rng.next();
+    const resumed = createRng(rng.state());
+    expect(resumed.next()).toBe(rng.next());
+    expect(resumed.next()).toBe(rng.next());
+  });
+
   it('donne des suites différentes pour des graines différentes', () => {
     expect(createRng(1).next()).not.toBe(createRng(2).next());
   });
