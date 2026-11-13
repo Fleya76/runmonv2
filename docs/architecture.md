@@ -77,7 +77,7 @@ Les modules triviaux (`health`, `docs`) n'ont pas ces couches : pas d'architectu
 | --------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | Données serveur | TanStack Query (`features/*/api`) ; Server Components pour la session | TanStack Query                                                             |
 | Formulaires     | React Hook Form + schémas du contrat                                  | idem                                                                       |
-| Styles          | Tailwind CSS 4 ; tokens via `@runmon/ui/theme.css`                     | NativeWind 4 (Tailwind 3.4) ; tokens via `tailwind.config.ts` + `vars()`   |
+| Styles          | Tailwind CSS 4 ; tokens via `@runmon/ui/theme.css`                    | NativeWind 4 (Tailwind 3.4) ; tokens via `tailwind.config.ts` + `vars()`   |
 | Composants      | shadcn/ui (copiés dans `shared/components/ui`), Lucide                | React Native Reusables (copiés dans `shared/components/ui`), Lucide        |
 | Session         | Cookie httpOnly, vérifié par l'API dans le layout `(app)`             | `AuthProvider` + SecureStore, `Stack.Protected`                            |
 | Filtres         | Paramètres d'URL (`/projects?status=archived`)                        | —                                                                          |

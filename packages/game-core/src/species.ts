@@ -617,6 +617,6 @@ export function getSpecies(id: string): SpeciesDefinition {
   return species;
 }
 
-export const STARTER_IDS: readonly string[] = SPECIES.filter(
-  (species) => species.starter && species.stage === 1,
-).map((species) => species.id);
+/** Starters proposés à l'inscription (tuple littéral : utilisable tel quel par les contrats Zod). */
+export const STARTER_IDS = ['flamorce', 'aquajet', 'florace'] as const;
+export type StarterId = (typeof STARTER_IDS)[number];

@@ -365,6 +365,816 @@
             "$ref": "#/components/schemas/ProjectStatus"
           }
         }
+      },
+      "SpeciesListResponse": {
+        "type": "object",
+        "properties": {
+          "rulesVersion": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Species"
+            }
+          }
+        },
+        "required": [
+          "rulesVersion",
+          "items"
+        ]
+      },
+      "Species": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ElementType"
+          },
+          "rarity": {
+            "$ref": "#/components/schemas/Rarity"
+          },
+          "stage": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "lineId": {
+            "type": "string"
+          },
+          "strongStat": {
+            "$ref": "#/components/schemas/StatKey"
+          },
+          "baseStats": {
+            "$ref": "#/components/schemas/Stats"
+          },
+          "animal": {
+            "type": "string"
+          },
+          "habitat": {
+            "type": "string"
+          },
+          "starter": {
+            "type": "boolean"
+          },
+          "evolvesTo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evolveLevel": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "evolveCondition": {
+            "$ref": "#/components/schemas/EvolutionCondition"
+          },
+          "quest": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "type",
+          "rarity",
+          "stage",
+          "lineId",
+          "strongStat",
+          "baseStats",
+          "animal",
+          "habitat",
+          "starter",
+          "evolvesTo",
+          "evolveLevel",
+          "evolveCondition",
+          "quest"
+        ]
+      },
+      "ElementType": {
+        "type": "string",
+        "enum": [
+          "water",
+          "fire",
+          "plant",
+          "electric",
+          "earth",
+          "wind",
+          "dark",
+          "endurance",
+          "social",
+          "normal"
+        ]
+      },
+      "Rarity": {
+        "type": "string",
+        "enum": [
+          "common",
+          "rare",
+          "epic",
+          "legendary"
+        ]
+      },
+      "StatKey": {
+        "type": "string",
+        "enum": [
+          "hp",
+          "atk",
+          "spd",
+          "def"
+        ]
+      },
+      "Stats": {
+        "type": "object",
+        "properties": {
+          "hp": {
+            "type": "integer"
+          },
+          "atk": {
+            "type": "integer"
+          },
+          "spd": {
+            "type": "integer"
+          },
+          "def": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "hp",
+          "atk",
+          "spd",
+          "def"
+        ]
+      },
+      "EvolutionCondition": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "metric": {
+            "type": "string"
+          },
+          "min": {
+            "type": "number"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "metric",
+          "min",
+          "description"
+        ]
+      },
+      "Player": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "onboarded": {
+            "type": "boolean"
+          },
+          "activeCreatureId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "teamCount": {
+            "type": "integer"
+          },
+          "reserveCount": {
+            "type": "integer"
+          },
+          "teamMax": {
+            "type": "integer"
+          },
+          "reserveMax": {
+            "type": "integer"
+          },
+          "streakWeeks": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "activities": {
+                "type": "integer"
+              },
+              "distanceM": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "activities",
+              "distanceM"
+            ]
+          }
+        },
+        "required": [
+          "displayName",
+          "onboarded",
+          "activeCreatureId",
+          "teamCount",
+          "reserveCount",
+          "teamMax",
+          "reserveMax",
+          "streakWeeks",
+          "totals"
+        ]
+      },
+      "Creature": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "speciesId": {
+            "type": "string"
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "xp": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "xpIntoLevel": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "xpForNextLevel": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "trainingPoints": {
+            "$ref": "#/components/schemas/Stats"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/Stats"
+          },
+          "location": {
+            "$ref": "#/components/schemas/CreatureLocation"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/RunMetrics"
+          },
+          "evolution": {
+            "type": "object",
+            "properties": {
+              "canEvolve": {
+                "type": "boolean"
+              },
+              "toSpeciesId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "level": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "condition": {
+                "$ref": "#/components/schemas/EvolutionCondition"
+              },
+              "progress": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "required": [
+              "canEvolve",
+              "toSpeciesId",
+              "level",
+              "condition",
+              "progress"
+            ]
+          },
+          "capturedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "speciesId",
+          "level",
+          "xp",
+          "xpIntoLevel",
+          "xpForNextLevel",
+          "trainingPoints",
+          "stats",
+          "location",
+          "isActive",
+          "metrics",
+          "evolution",
+          "capturedAt"
+        ]
+      },
+      "CreatureLocation": {
+        "type": "string",
+        "enum": [
+          "team",
+          "reserve"
+        ]
+      },
+      "RunMetrics": {
+        "type": "object",
+        "properties": {
+          "runs": {
+            "type": "integer"
+          },
+          "distanceM": {
+            "type": "integer"
+          },
+          "rainDistanceM": {
+            "type": "integer"
+          },
+          "heatDistanceM": {
+            "type": "integer"
+          },
+          "trailDistanceM": {
+            "type": "integer"
+          },
+          "elevationGainM": {
+            "type": "integer"
+          },
+          "stormRuns": {
+            "type": "integer"
+          },
+          "windyRuns": {
+            "type": "integer"
+          },
+          "nightRuns": {
+            "type": "integer"
+          },
+          "longRuns": {
+            "type": "integer"
+          },
+          "groupRuns": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "runs",
+          "distanceM",
+          "rainDistanceM",
+          "heatDistanceM",
+          "trailDistanceM",
+          "elevationGainM",
+          "stormRuns",
+          "windyRuns",
+          "nightRuns",
+          "longRuns",
+          "groupRuns"
+        ]
+      },
+      "ChooseStarterRequest": {
+        "type": "object",
+        "properties": {
+          "speciesId": {
+            "type": "string",
+            "enum": [
+              "flamorce",
+              "aquajet",
+              "florace"
+            ]
+          }
+        },
+        "required": [
+          "speciesId"
+        ]
+      },
+      "CreatureListResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Creature"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "MoveCreatureRequest": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "$ref": "#/components/schemas/CreatureLocation"
+          }
+        },
+        "required": [
+          "location"
+        ]
+      },
+      "ActivityResult": {
+        "type": "object",
+        "properties": {
+          "activity": {
+            "$ref": "#/components/schemas/Activity"
+          },
+          "gains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreatureGain"
+            }
+          },
+          "drop": {
+            "$ref": "#/components/schemas/Drop"
+          }
+        },
+        "required": [
+          "activity",
+          "gains",
+          "drop"
+        ]
+      },
+      "Activity": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ActivitySource"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ActivityKind"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ActivityStatus"
+          },
+          "statusReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "durationS": {
+            "type": "integer"
+          },
+          "distanceM": {
+            "type": "integer"
+          },
+          "elevationGainM": {
+            "type": "integer"
+          },
+          "creditedXp": {
+            "type": "integer"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ElementType"
+            }
+          },
+          "weather": {
+            "$ref": "#/components/schemas/Weather"
+          },
+          "polyline": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "kind",
+          "status",
+          "statusReason",
+          "startedAt",
+          "endedAt",
+          "durationS",
+          "distanceM",
+          "elevationGainM",
+          "creditedXp",
+          "categories",
+          "weather",
+          "polyline",
+          "createdAt"
+        ]
+      },
+      "ActivitySource": {
+        "type": "string",
+        "enum": [
+          "app",
+          "strava",
+          "garmin"
+        ]
+      },
+      "ActivityKind": {
+        "type": "string",
+        "enum": [
+          "run",
+          "walk"
+        ]
+      },
+      "ActivityStatus": {
+        "type": "string",
+        "enum": [
+          "accepted",
+          "rejected",
+          "duplicate"
+        ]
+      },
+      "Weather": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "condition": {
+            "type": "string",
+            "enum": [
+              "clear",
+              "cloudy",
+              "fog",
+              "rain",
+              "snow",
+              "storm"
+            ]
+          },
+          "temperatureC": {
+            "type": "number"
+          },
+          "windKmh": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "condition",
+          "temperatureC",
+          "windKmh"
+        ]
+      },
+      "CreatureGain": {
+        "type": "object",
+        "properties": {
+          "creatureId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "xp": {
+            "type": "integer"
+          },
+          "levelBefore": {
+            "type": "integer"
+          },
+          "levelAfter": {
+            "type": "integer"
+          },
+          "trainingPoints": {
+            "$ref": "#/components/schemas/Stats"
+          }
+        },
+        "required": [
+          "creatureId",
+          "xp",
+          "levelBefore",
+          "levelAfter",
+          "trainingPoints"
+        ]
+      },
+      "Drop": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "speciesId": {
+            "type": "string"
+          },
+          "activityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DropStatus"
+          },
+          "creatureId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resolvedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "speciesId",
+          "activityId",
+          "status",
+          "creatureId",
+          "createdAt",
+          "resolvedAt"
+        ]
+      },
+      "DropStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "kept",
+          "released"
+        ]
+      },
+      "CreateActivityRequest": {
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ActivityKind"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackPoint"
+            },
+            "minItems": 2,
+            "maxItems": 20000
+          }
+        },
+        "required": [
+          "clientId",
+          "kind",
+          "points"
+        ]
+      },
+      "TrackPoint": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lon": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "t": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "alt": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": -500,
+            "maximum": 9000
+          },
+          "accuracy": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          }
+        },
+        "required": [
+          "lat",
+          "lon",
+          "t"
+        ]
+      },
+      "ActivityListResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Activity"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "DropListResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Drop"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "ClaimDropResponse": {
+        "type": "object",
+        "properties": {
+          "drop": {
+            "$ref": "#/components/schemas/Drop"
+          },
+          "creature": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Creature"
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "drop",
+          "creature"
+        ]
+      },
+      "ClaimDropRequest": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "team",
+              "reserve",
+              "release"
+            ]
+          }
+        },
+        "required": [
+          "decision"
+        ]
       }
     },
     "parameters": {}
@@ -1180,6 +1990,1004 @@
           },
           "404": {
             "description": "Ressource introuvable ou non visible pour cet utilisateur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/species": {
+      "get": {
+        "operationId": "listSpecies",
+        "tags": [
+          "creatures"
+        ],
+        "summary": "Catalogue des espèces (Bestiaire)",
+        "description": "Le catalogue vient des règles de jeu (`@runmon/game-core`) de la version courante.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Toutes les espèces.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeciesListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/player": {
+      "get": {
+        "operationId": "getPlayer",
+        "tags": [
+          "player"
+        ],
+        "summary": "Mon profil de joueur",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Le profil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Player"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/player/starter": {
+      "post": {
+        "operationId": "chooseStarter",
+        "tags": [
+          "player"
+        ],
+        "summary": "Choisir son starter (une seule fois)",
+        "description": "Crée la première créature, active dans l’équipe. Déjà fait → 409 `PLAYER_ALREADY_ONBOARDED`.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChooseStarterRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Starter créé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Creature"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/creatures": {
+      "get": {
+        "operationId": "listCreatures",
+        "tags": [
+          "creatures"
+        ],
+        "summary": "Mes créatures (équipe puis réserve)",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "$ref": "#/components/schemas/CreatureLocation"
+            },
+            "required": false,
+            "name": "location",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Les créatures.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatureListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/creatures/{creatureId}": {
+      "get": {
+        "operationId": "getCreature",
+        "tags": [
+          "creatures"
+        ],
+        "summary": "Consulter une créature",
+        "description": "Une créature appartenant à un autre joueur répond 404 `CREATURE_NOT_FOUND`, comme une créature inexistante.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "creatureId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "La créature.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Creature"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable ou non visible pour cet utilisateur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/creatures/{creatureId}/activate": {
+      "post": {
+        "operationId": "activateCreature",
+        "tags": [
+          "creatures"
+        ],
+        "summary": "Rendre une créature active (elle reçoit l’XP des sorties)",
+        "description": "Une créature appartenant à un autre joueur répond 404 `CREATURE_NOT_FOUND`, comme une créature inexistante. Hors de l’équipe → 409 `CREATURE_NOT_IN_TEAM`.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "creatureId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Créature active.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Creature"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable ou non visible pour cet utilisateur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/creatures/{creatureId}/move": {
+      "post": {
+        "operationId": "moveCreature",
+        "tags": [
+          "creatures"
+        ],
+        "summary": "Déplacer une créature entre l’équipe et la réserve",
+        "description": "Une créature appartenant à un autre joueur répond 404 `CREATURE_NOT_FOUND`, comme une créature inexistante. Équipe ou réserve pleine → 409 `CREATURE_TEAM_FULL` / `CREATURE_RESERVE_FULL` ; la créature active reste dans l’équipe (409 `CREATURE_ACTIVE_IN_RESERVE`).",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "creatureId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveCreatureRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Créature déplacée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Creature"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable ou non visible pour cet utilisateur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/creatures/{creatureId}/evolve": {
+      "post": {
+        "operationId": "evolveCreature",
+        "tags": [
+          "creatures"
+        ],
+        "summary": "Faire évoluer une créature",
+        "description": "Une créature appartenant à un autre joueur répond 404 `CREATURE_NOT_FOUND`, comme une créature inexistante. Niveau ou condition de course non atteints, ou stade final → 409 `CREATURE_CANNOT_EVOLVE`.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "creatureId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Créature évoluée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Creature"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable ou non visible pour cet utilisateur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/activities": {
+      "post": {
+        "operationId": "createActivity",
+        "tags": [
+          "activities"
+        ],
+        "summary": "Envoyer une sortie enregistrée par le GPS de l’application",
+        "description": "Le serveur valide le tracé (vitesse, sauts GPS), calcule la distance, la météo, l’XP et les points d’entraînement, puis tire une éventuelle rencontre. Idempotent par `clientId` : renvoyer la même sortie redonne le même résultat. Starter non choisi → 409 `PLAYER_NOT_ONBOARDED`. Un tracé refusé est enregistré avec le statut `rejected` et ne rapporte rien.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateActivityRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Résultat de la sortie.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listActivities",
+        "tags": [
+          "activities"
+        ],
+        "summary": "Mes sorties (de la plus récente à la plus ancienne)",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Une page de sorties.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/activities/{activityId}": {
+      "get": {
+        "operationId": "getActivity",
+        "tags": [
+          "activities"
+        ],
+        "summary": "Résultat d’une sortie",
+        "description": "La sortie d’un autre joueur répond 404 `ACTIVITY_NOT_FOUND`.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "activityId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Résultat de la sortie.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable ou non visible pour cet utilisateur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/drops": {
+      "get": {
+        "operationId": "listPendingDrops",
+        "tags": [
+          "drops"
+        ],
+        "summary": "Mes rencontres en attente de décision",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Drops en attente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DropListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/drops/{dropId}/claim": {
+      "post": {
+        "operationId": "claimDrop",
+        "tags": [
+          "drops"
+        ],
+        "summary": "Garder (équipe ou réserve) ou relâcher une créature rencontrée",
+        "description": "Déjà résolu → 409 `DROP_ALREADY_RESOLVED` ; équipe ou réserve pleine → 409 `CREATURE_TEAM_FULL` / `CREATURE_RESERVE_FULL`. Le drop d’un autre joueur répond 404 `DROP_NOT_FOUND`.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "dropId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimDropRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Drop résolu.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimDropResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable ou non visible pour cet utilisateur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
             "content": {
               "application/json": {
                 "schema": {

@@ -25,7 +25,7 @@ describe('catalogue (Bestiaire)', () => {
   });
 
   it('propose les trois starters historiques', () => {
-    expect(STARTER_IDS).toEqual(['flamorce', 'aquajet', 'florace']);
+    expect(STARTER_IDS).toEqual(SPECIES.filter((s) => s.starter && s.stage === 1).map((s) => s.id));
   });
 
   it('a, pour chaque type sauvage, une ligne de chaque rareté', () => {

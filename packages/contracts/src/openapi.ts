@@ -1,5 +1,7 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
+import { registerActivityPaths } from './activities/openapi.js';
 import { registerAuthPaths } from './auth/openapi.js';
+import { registerCreaturePaths } from './creatures/openapi.js';
 import { registerHealthPaths } from './health/openapi.js';
 import { registerProjectPaths } from './projects/openapi.js';
 
@@ -16,6 +18,8 @@ export function buildOpenApiDocument(): OpenApiDocument {
   registerHealthPaths(registry);
   registerAuthPaths(registry);
   registerProjectPaths(registry);
+  registerCreaturePaths(registry);
+  registerActivityPaths(registry);
 
   const config: DocumentConfig = {
     openapi: '3.1.0',

@@ -43,6 +43,27 @@ export function haversineM(a: { lat: number; lon: number }, b: { lat: number; lo
 }
 
 /**
+ * Points exploitables d'un tracé : précision suffisante, ordre chronologique
+ * strict (les doublons d'horodatage sont écartés).
+ */
+export function cleanTrack(points: readonly TrackPoint[]): {
+  kept: TrackPoint[];
+  inaccuratePoints: number;
+} {
+  const maxAccuracy = RULES.track.maxAccuracyM;
+  const accurate = points.filter(
+    (p) => p.accuracy === undefined || p.accuracy === null || p.accuracy <= maxAccuracy,
+  );
+  const sorted = [...accurate].sort((a, b) => a.t - b.t);
+  const kept: TrackPoint[] = [];
+  for (const point of sorted) {
+    const last = kept.at(-1);
+    if (!last || point.t > last.t) kept.push(point);
+  }
+  return { kept, inaccuratePoints: points.length - accurate.length };
+}
+
+/**
  * Valide un tracé GPS côté serveur (specs 5.5) :
  * - points imprécis ignorés ;
  * - saut GPS (plus de 100 m en moins de 5 s) : segment ignoré ;
@@ -55,17 +76,7 @@ export function summarizeTrack(points: readonly TrackPoint[]): TrackSummary {
   const rules = RULES.track;
   const maxSpeedMs = (rules.maxSpeedKmh * 1000) / 3600;
 
-  const accurate = points.filter(
-    (p) => p.accuracy === undefined || p.accuracy === null || p.accuracy <= rules.maxAccuracyM,
-  );
-  const inaccuratePoints = points.length - accurate.length;
-  // Ordre chronologique strict : les doublons d'horodatage sont écartés.
-  const sorted = [...accurate].sort((a, b) => a.t - b.t);
-  const kept: TrackPoint[] = [];
-  for (const point of sorted) {
-    const last = kept.at(-1);
-    if (!last || point.t > last.t) kept.push(point);
-  }
+  const { kept, inaccuratePoints } = cleanTrack(points);
 
   const first = kept[0];
   const last = kept.at(-1);

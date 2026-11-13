@@ -44,6 +44,9 @@ const envSchema = z
       .regex(/^\d+\.\d+\.\d+$/)
       .optional(),
 
+    /** Météo des sorties : Open-Meteo (gratuit, sans clé) ou aucune (tests, hors ligne). */
+    WEATHER_PROVIDER: z.enum(['open-meteo', 'none']).default('open-meteo'),
+
     MAIL_TRANSPORT: z.enum(['smtp', 'log', 'memory']).default('log'),
     SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
     MAIL_FROM: z.string().min(3).default('RunMon <no-reply@localhost>'),

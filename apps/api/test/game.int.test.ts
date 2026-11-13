@@ -1,0 +1,410 @@
+import { randomUUID } from 'node:crypto';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import {
+  activityListResponseSchema,
+  activityResultSchema,
+  claimDropResponseSchema,
+  creatureListResponseSchema,
+  creatureSchema,
+  dropListResponseSchema,
+  playerSchema,
+  speciesListResponseSchema,
+  type TrackPointDto,
+} from '@runmon/contracts';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PrismaService } from '../src/common/database/prisma.service.js';
+import { errorCode, signUp } from './helpers.js';
+import { createTestApp } from './test-app.js';
+
+type Client = Awaited<ReturnType<typeof signUp>>;
+
+const DAY_MS = 24 * 3600 * 1000;
+const STEP_S = 5;
+
+/** Ligne droite vers le nord à `speedKmh`, un point toutes les 5 s (≈ 111,2 km par degré). */
+function track(options: { km: number; speedKmh?: number; start: number }): TrackPointDto[] {
+  const speed = options.speedKmh ?? 10;
+  const stepM = (speed / 3.6) * STEP_S;
+  const points = Math.round((options.km * 1000) / stepM) + 1;
+  return Array.from({ length: points }, (_, i) => ({
+    lat: 45 + (i * stepM) / 111_195,
+    lon: 2.35,
+    t: options.start + i * STEP_S * 1000,
+    alt: 100,
+    accuracy: 5,
+  }));
+}
+
+/** Départ à 9 h UTC, `daysAgo` jours avant aujourd'hui (une journée par sortie : pas de plafond). */
+function morning(daysAgo: number): number {
+  const today = Math.floor(Date.now() / DAY_MS) * DAY_MS;
+  return today - daysAgo * DAY_MS + 9 * 3600 * 1000;
+}
+
+describe('Jeu : starter, sorties, créatures, rencontres', () => {
+  let app: NestExpressApplication;
+
+  beforeAll(async () => {
+    app = await createTestApp();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  async function onboard(client: Client, speciesId = 'aquajet') {
+    const res = await client.post('/api/v1/player/starter').send({ speciesId }).expect(201);
+    return creatureSchema.parse(res.body);
+  }
+
+  async function run(client: Client, points: TrackPointDto[], clientId = randomUUID()) {
+    const res = await client
+      .post('/api/v1/activities')
+      .send({ clientId, kind: 'run', points })
+      .expect(200);
+    return activityResultSchema.parse(res.body);
+  }
+
+  async function creature(client: Client, id: string) {
+    return creatureSchema.parse((await client.get(`/api/v1/creatures/${id}`).expect(200)).body);
+  }
+
+  describe('catalogue et onboarding', () => {
+    it('expose les 89 espèces du Bestiaire', async () => {
+      const ada = await signUp(app);
+      const res = await ada.get('/api/v1/species').expect(200);
+      const { items, rulesVersion } = speciesListResponseSchema.parse(res.body);
+      expect(items).toHaveLength(89);
+      expect(rulesVersion).toBeGreaterThanOrEqual(1);
+      // Les conditions exactes d'apparition restent côté serveur.
+      expect(JSON.stringify(res.body)).not.toContain('"spawn"');
+    });
+
+    it('fait choisir un starter une seule fois', async () => {
+      const ada = await signUp(app);
+      const before = playerSchema.parse((await ada.get('/api/v1/player').expect(200)).body);
+      expect(before).toMatchObject({ onboarded: false, activeCreatureId: null, teamCount: 0 });
+
+      const starter = await onboard(ada, 'florace');
+      expect(starter).toMatchObject({
+        speciesId: 'florace',
+        level: 1,
+        xp: 0,
+        location: 'team',
+        isActive: true,
+      });
+
+      const again = await ada.post('/api/v1/player/starter').send({ speciesId: 'aquajet' });
+      expect(again.status).toBe(409);
+      expect(errorCode(again.body)).toBe('PLAYER_ALREADY_ONBOARDED');
+
+      const after = playerSchema.parse((await ada.get('/api/v1/player').expect(200)).body);
+      expect(after).toMatchObject({ onboarded: true, activeCreatureId: starter.id, teamCount: 1 });
+    });
+
+    it('refuse un starter qui n’en est pas un', async () => {
+      const ada = await signUp(app);
+      const res = await ada.post('/api/v1/player/starter').send({ speciesId: 'saumonarque' });
+      expect(res.status).toBe(400);
+      expect(errorCode(res.body)).toBe('VALIDATION_FAILED');
+    });
+
+    it('exige le starter avant la première sortie', async () => {
+      const ada = await signUp(app);
+      const res = await ada
+        .post('/api/v1/activities')
+        .send({ clientId: randomUUID(), kind: 'run', points: track({ km: 2, start: morning(1) }) });
+      expect(res.status).toBe(409);
+      expect(errorCode(res.body)).toBe('PLAYER_NOT_ONBOARDED');
+    });
+  });
+
+  describe('sorties', () => {
+    it('crédite à la créature active la distance validée par le serveur', async () => {
+      const ada = await signUp(app);
+      const starter = await onboard(ada);
+      const result = await run(ada, track({ km: 5, start: morning(1) }));
+
+      expect(result.activity).toMatchObject({ status: 'accepted', source: 'app', kind: 'run' });
+      expect(result.activity.distanceM).toBeGreaterThan(4_950);
+      expect(result.activity.distanceM).toBeLessThan(5_050);
+      expect(result.activity.creditedXp).toBe(result.activity.distanceM);
+      expect(result.activity.polyline.length).toBeGreaterThan(10);
+      expect(result.gains).toEqual([
+        expect.objectContaining({ creatureId: starter.id, xp: result.activity.creditedXp }),
+      ]);
+
+      const updated = await creature(ada, starter.id);
+      expect(updated.xp).toBe(result.activity.creditedXp);
+      expect(updated.level).toBeGreaterThan(1);
+      expect(updated.metrics.runs).toBe(1);
+    });
+
+    it('est idempotente : renvoyer la même sortie ne la compte qu’une fois', async () => {
+      const ada = await signUp(app);
+      const starter = await onboard(ada);
+      const points = track({ km: 3, start: morning(1) });
+      const clientId = randomUUID();
+
+      const [first, second] = await Promise.all([
+        run(ada, points, clientId),
+        run(ada, points, clientId),
+      ]);
+      const third = await run(ada, points, clientId);
+      expect(second.activity.id).toBe(first.activity.id);
+      expect(third).toEqual(first);
+      expect((await creature(ada, starter.id)).xp).toBe(first.activity.creditedXp);
+    });
+
+    it('refuse une sortie en voiture sans rien créditer', async () => {
+      const ada = await signUp(app);
+      const starter = await onboard(ada);
+      const result = await run(ada, track({ km: 10, speedKmh: 60, start: morning(1) }));
+      expect(result.activity).toMatchObject({
+        status: 'rejected',
+        statusReason: 'MOSTLY_TOO_FAST',
+        creditedXp: 0,
+      });
+      expect(result.gains).toEqual([]);
+      expect(result.drop).toBeNull();
+      expect((await creature(ada, starter.id)).xp).toBe(0);
+    });
+
+    it('ne compte pas deux fois une sortie qui en recouvre une autre', async () => {
+      const ada = await signUp(app);
+      await onboard(ada);
+      const start = morning(1);
+      await run(ada, track({ km: 5, start }));
+      const copy = await run(ada, track({ km: 5, start: start + 30_000 }));
+      expect(copy.activity).toMatchObject({ status: 'duplicate', creditedXp: 0 });
+    });
+
+    it('plafonne l’XP à 60 km par jour', async () => {
+      const ada = await signUp(app);
+      await onboard(ada);
+      const start = morning(1);
+      const long = await run(ada, track({ km: 58, speedKmh: 12, start }));
+      expect(long.activity.creditedXp).toBeGreaterThan(57_500);
+
+      const evening = await run(ada, track({ km: 5, start: start + 8 * 3600 * 1000 }));
+      expect(evening.activity.status).toBe('accepted');
+      expect(long.activity.creditedXp + evening.activity.creditedXp).toBe(60_000);
+    });
+
+    it('partage 25 % de l’XP avec le reste de l’équipe', async () => {
+      const ada = await signUp(app);
+      const starter = await onboard(ada);
+      const prisma = app.get(PrismaService);
+      const benched = await prisma.creature.create({
+        data: { ownerId: ada.user.id, speciesId: 'piaflet', location: 'team' },
+      });
+      const result = await run(ada, track({ km: 4, start: morning(1) }));
+      const credited = result.activity.creditedXp;
+      expect((await creature(ada, starter.id)).xp).toBe(credited);
+      expect((await creature(ada, benched.id)).xp).toBe(Math.floor(credited * 0.25));
+    });
+
+    it('liste les sorties de la plus récente à la plus ancienne, avec pagination', async () => {
+      const ada = await signUp(app);
+      await onboard(ada);
+      for (const daysAgo of [3, 2, 1]) await run(ada, track({ km: 1.5, start: morning(daysAgo) }));
+      const page1 = activityListResponseSchema.parse(
+        (await ada.get('/api/v1/activities?limit=2').expect(200)).body,
+      );
+      expect(page1.items).toHaveLength(2);
+      expect(page1.nextCursor).not.toBeNull();
+      const page2 = activityListResponseSchema.parse(
+        (await ada.get(`/api/v1/activities?limit=2&cursor=${page1.nextCursor}`).expect(200)).body,
+      );
+      expect(page2.items).toHaveLength(1);
+      expect(page2.nextCursor).toBeNull();
+    });
+  });
+
+  describe('rencontres', () => {
+    /** Enchaîne des sorties de 10 km (70 % de chances de rencontre chacune) jusqu'à un drop. */
+    async function firstDrop(client: Client) {
+      for (let daysAgo = 1; daysAgo <= 15; daysAgo += 1) {
+        const result = await run(client, track({ km: 10, start: morning(daysAgo) }));
+        if (result.drop) return result.drop;
+      }
+      throw new Error('Aucune rencontre en 15 sorties');
+    }
+
+    it('garde une créature rencontrée, une seule fois', async () => {
+      const ada = await signUp(app);
+      await onboard(ada);
+      const drop = await firstDrop(ada);
+      expect(drop.status).toBe('pending');
+
+      const pending = dropListResponseSchema.parse(
+        (await ada.get('/api/v1/drops').expect(200)).body,
+      );
+      expect(pending.items.map((d) => d.id)).toContain(drop.id);
+
+      const claimed = claimDropResponseSchema.parse(
+        (await ada.post(`/api/v1/drops/${drop.id}/claim`).send({ decision: 'reserve' }).expect(200))
+          .body,
+      );
+      expect(claimed.drop).toMatchObject({ status: 'kept', creatureId: claimed.creature?.id });
+      expect(claimed.creature).toMatchObject({
+        speciesId: drop.speciesId,
+        location: 'reserve',
+        isActive: false,
+        level: 1,
+      });
+
+      const again = await ada.post(`/api/v1/drops/${drop.id}/claim`).send({ decision: 'team' });
+      expect(again.status).toBe(409);
+      expect(errorCode(again.body)).toBe('DROP_ALREADY_RESOLVED');
+    });
+
+    it('relâche une créature rencontrée', async () => {
+      const ada = await signUp(app);
+      await onboard(ada);
+      const drop = await firstDrop(ada);
+      const released = claimDropResponseSchema.parse(
+        (await ada.post(`/api/v1/drops/${drop.id}/claim`).send({ decision: 'release' }).expect(200))
+          .body,
+      );
+      expect(released).toMatchObject({
+        drop: { status: 'released', creatureId: null },
+        creature: null,
+      });
+    });
+
+    it('refuse de garder dans une équipe pleine', async () => {
+      const ada = await signUp(app);
+      await onboard(ada);
+      const prisma = app.get(PrismaService);
+      await prisma.creature.createMany({
+        data: Array.from({ length: 4 }, () => ({
+          ownerId: ada.user.id,
+          speciesId: 'piaflet',
+          location: 'team' as const,
+        })),
+      });
+      const drop = await firstDrop(ada);
+      const res = await ada.post(`/api/v1/drops/${drop.id}/claim`).send({ decision: 'team' });
+      expect(res.status).toBe(409);
+      expect(errorCode(res.body)).toBe('CREATURE_TEAM_FULL');
+    });
+  });
+
+  describe('équipe, réserve et évolution', () => {
+    it('garde la créature active dans l’équipe et n’active qu’une créature de l’équipe', async () => {
+      const ada = await signUp(app);
+      const starter = await onboard(ada);
+      const prisma = app.get(PrismaService);
+      const reserve = await prisma.creature.create({
+        data: { ownerId: ada.user.id, speciesId: 'taupiot', location: 'reserve' },
+      });
+
+      const benchActive = await ada
+        .post(`/api/v1/creatures/${starter.id}/move`)
+        .send({ location: 'reserve' });
+      expect(errorCode(benchActive.body)).toBe('CREATURE_ACTIVE_IN_RESERVE');
+
+      const activateReserve = await ada.post(`/api/v1/creatures/${reserve.id}/activate`);
+      expect(errorCode(activateReserve.body)).toBe('CREATURE_NOT_IN_TEAM');
+
+      await ada.post(`/api/v1/creatures/${reserve.id}/move`).send({ location: 'team' }).expect(200);
+      const active = creatureSchema.parse(
+        (await ada.post(`/api/v1/creatures/${reserve.id}/activate`).expect(200)).body,
+      );
+      expect(active.isActive).toBe(true);
+      expect((await creature(ada, starter.id)).isActive).toBe(false);
+
+      const team = creatureListResponseSchema.parse(
+        (await ada.get('/api/v1/creatures?location=team').expect(200)).body,
+      );
+      expect(team.items.map((c) => c.id)).toEqual([reserve.id, starter.id]);
+    });
+
+    it('fait évoluer une créature seulement quand niveau et condition sont atteints', async () => {
+      const ada = await signUp(app);
+      const starter = await onboard(ada, 'aquajet');
+
+      const tooEarly = await ada.post(`/api/v1/creatures/${starter.id}/evolve`);
+      expect(tooEarly.status).toBe(409);
+      expect(errorCode(tooEarly.body)).toBe('CREATURE_CANNOT_EVOLVE');
+
+      // Niveau 16 et 10 km sous la pluie, posés directement pour le test.
+      await app.get(PrismaService).creature.update({
+        where: { id: starter.id },
+        data: { xp: 110_000, level: 16, metrics: { rainDistanceM: 10_000 } },
+      });
+      expect((await creature(ada, starter.id)).evolution).toMatchObject({
+        canEvolve: true,
+        toSpeciesId: 'castorrent',
+        progress: 1,
+      });
+      const evolved = creatureSchema.parse(
+        (await ada.post(`/api/v1/creatures/${starter.id}/evolve`).expect(200)).body,
+      );
+      expect(evolved).toMatchObject({ speciesId: 'castorrent', xp: 110_000, isActive: true });
+      expect(evolved.stats.def).toBeGreaterThan(starter.stats.def);
+    });
+  });
+
+  describe('accès entre comptes', () => {
+    it('ne révèle ni ne modifie les créatures, sorties et rencontres d’un autre joueur', async () => {
+      const ada = await signUp(app, 'Ada');
+      const eve = await signUp(app, 'Eve');
+      const starter = await onboard(ada);
+      await onboard(eve);
+      const result = await run(ada, track({ km: 10, start: morning(1) }));
+
+      for (const res of [
+        await eve.get(`/api/v1/creatures/${starter.id}`),
+        await eve.post(`/api/v1/creatures/${starter.id}/activate`),
+        await eve.post(`/api/v1/creatures/${starter.id}/evolve`),
+        await eve.post(`/api/v1/creatures/${starter.id}/move`).send({ location: 'reserve' }),
+      ]) {
+        expect(res.status).toBe(404);
+        expect(errorCode(res.body)).toBe('CREATURE_NOT_FOUND');
+      }
+      const activity = await eve.get(`/api/v1/activities/${result.activity.id}`);
+      expect(errorCode(activity.body)).toBe('ACTIVITY_NOT_FOUND');
+      const list = activityListResponseSchema.parse(
+        (await eve.get('/api/v1/activities').expect(200)).body,
+      );
+      expect(list.items).toEqual([]);
+
+      if (result.drop) {
+        const claim = await eve
+          .post(`/api/v1/drops/${result.drop.id}/claim`)
+          .send({ decision: 'reserve' });
+        expect(errorCode(claim.body)).toBe('DROP_NOT_FOUND');
+      }
+    });
+  });
+
+  describe('contraintes de la base', () => {
+    it('interdit deux créatures actives pour un même joueur', async () => {
+      const ada = await signUp(app);
+      await onboard(ada);
+      const prisma = app.get(PrismaService);
+      await expect(
+        prisma.creature.create({
+          data: { ownerId: ada.user.id, speciesId: 'piaflet', location: 'team', isActive: true },
+        }),
+      ).rejects.toThrow();
+    });
+
+    it('interdit une créature active en réserve et un niveau hors bornes', async () => {
+      const ada = await signUp(app);
+      const prisma = app.get(PrismaService);
+      await expect(
+        prisma.creature.create({
+          data: { ownerId: ada.user.id, speciesId: 'piaflet', location: 'reserve', isActive: true },
+        }),
+      ).rejects.toThrow();
+      await expect(
+        prisma.creature.create({
+          data: { ownerId: ada.user.id, speciesId: 'piaflet', location: 'team', level: 51 },
+        }),
+      ).rejects.toThrow();
+    });
+  });
+});

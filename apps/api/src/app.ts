@@ -19,6 +19,9 @@ export function configureApp<T extends NestExpressApplication>(app: T): T {
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(cookieParser());
+  // Une sortie envoie son tracé GPS : jusqu'à 20 000 points, soit environ 1,5 Mo de JSON.
+  // La limite par défaut (100 ko) ne suffit pas ; elle reste bornée pour l'API entière.
+  app.useBodyParser('json', { limit: '2mb' });
   app.enableCors({
     origin: env.CORS_ORIGINS,
     credentials: true,

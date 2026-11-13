@@ -2,12 +2,12 @@
 
 ## Environnements
 
-|                         | `NODE_ENV`    | Base                  | E-mails        | Cookie `Secure` | Doc API        |
-| ----------------------- | ------------- | --------------------- | -------------- | --------------- | -------------- |
+|                         | `NODE_ENV`    | Base                   | E-mails        | Cookie `Secure` | Doc API        |
+| ----------------------- | ------------- | ---------------------- | -------------- | --------------- | -------------- |
 | Développement           | `development` | `runmon_dev` locale    | logs           | non             | oui            |
 | Test (intégration, E2E) | `test`        | jetable / `runmon_e2e` | mémoire / logs | non             | oui            |
-| Staging                 | `staging`     | dédiée                | SMTP (imposé)  | oui (imposé)    | oui            |
-| Production              | `production`  | dédiée                | SMTP (imposé)  | oui (imposé)    | non par défaut |
+| Staging                 | `staging`     | dédiée                 | SMTP (imposé)  | oui (imposé)    | oui            |
+| Production              | `production`  | dédiée                 | SMTP (imposé)  | oui (imposé)    | non par défaut |
 
 La configuration est validée au démarrage (`apps/api/src/config/env.ts`) : une variable manquante
 ou incohérente arrête l'API avec la liste des variables fautives, sans afficher leurs valeurs.

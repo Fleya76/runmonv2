@@ -1,0 +1,130 @@
+import { randomInt } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
+import {
+  ActivityErrorCode,
+  type CreateActivityRequest,
+  type ListActivitiesQuery,
+} from '@runmon/contracts';
+import { cleanTrack, encodePolyline, RULES_VERSION, summarizeTrack } from '@runmon/game-core';
+import { AppError } from '../../../common/errors/app-error.js';
+import { CreaturesRepository, playerNotOnboarded, toCreatureState } from '../../creatures/index.js';
+import {
+  approximateUtcOffsetSeconds,
+  decideActivity,
+  localHourAt,
+} from '../domain/activity-outcome.js';
+import {
+  ActivitiesRepository,
+  ActivityAlreadyRecordedError,
+  type ActivityRecord,
+} from '../infrastructure/activities.repository.js';
+import { WeatherProvider } from '../infrastructure/weather.provider.js';
+
+/**
+ * Ingestion d'une sortie : le serveur recalcule tout à partir des points GPS
+ * (distance, dénivelé, météo, XP, PE, rencontre). Le client n'envoie jamais
+ * de résultat.
+ */
+@Injectable()
+export class ActivitiesService {
+  constructor(
+    private readonly activities: ActivitiesRepository,
+    private readonly creatures: CreaturesRepository,
+    private readonly weather: WeatherProvider,
+  ) {}
+
+  async submit(ownerId: string, request: CreateActivityRequest): Promise<ActivityRecord> {
+    // Idempotence : une sortie déjà reçue renvoie son résultat d'origine.
+    const existing = await this.activities.findByExternalId(ownerId, 'app', request.clientId);
+    if (existing) return existing;
+    if (!(await this.creatures.playerExists(ownerId))) throw playerNotOnboarded();
+
+    const summary = summarizeTrack(request.points);
+    const { kept } = cleanTrack(request.points);
+    const start = kept[0];
+    // Appel réseau hors transaction : le verrou du joueur n'est pas tenu pendant l'attente.
+    const lookup =
+      start && !summary.rejection
+        ? await this.weather.lookup(start.lat, start.lon, summary.startedAt)
+        : null;
+    const utcOffset = lookup?.utcOffsetSeconds ?? approximateUtcOffsetSeconds(start?.lon ?? 0);
+    // Graine tirée par le serveur : le client ne peut pas chercher un identifiant favorable.
+    const seed = randomInt(0, 2 ** 31);
+
+    try {
+      return await this.creatures.transaction(async (tx) => {
+        if (!(await this.creatures.lockPlayer(tx, ownerId))) throw playerNotOnboarded();
+        const history = await this.activities.history(tx, ownerId, {
+          startedAt: summary.startedAt,
+          endedAt: summary.endedAt,
+          kind: request.kind,
+        });
+        const team = (await this.creatures.listOwned(ownerId, 'team', tx)).map((record) => ({
+          record,
+          state: toCreatureState(record),
+        }));
+        const active = team.find((member) => member.record.isActive)?.state ?? null;
+
+        const outcome = decideActivity({
+          kind: request.kind,
+          summary,
+          weather: lookup?.weather ?? null,
+          localHour: localHourAt(summary.startedAt, utcOffset),
+          history,
+          team: {
+            active,
+            others: team.filter((m) => !m.record.isActive).map((m) => m.state),
+          },
+          seed,
+        });
+
+        for (const creature of outcome.updatedCreatures) {
+          await this.creatures.saveState(tx, ownerId, creature);
+        }
+        const activity = await this.activities.create(tx, ownerId, {
+          source: 'app',
+          externalId: request.clientId,
+          kind: request.kind,
+          status: outcome.status,
+          statusReason: outcome.statusReason,
+          startedAt: new Date(summary.startedAt),
+          endedAt: new Date(summary.endedAt),
+          durationS: summary.durationS,
+          rawDistanceM: summary.rawDistanceM,
+          distanceM: summary.validDistanceM,
+          elevationGainM: summary.elevationGainM,
+          creditedXp: outcome.creditedXp,
+          categories: outcome.categories,
+          weather: lookup ? { ...lookup.weather } : null,
+          polyline: encodePolyline(kept),
+          seed,
+          rulesVersion: RULES_VERSION,
+          gains: outcome.gains,
+        });
+        const drop = outcome.dropSpeciesId
+          ? await this.activities.createDrop(tx, ownerId, activity.id, outcome.dropSpeciesId)
+          : null;
+        return { ...activity, drop };
+      });
+    } catch (error) {
+      if (error instanceof ActivityAlreadyRecordedError) {
+        const recorded = await this.activities.findByExternalId(ownerId, 'app', request.clientId);
+        if (recorded) return recorded;
+      }
+      throw error;
+    }
+  }
+
+  async get(ownerId: string, id: string): Promise<ActivityRecord> {
+    const activity = await this.activities.findOwned(ownerId, id);
+    if (!activity) throw AppError.notFound(ActivityErrorCode.NotFound, 'Sortie introuvable.');
+    return activity;
+  }
+
+  async list(ownerId: string, query: ListActivitiesQuery) {
+    const rows = await this.activities.listOwned(ownerId, { ...query, limit: query.limit + 1 });
+    const items = rows.slice(0, query.limit);
+    const hasMore = rows.length > query.limit;
+    return { items, nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null };
+  }
+}

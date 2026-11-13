@@ -37,7 +37,7 @@ Choix et versions : [ADR 0007](decisions/0007-ui-tailwind-shadcn-nativewind.md).
 | Quoi                   | Web                                                     | Mobile                                                      |
 | ---------------------- | ------------------------------------------------------- | ----------------------------------------------------------- |
 | Tokens (source unique) | `packages/ui/src/tokens.ts`                             | idem                                                        |
-| Branchement des tokens | `src/app/globals.css` importe `@runmon/ui/theme.css`     | `tailwind.config.ts` + `ThemeProvider` (`shared/lib/theme`) |
+| Branchement des tokens | `src/app/globals.css` importe `@runmon/ui/theme.css`    | `tailwind.config.ts` + `ThemeProvider` (`shared/lib/theme`) |
 | Composants de base     | `src/shared/components/ui/` (shadcn/ui)                 | `src/shared/components/ui/` (React Native Reusables)        |
 | Composites partagés    | `src/shared/components/` (`TextField`, `TextareaField`) | `src/shared/components/` (`TextField`, `Banner`, `Screen`)  |
 | `cn()`                 | `src/shared/lib/utils.ts`                               | idem                                                        |
@@ -100,10 +100,10 @@ les dépendances non justifiées, ajouter les états manquants, vérifier access
 
 ## Tests
 
-| Niveau          | Outil              | Où                            | Base                                    |
-| --------------- | ------------------ | ----------------------------- | --------------------------------------- |
-| Unitaire        | Vitest             | `*.test.ts` à côté du code    | aucune                                  |
-| Intégration API | Vitest + supertest | `apps/api/test/*.int.test.ts` | PostgreSQL jetable par exécution        |
+| Niveau          | Outil              | Où                            | Base                                     |
+| --------------- | ------------------ | ----------------------------- | ---------------------------------------- |
+| Unitaire        | Vitest             | `*.test.ts` à côté du code    | aucune                                   |
+| Intégration API | Vitest + supertest | `apps/api/test/*.int.test.ts` | PostgreSQL jetable par exécution         |
 | End-to-end      | Playwright         | `apps/web/e2e/*.spec.ts`      | `runmon_e2e`, recréée à chaque lancement |
 
 - Chaque bug significatif corrigé apporte un test qui l'aurait détecté (exemple : décalage horaire

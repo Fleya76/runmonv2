@@ -1,0 +1,164 @@
+import { ELEMENT_TYPES, RARITIES, STARTER_IDS, STAT_KEYS } from '@runmon/game-core';
+import { z } from 'zod';
+
+export const CreatureErrorCode = {
+  NotFound: 'CREATURE_NOT_FOUND',
+  TeamFull: 'CREATURE_TEAM_FULL',
+  ReserveFull: 'CREATURE_RESERVE_FULL',
+  /** La créature active doit rester dans l'équipe. */
+  ActiveInReserve: 'CREATURE_ACTIVE_IN_RESERVE',
+  /** Seule une créature de l'équipe peut être active. */
+  NotInTeam: 'CREATURE_NOT_IN_TEAM',
+  CannotEvolve: 'CREATURE_CANNOT_EVOLVE',
+} as const;
+
+export const PlayerErrorCode = {
+  AlreadyOnboarded: 'PLAYER_ALREADY_ONBOARDED',
+  /** Le joueur doit d'abord choisir son starter. */
+  NotOnboarded: 'PLAYER_NOT_ONBOARDED',
+} as const;
+
+export const elementTypeSchema = z.enum(ELEMENT_TYPES).meta({ id: 'ElementType' });
+export const raritySchema = z.enum(RARITIES).meta({ id: 'Rarity' });
+export const statKeySchema = z.enum(STAT_KEYS).meta({ id: 'StatKey' });
+
+export const statsSchema = z
+  .object({
+    hp: z.number().int(),
+    atk: z.number().int(),
+    spd: z.number().int(),
+    def: z.number().int(),
+  })
+  .meta({ id: 'Stats' });
+
+export const evolutionConditionSchema = z
+  .object({
+    /** Compteur de course concerné (voir `RunMetrics`). */
+    metric: z.string(),
+    min: z.number(),
+    description: z.string(),
+  })
+  .meta({ id: 'EvolutionCondition' });
+
+export const speciesSchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    type: elementTypeSchema,
+    rarity: raritySchema,
+    stage: z.number().int().min(1),
+    lineId: z.string(),
+    strongStat: statKeySchema,
+    baseStats: statsSchema,
+    animal: z.string(),
+    habitat: z.string(),
+    starter: z.boolean(),
+    evolvesTo: z.string().nullable(),
+    evolveLevel: z.number().int().nullable(),
+    evolveCondition: evolutionConditionSchema.nullable(),
+    quest: z.string().nullable(),
+  })
+  .meta({ id: 'Species' });
+
+export const speciesListResponseSchema = z
+  .object({
+    /** Version des règles de jeu qui ont produit ce catalogue. */
+    rulesVersion: z.number().int(),
+    items: z.array(speciesSchema),
+  })
+  .meta({ id: 'SpeciesListResponse' });
+
+export const creatureLocationSchema = z.enum(['team', 'reserve']).meta({ id: 'CreatureLocation' });
+
+export const runMetricsSchema = z
+  .object({
+    runs: z.number().int(),
+    distanceM: z.number().int(),
+    rainDistanceM: z.number().int(),
+    heatDistanceM: z.number().int(),
+    trailDistanceM: z.number().int(),
+    elevationGainM: z.number().int(),
+    stormRuns: z.number().int(),
+    windyRuns: z.number().int(),
+    nightRuns: z.number().int(),
+    longRuns: z.number().int(),
+    groupRuns: z.number().int(),
+  })
+  .meta({ id: 'RunMetrics' });
+
+export const creatureSchema = z
+  .object({
+    id: z.uuid(),
+    speciesId: z.string(),
+    level: z.number().int().min(1),
+    /** XP totale (1 XP = 1 mètre couru). */
+    xp: z.number().int().min(0),
+    xpIntoLevel: z.number().int().min(0),
+    /** 0 au niveau maximal. */
+    xpForNextLevel: z.number().int().min(0),
+    trainingPoints: statsSchema,
+    /** Stats effectives, calculées par le serveur. */
+    stats: statsSchema,
+    location: creatureLocationSchema,
+    isActive: z.boolean(),
+    metrics: runMetricsSchema,
+    evolution: z.object({
+      canEvolve: z.boolean(),
+      toSpeciesId: z.string().nullable(),
+      level: z.number().int().nullable(),
+      condition: evolutionConditionSchema.nullable(),
+      /** Avancement de la condition de course, entre 0 et 1 ; `null` au stade final. */
+      progress: z.number().min(0).max(1).nullable(),
+    }),
+    capturedAt: z.iso.datetime(),
+  })
+  .meta({ id: 'Creature' });
+
+export const creatureIdParamsSchema = z.object({ creatureId: z.uuid() });
+
+export const listCreaturesQuerySchema = z.object({
+  location: creatureLocationSchema.optional(),
+});
+
+/** Liste bornée par construction (équipe de 5 + réserve de 30) : pas de pagination. */
+export const creatureListResponseSchema = z
+  .object({ items: z.array(creatureSchema) })
+  .meta({ id: 'CreatureListResponse' });
+
+export const moveCreatureRequestSchema = z
+  .object({ location: creatureLocationSchema })
+  .meta({ id: 'MoveCreatureRequest' });
+
+export const playerSchema = z
+  .object({
+    displayName: z.string(),
+    /** Faux tant que le starter n'a pas été choisi. */
+    onboarded: z.boolean(),
+    activeCreatureId: z.uuid().nullable(),
+    teamCount: z.number().int(),
+    reserveCount: z.number().int(),
+    teamMax: z.number().int(),
+    reserveMax: z.number().int(),
+    /** Semaines consécutives avec au moins 2 sorties (bonus de drop). */
+    streakWeeks: z.number().int().min(0),
+    totals: z.object({
+      activities: z.number().int(),
+      distanceM: z.number().int(),
+    }),
+  })
+  .meta({ id: 'Player' });
+
+export const chooseStarterRequestSchema = z
+  .object({ speciesId: z.enum(STARTER_IDS) })
+  .meta({ id: 'ChooseStarterRequest' });
+
+export type ElementTypeDto = z.infer<typeof elementTypeSchema>;
+export type Species = z.infer<typeof speciesSchema>;
+export type SpeciesListResponse = z.infer<typeof speciesListResponseSchema>;
+export type CreatureLocation = z.infer<typeof creatureLocationSchema>;
+export type Creature = z.infer<typeof creatureSchema>;
+export type CreatureListResponse = z.infer<typeof creatureListResponseSchema>;
+export type ListCreaturesQuery = z.output<typeof listCreaturesQuerySchema>;
+export type MoveCreatureRequest = z.infer<typeof moveCreatureRequestSchema>;
+export type Player = z.infer<typeof playerSchema>;
+export type ChooseStarterRequest = z.infer<typeof chooseStarterRequestSchema>;

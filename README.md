@@ -32,12 +32,12 @@ En développement, les e-mails (réinitialisation de mot de passe) sont écrits 
 
 ## Vérifications
 
-| Commande                                   | Ce qu'elle vérifie                                                                                                                                                  |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm format:check`                        | Formatage Prettier                                                                                                                                                  |
-| `pnpm turbo run lint typecheck test build` | Lint, types stricts, tests unitaires, builds de production                                                                                                          |
-| `pnpm turbo run test:integration`          | API complète sur une base PostgreSQL jetable : endpoints, permissions entre comptes, contraintes SQL, migrations sur base vierge, dérive du schéma, contrat OpenAPI |
-| `pnpm --filter @runmon/web test:e2e`        | Parcours navigateur → web → API → base (après `pnpm turbo run build --filter=@runmon/api`)                                                                           |
+| Commande                                    | Ce qu'elle vérifie                                                                                                                                                  |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm format:check`                         | Formatage Prettier                                                                                                                                                  |
+| `pnpm turbo run lint typecheck test build`  | Lint, types stricts, tests unitaires, builds de production                                                                                                          |
+| `pnpm turbo run test:integration`           | API complète sur une base PostgreSQL jetable : endpoints, permissions entre comptes, contraintes SQL, migrations sur base vierge, dérive du schéma, contrat OpenAPI |
+| `pnpm --filter @runmon/web test:e2e`        | Parcours navigateur → web → API → base (après `pnpm turbo run build --filter=@runmon/api`)                                                                          |
 | `pnpm --filter @runmon/mobile bundle:check` | Bundle Android de l'application mobile                                                                                                                              |
 | `pnpm --filter @runmon/api db:backup-check` | Sauvegarde, restauration dans une base temporaire et comparaison                                                                                                    |
 

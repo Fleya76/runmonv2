@@ -15,6 +15,8 @@ const testEnv: Record<string, string> = {
   WEB_APP_URL: WEB_ORIGIN,
   CORS_ORIGINS: WEB_ORIGIN,
   MAIL_TRANSPORT: 'memory',
+  // Pas d'appel réseau sortant pendant les tests.
+  WEATHER_PROVIDER: 'none',
   // Les tests enchaînent beaucoup de connexions depuis la même IP ; la
   // limitation de débit est testée à part avec une limite basse.
   AUTH_RATE_LIMIT_PER_MINUTE: '10000',

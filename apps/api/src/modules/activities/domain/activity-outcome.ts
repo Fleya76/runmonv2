@@ -1,0 +1,149 @@
+/**
+ * Décision de jeu pour une sortie reçue : statut, XP créditée, gains de
+ * l'équipe et rencontre. Fonction pure : toutes les entrées (historique,
+ * équipe, météo, graine) sont lues par l'application sous le verrou du joueur.
+ */
+import {
+  type ActivityKind,
+  applyRunToTeam,
+  type CreatureGain,
+  type CreatureState,
+  creditableXp,
+  createRng,
+  DUPLICATE_OVERLAP_RATIO,
+  type ElementType,
+  isLinearTrack,
+  rollDrop,
+  type RunContext,
+  runCategories,
+  streakWeeks,
+  timeOverlapRatio,
+  type TrackSummary,
+  type Weather,
+} from '@runmon/game-core';
+
+const DAY_MS = 24 * 3600 * 1000;
+/** Plus rapide que l'habitude : au moins 5 % sous l'allure moyenne des 4 dernières semaines. */
+const FASTER_THAN_USUAL_RATIO = 0.95;
+
+export interface ActivityHistory {
+  /** XP déjà créditée le même jour (UTC) que le départ de la sortie. */
+  creditedSameDayM: number;
+  /** Sorties acceptées qui chevauchent celle-ci dans le temps. */
+  overlapping: { startedAt: number; endedAt: number }[];
+  /** Départs des sorties acceptées des 10 dernières semaines (streak, régularité). */
+  recentStarts: number[];
+  /** Allure moyenne habituelle (s/km) sur ce type d'activité, si l'historique suffit. */
+  usualPaceSPerKm: number | null;
+}
+
+export type TeamMember = CreatureState & { id: string };
+
+export interface ActivityOutcome {
+  status: 'accepted' | 'rejected' | 'duplicate';
+  statusReason: string | null;
+  creditedXp: number;
+  categories: ElementType[];
+  /** Nouveaux états à enregistrer (vide si rien ne change). */
+  updatedCreatures: TeamMember[];
+  gains: (CreatureGain & { creatureId: string })[];
+  dropSpeciesId: string | null;
+}
+
+export function decideActivity(input: {
+  kind: ActivityKind;
+  summary: TrackSummary;
+  weather: Weather | null;
+  localHour: number;
+  history: ActivityHistory;
+  team: { active: TeamMember | null; others: TeamMember[] };
+  seed: number;
+}): ActivityOutcome {
+  const { summary, history } = input;
+  const nothing = {
+    creditedXp: 0,
+    categories: [],
+    updatedCreatures: [],
+    gains: [],
+    dropSpeciesId: null,
+  };
+
+  if (summary.rejection) {
+    return { status: 'rejected', statusReason: summary.rejection, ...nothing };
+  }
+  const span = { startedAt: summary.startedAt, endedAt: summary.endedAt };
+  if (
+    history.overlapping.some((other) => timeOverlapRatio(span, other) > DUPLICATE_OVERLAP_RATIO)
+  ) {
+    return { status: 'duplicate', statusReason: 'OVERLAPS_EXISTING_ACTIVITY', ...nothing };
+  }
+
+  const km = summary.validDistanceM / 1000;
+  const pace = km > 0 ? summary.durationS / km : null;
+  const context: RunContext = {
+    kind: input.kind,
+    distanceM: summary.validDistanceM,
+    durationS: summary.durationS,
+    elevationGainM: summary.elevationGainM,
+    localHour: input.localHour,
+    weather: input.weather,
+    // Détection des milieux (forêt, eau, ville…) : pas encore de service cartographique.
+    terrain: [],
+    // Sorties de groupe : viendront avec les amis et les clans (phase 4).
+    groupSize: 1,
+    isLinear: isLinearTrack(summary),
+    fasterThanUsual:
+      pace !== null &&
+      history.usualPaceSPerKm !== null &&
+      pace < history.usualPaceSPerKm * FASTER_THAN_USUAL_RATIO,
+  };
+  const categories = runCategories(context);
+  const creditedXp = creditableXp({
+    validDistanceM: summary.validDistanceM,
+    kind: input.kind,
+    alreadyCreditedTodayM: history.creditedSameDayM,
+  });
+
+  const active = input.team.active;
+  if (creditedXp === 0 || !active) {
+    // Plafond quotidien atteint : la sortie est enregistrée mais ne rapporte rien,
+    // pas même une rencontre (sinon le plafond se contourne en multipliant les sorties).
+    return { status: 'accepted', statusReason: null, ...nothing, categories };
+  }
+
+  const runsLast7Days =
+    history.recentStarts.filter((start) => start > summary.startedAt - 7 * DAY_MS).length + 1;
+  const applied = applyRunToTeam({
+    active,
+    others: input.team.others,
+    creditedXp,
+    context,
+    runsLast7Days,
+  });
+
+  const drop = rollDrop(context, createRng(input.seed), {
+    streakWeeks: streakWeeks([...history.recentStarts, summary.startedAt], summary.startedAt),
+  });
+
+  return {
+    status: 'accepted',
+    statusReason: null,
+    creditedXp,
+    categories,
+    updatedCreatures: [applied.active, ...applied.others.map((o) => o.creature)],
+    gains: [
+      { creatureId: active.id, ...applied.activeGain },
+      ...applied.others.map((o) => ({ creatureId: o.creature.id, ...o.gain })),
+    ],
+    dropSpeciesId: drop?.id ?? null,
+  };
+}
+
+/** Heure locale approchée par la longitude, quand le fuseau réel est inconnu. */
+export function approximateUtcOffsetSeconds(longitude: number): number {
+  return Math.round(longitude / 15) * 3600;
+}
+
+export function localHourAt(timestampMs: number, utcOffsetSeconds: number): number {
+  return new Date(timestampMs + utcOffsetSeconds * 1000).getUTCHours();
+}

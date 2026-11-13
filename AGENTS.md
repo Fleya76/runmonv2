@@ -103,7 +103,7 @@ Stack (versions and rationale: [ADR 0007](docs/decisions/0007-ui-tailwind-shadcn
 | Components | shadcn/ui, copied into `src/shared/components/ui`       | React Native Reusables, copied into `src/shared/components/ui`              |
 | Icons      | `lucide-react`                                          | `lucide-react-native` (+ `react-native-svg`)                                |
 | Animation  | CSS / `tw-animate-css`                                  | Reanimated, only when CSS-like transitions are not enough                   |
-| Tokens     | `@runmon/ui/theme.css` (generated)                       | `tailwind.config.ts` + `ThemeProvider` (`vars()`)                           |
+| Tokens     | `@runmon/ui/theme.css` (generated)                      | `tailwind.config.ts` + `ThemeProvider` (`vars()`)                           |
 
 - **Do not unify Tailwind versions** across apps, and do not adopt NativeWind v5 until it is declared production-ready. Check peer dependencies before any styling upgrade, then run the web build and `bundle:check`.
 - **Tokens live only in `packages/ui/src/tokens.ts`.** Semantic names (`background`, `foreground`, `primary`, `secondary`, `muted`, `accent`, `destructive`, `success`, `border`, `input`, `ring`, each with `-foreground` where relevant), light and dark. Never hard-code colors (`bg-[#…]`, `text-blue-600`) or repeat arbitrary values when a token or Tailwind scale step exists. Add a token there (contrast tests included) rather than in an app.

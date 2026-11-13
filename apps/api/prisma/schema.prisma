@@ -24,6 +24,10 @@ model User {
   sessions            Session[]
   passwordResetTokens PasswordResetToken[]
   projects            Project[]
+  player              Player?
+  creatures           Creature[]
+  activities          Activity[]
+  drops               Drop[]
 
   @@map("users")
 }
@@ -86,4 +90,141 @@ model Project {
   @@index([ownerId, id(sort: Desc)])
   @@index([ownerId, status, id(sort: Desc)])
   @@map("projects")
+}
+
+/// Profil de jeu, créé au choix du starter. Sa ligne sert aussi de verrou :
+/// toutes les mutations de jeu d'un joueur la verrouillent (`FOR UPDATE`) et
+/// sont donc sérialisées (limites d'équipe, plafond quotidien, créature active).
+model Player {
+  userId    String   @id @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("players")
+}
+
+enum CreatureLocation {
+  team
+  reserve
+
+  @@map("creature_location")
+}
+
+/// Contraintes ajoutées en SQL dans la migration : une seule créature active par
+/// joueur (`creatures_one_active_per_owner`), la créature active est dans
+/// l'équipe, XP, niveau et points d'entraînement bornés.
+model Creature {
+  id        String           @id @default(uuid(7)) @db.Uuid
+  ownerId   String           @map("owner_id") @db.Uuid
+  /// Identifiant d'espèce du catalogue de `@runmon/game-core` (pas de table : voir ADR 0008).
+  speciesId String           @map("species_id")
+  /// XP totale depuis le niveau 1 (1 XP = 1 mètre).
+  xp        Int              @default(0)
+  /// Dénormalisé depuis `xp` par les règles de jeu, pour trier et filtrer.
+  level     Int              @default(1)
+  tpHp      Int              @default(0) @map("tp_hp")
+  tpAtk     Int              @default(0) @map("tp_atk")
+  tpSpd     Int              @default(0) @map("tp_spd")
+  tpDef     Int              @default(0) @map("tp_def")
+  /// Compteurs de course depuis la capture (`RunMetrics`), pour les évolutions.
+  metrics   Json             @default("{}")
+  location  CreatureLocation
+  isActive  Boolean          @default(false) @map("is_active")
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  owner User  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  drop  Drop?
+
+  @@index([ownerId, location])
+  @@map("creatures")
+}
+
+enum ActivitySource {
+  app
+  strava
+  garmin
+
+  @@map("activity_source")
+}
+
+enum ActivityKind {
+  run
+  walk
+
+  @@map("activity_kind")
+}
+
+enum ActivityStatus {
+  accepted
+  rejected
+  duplicate
+
+  @@map("activity_status")
+}
+
+/// Une sortie, quelle que soit sa source. Le résultat calculé (`result`) est
+/// stocké pour qu'un nouvel envoi de la même sortie renvoie exactement la même réponse.
+model Activity {
+  id             String         @id @default(uuid(7)) @db.Uuid
+  ownerId        String         @map("owner_id") @db.Uuid
+  source         ActivitySource
+  /// Identifiant chez la source ; pour l'application, l'identifiant généré par le client.
+  externalId     String         @map("external_id")
+  kind           ActivityKind
+  status         ActivityStatus
+  statusReason   String?        @map("status_reason")
+  startedAt      DateTime       @map("started_at") @db.Timestamptz(3)
+  endedAt        DateTime       @map("ended_at") @db.Timestamptz(3)
+  durationS      Int            @map("duration_s")
+  rawDistanceM   Int            @map("raw_distance_m")
+  /// Distance validée (segments rejetés exclus).
+  distanceM      Int            @map("distance_m")
+  elevationGainM Int            @map("elevation_gain_m")
+  creditedXp     Int            @map("credited_xp")
+  categories     String[]
+  weather        Json?
+  polyline       String
+  /// Graine du tirage de la rencontre : rejouable, mais jamais choisie par le client.
+  seed           BigInt
+  rulesVersion   Int            @map("rules_version")
+  /// Gains par créature, renvoyés tels quels si la sortie est renvoyée.
+  result         Json
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  owner User  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  drop  Drop?
+
+  @@unique([ownerId, source, externalId])
+  @@index([ownerId, id(sort: Desc)])
+  @@index([ownerId, startedAt])
+  @@map("activities")
+}
+
+enum DropStatus {
+  pending
+  kept
+  released
+
+  @@map("drop_status")
+}
+
+/// Créature rencontrée à la fin d'une sortie, en attente de la décision du joueur.
+model Drop {
+  id         String     @id @default(uuid(7)) @db.Uuid
+  ownerId    String     @map("owner_id") @db.Uuid
+  activityId String     @unique @map("activity_id") @db.Uuid
+  speciesId  String     @map("species_id")
+  status     DropStatus @default(pending)
+  creatureId String?    @unique @map("creature_id") @db.Uuid
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  resolvedAt DateTime?  @map("resolved_at") @db.Timestamptz(3)
+
+  owner    User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  activity Activity  @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  creature Creature? @relation(fields: [creatureId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId, status, id(sort: Desc)])
+  @@map("drops")
 }
