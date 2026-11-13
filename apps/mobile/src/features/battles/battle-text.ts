@@ -1,0 +1,97 @@
+import type { Battle, BattleEventDto, BattleSide } from '@runmon/contracts';
+import { findMove, findSpecies, STATUS_RULES } from '@runmon/game-core';
+
+const STAT_SHORT = { atk: 'ATQ', def: 'DEF', spd: 'VIT' } as const;
+
+const STATUS_SENTENCES = {
+  burn: 'est brûlé',
+  winded: 'est essoufflé',
+  cramp: 'a une crampe',
+  soaked: 'est trempé',
+} as const;
+
+export function moveName(moveId: string): string {
+  return findMove(moveId)?.name ?? moveId;
+}
+
+/** Nom affiché d'une créature du combat ; la créature adverse est « sauvage ». */
+export function fighterName(battle: Battle, side: BattleSide, index: number): string {
+  const fighter = battle.sides[side].fighters[index];
+  const name = fighter ? (findSpecies(fighter.speciesId)?.name ?? fighter.speciesId) : '?';
+  return side === 'b' ? `${name} sauvage` : name;
+}
+
+function percent(value: number): string {
+  return `${Math.round(value * 100)} %`;
+}
+
+/**
+ * Phrase d'un évènement du journal, ou `null` s'il n'a rien à raconter (la
+ * fin du combat est annoncée à part).
+ */
+export function describeEvent(battle: Battle, event: BattleEventDto): string | null {
+  const other: BattleSide = event.kind !== 'end' && event.side === 'a' ? 'b' : 'a';
+  switch (event.kind) {
+    case 'switch':
+      return `${fighterName(battle, event.side, event.to)} entre en jeu.`;
+    case 'move':
+      return `${fighterName(battle, event.side, event.fighter)} utilise ${moveName(event.move)}.`;
+    case 'cramp':
+      return `${fighterName(battle, event.side, event.fighter)} a une crampe et ne peut pas agir.`;
+    case 'dodge':
+      return `${fighterName(battle, event.side, event.fighter)} esquive !`;
+    case 'damage': {
+      const name = fighterName(battle, event.side, event.fighter);
+      if (event.source === 'burn') return `${name} souffre de sa brûlure (−${event.amount} PV).`;
+      const notes = [
+        event.crit ? 'Coup critique !' : null,
+        event.effectiveness > 1 ? 'C’est très efficace.' : null,
+        event.effectiveness < 1 ? 'Ce n’est pas très efficace.' : null,
+      ].filter((note) => note !== null);
+      return [...notes, `${name} perd ${event.amount} PV.`].join(' ');
+    }
+    case 'heal':
+      return `${fighterName(battle, event.side, event.fighter)} récupère ${event.amount} PV.`;
+    case 'stage': {
+      const verb = event.delta > 0 ? 'augmente' : 'baisse';
+      return `${STAT_SHORT[event.stat]} de ${fighterName(battle, event.side, event.fighter)} ${verb}.`;
+    }
+    case 'status':
+      return `${fighterName(battle, event.side, event.fighter)} ${STATUS_SENTENCES[event.status]}.`;
+    case 'status-end':
+      return `${fighterName(battle, event.side, event.fighter)} n’est plus affecté (${STATUS_RULES[event.status].label}).`;
+    case 'breath':
+      return `${fighterName(battle, event.side, event.fighter)} reprend ${event.amount} Souffle.`;
+    case 'dodge-up':
+      return `${fighterName(battle, event.side, event.fighter)} esquivera mieux pendant ${event.turns} tours.`;
+    case 'ko':
+      return `${fighterName(battle, event.side, event.fighter)} est K.O. !`;
+    case 'capture': {
+      const target = fighterName(battle, other, battle.sides[other].active);
+      return event.success
+        ? `Capture réussie (${percent(event.chance)}) : ${target} est à vous !`
+        : `${target} se libère (${percent(event.chance)} de chances).`;
+    }
+    case 'forfeit':
+      return event.side === 'a' ? 'Vous prenez la fuite.' : `${fighterName(battle, 'b', 0)} fuit.`;
+    case 'end':
+      return null;
+  }
+}
+
+/** Phrases du dernier tour joué : ce que l'écran annonce après chaque action. */
+export function lastTurnLines(battle: Battle): string[] {
+  const last = battle.events.at(-1);
+  if (!last) return [];
+  return battle.events
+    .filter((event) => event.turn === last.turn)
+    .map((event) => describeEvent(battle, event))
+    .filter((line) => line !== null);
+}
+
+export const RESULT_MESSAGES = {
+  captured: (name: string) => `${name} est capturé !`,
+  escaped: (name: string) => `${name} est vaincu, mais s’échappe avant la capture.`,
+  lost: (name: string) => `${name} l’emporte et s’enfuit. L’XP de votre sortie est conservée.`,
+  fled: (name: string) => `Vous avez pris la fuite : ${name} est parti.`,
+} as const;

@@ -67,7 +67,7 @@ export function registerActivityPaths(registry: OpenAPIRegistry): void {
     path: '/api/v1/drops',
     operationId: 'listPendingDrops',
     tags: ['drops'],
-    summary: 'Mes rencontres en attente de décision',
+    summary: 'Mes rencontres à affronter ou à placer',
     security,
     responses: {
       200: { description: 'Drops en attente.', content: json(dropListResponseSchema) },
@@ -80,8 +80,10 @@ export function registerActivityPaths(registry: OpenAPIRegistry): void {
     path: '/api/v1/drops/{dropId}/claim',
     operationId: 'claimDrop',
     tags: ['drops'],
-    summary: 'Garder (équipe ou réserve) ou relâcher une créature rencontrée',
+    summary: 'Garder (équipe ou réserve) une créature capturée, ou relâcher une rencontre',
     description:
+      'Garder demande d’avoir capturé la créature en combat (`POST /drops/{dropId}/battle`), ' +
+      'sinon 409 `DROP_NOT_CAPTURED` ; relâcher est possible sans combattre. ' +
       'Déjà résolu → 409 `DROP_ALREADY_RESOLVED` ; équipe ou réserve pleine → 409 ' +
       '`CREATURE_TEAM_FULL` / `CREATURE_RESERVE_FULL`. Le drop d’un autre joueur répond 404 ' +
       '`DROP_NOT_FOUND`.',

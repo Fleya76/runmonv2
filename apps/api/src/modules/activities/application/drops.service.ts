@@ -7,7 +7,11 @@ import {
   CreaturesRepository,
   decideAdd,
 } from '../../creatures/index.js';
-import { ActivitiesRepository, type DropRecord } from '../infrastructure/activities.repository.js';
+import {
+  ActivitiesRepository,
+  type DropRecord,
+  OPEN_DROP_STATUSES,
+} from '../infrastructure/activities.repository.js';
 
 const notFound = () => AppError.notFound(DropErrorCode.NotFound, 'Rencontre introuvable.');
 
@@ -18,13 +22,15 @@ export class DropsService {
     private readonly creatures: CreaturesRepository,
   ) {}
 
+  /** Rencontres à affronter, et créatures capturées à placer. */
   listPending(ownerId: string): Promise<DropRecord[]> {
-    return this.activities.listDrops(ownerId, 'pending');
+    return this.activities.listDrops(ownerId, OPEN_DROP_STATUSES);
   }
 
   /**
-   * Garde (équipe ou réserve) ou relâche la créature rencontrée. La capture
-   * démarre au niveau 1 ; elle progressera avec la part d'équipe de l'XP.
+   * Garde (équipe ou réserve) une créature capturée en combat, ou relâche une
+   * rencontre, affrontée ou non. La créature gardée démarre au niveau 1 ; elle
+   * progressera avec la part d'équipe de l'XP.
    */
   claim(
     ownerId: string,
@@ -35,8 +41,14 @@ export class DropsService {
       if (!(await this.creatures.lockPlayer(tx, ownerId))) throw notFound();
       const drop = await this.activities.findDrop(ownerId, dropId, tx);
       if (!drop) throw notFound();
-      if (drop.status !== 'pending') {
+      if (!OPEN_DROP_STATUSES.includes(drop.status)) {
         throw AppError.conflict(DropErrorCode.AlreadyResolved, 'Cette rencontre est déjà résolue.');
+      }
+      if (decision !== 'release' && drop.status !== 'captured') {
+        throw AppError.conflict(
+          DropErrorCode.NotCaptured,
+          'Affrontez et capturez cette créature avant de la garder.',
+        );
       }
 
       let creature: CreatureRecord | null = null;
@@ -48,7 +60,7 @@ export class DropsService {
           isActive: false,
         });
       }
-      const resolved = await this.activities.resolveDrop(tx, ownerId, dropId, {
+      const resolved = await this.activities.resolveDrop(tx, ownerId, dropId, [drop.status], {
         status: creature ? 'kept' : 'released',
         creatureId: creature?.id ?? null,
       });

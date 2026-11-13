@@ -6,6 +6,7 @@ import { SecurityModule } from './common/security/security.module.js';
 import { ConfigModule } from './config/config.module.js';
 import { ActivitiesModule } from './modules/activities/index.js';
 import { AuthModule } from './modules/auth/index.js';
+import { BattlesModule } from './modules/battles/index.js';
 import { CreaturesModule } from './modules/creatures/index.js';
 import { DocsModule } from './modules/docs/index.js';
 import { HealthModule } from './modules/health/index.js';
@@ -26,6 +27,7 @@ import { ProjectsModule } from './modules/projects/index.js';
     ProjectsModule,
     CreaturesModule,
     ActivitiesModule,
+    BattlesModule,
     PlayerModule,
   ],
 })

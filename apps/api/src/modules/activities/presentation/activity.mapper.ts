@@ -44,6 +44,7 @@ export function toDropDto(drop: DropRecord): Drop {
     activityId: drop.activityId,
     status: drop.status,
     creatureId: drop.creatureId,
+    battleId: drop.battle?.id ?? null,
     createdAt: drop.createdAt.toISOString(),
     resolvedAt: drop.resolvedAt?.toISOString() ?? null,
   };

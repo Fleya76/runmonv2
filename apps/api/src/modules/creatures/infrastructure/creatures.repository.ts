@@ -99,6 +99,11 @@ export class CreaturesRepository {
     return db.creature.findFirst({ where: { id, ownerId } });
   }
 
+  /** Créature active du joueur (celle qui court et combat), s'il en a une. */
+  findActive(ownerId: string, db: Db = this.prisma) {
+    return db.creature.findFirst({ where: { ownerId, isActive: true } });
+  }
+
   async counts(ownerId: string, db: Db = this.prisma): Promise<TeamCounts> {
     const groups = await db.creature.groupBy({
       by: ['location'],

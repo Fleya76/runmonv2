@@ -13,3 +13,5 @@ Une décision par fichier, numérotée, jamais réécrite : une décision rempla
 | [0006](0006-audit-dependances.md)             | Audit des dépendances et exceptions                                          | Acceptée |
 | [0007](0007-ui-tailwind-shadcn-nativewind.md) | Tailwind 4 + shadcn/ui (web), NativeWind 4 + React Native Reusables (mobile) | Acceptée |
 | [0008](0008-moteur-de-combat.md)              | Moteur de combat dans game-core, écarts d'équilibrage aux specs              | Acceptée |
+| [0009](0009-catalogue-especes-game-core.md)   | Catalogue des espèces dans game-core, pas en base                            | Acceptée |
+| [0010](0010-rencontres-sauvages.md)           | Rencontres sauvages : capture en combat, combat rejoué depuis ses actions    | Acceptée |

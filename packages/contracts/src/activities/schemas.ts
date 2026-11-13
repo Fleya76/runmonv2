@@ -9,6 +9,8 @@ export const ActivityErrorCode = {
 export const DropErrorCode = {
   NotFound: 'DROP_NOT_FOUND',
   AlreadyResolved: 'DROP_ALREADY_RESOLVED',
+  /** Garder une créature demande de l'avoir capturée en combat. */
+  NotCaptured: 'DROP_NOT_CAPTURED',
 } as const;
 
 /** 20 000 points : plus de 10 h à un point toutes les 2 s. */
@@ -88,7 +90,14 @@ export const creatureGainSchema = z
   })
   .meta({ id: 'CreatureGain' });
 
-export const dropStatusSchema = z.enum(['pending', 'kept', 'released']).meta({ id: 'DropStatus' });
+/**
+ * `pending` : à affronter ; `captured` : capturée, à placer en équipe ou en
+ * réserve ; `kept` / `released` : décision prise ; `fled` : combat perdu, fui
+ * ou capture ratée, la créature est partie.
+ */
+export const dropStatusSchema = z
+  .enum(['pending', 'captured', 'kept', 'released', 'fled'])
+  .meta({ id: 'DropStatus' });
 
 export const dropSchema = z
   .object({
@@ -98,6 +107,8 @@ export const dropSchema = z
     status: dropStatusSchema,
     /** Créature créée en gardant le drop. */
     creatureId: z.uuid().nullable(),
+    /** Combat engagé contre cette créature, s'il y en a un. */
+    battleId: z.uuid().nullable(),
     createdAt: z.iso.datetime(),
     resolvedAt: z.iso.datetime().nullable(),
   })
@@ -124,7 +135,7 @@ export const activityListResponseSchema = z
 
 export const dropIdParamsSchema = z.object({ dropId: z.uuid() });
 
-/** Drops en attente : bornés en pratique par le nombre de sorties récentes. */
+/** Drops à traiter (à affronter ou capturés) : bornés en pratique par les sorties récentes. */
 export const dropListResponseSchema = z
   .object({ items: z.array(dropSchema) })
   .meta({ id: 'DropListResponse' });

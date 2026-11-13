@@ -1,0 +1,48 @@
+import type { Battle, BattleFighterDto } from '@runmon/contracts';
+import {
+  captureChance,
+  type FighterState,
+  type SideState,
+  WILD_CREATURE_ID,
+} from '@runmon/game-core';
+import type { BattleView } from '../application/battles.service.js';
+
+function toFighterDto(fighter: FighterState): BattleFighterDto {
+  return {
+    creatureId: fighter.id === WILD_CREATURE_ID ? null : fighter.id,
+    speciesId: fighter.speciesId,
+    level: fighter.level,
+    hp: fighter.hp,
+    maxHp: fighter.maxHp,
+    breath: fighter.breath,
+    maxBreath: fighter.maxBreath,
+    status: fighter.status ? { ...fighter.status } : null,
+    stages: { ...fighter.stages },
+    moves: [...fighter.moves],
+  };
+}
+
+function toTeamDto(side: SideState) {
+  return { active: side.active, fighters: side.fighters.map(toFighterDto) };
+}
+
+export function toBattleDto({ record, run }: BattleView): Battle {
+  const { state } = run;
+  const active = record.status === 'active';
+  return {
+    id: record.id,
+    mode: record.mode,
+    dropId: record.dropId,
+    status: record.status,
+    step: record.step,
+    turn: state.turn,
+    expecting: state.expecting.a,
+    sides: { a: toTeamDto(state.sides.a), b: toTeamDto(state.sides.b) },
+    captureChance: active ? captureChance(state) : 0,
+    result: record.result,
+    events: run.events,
+    expiresAt: record.expiresAt?.toISOString() ?? null,
+    createdAt: record.createdAt.toISOString(),
+    finishedAt: record.finishedAt?.toISOString() ?? null,
+  };
+}

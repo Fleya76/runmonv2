@@ -1024,6 +1024,13 @@
             ],
             "format": "uuid"
           },
+          "battleId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -1042,6 +1049,7 @@
           "activityId",
           "status",
           "creatureId",
+          "battleId",
           "createdAt",
           "resolvedAt"
         ]
@@ -1050,8 +1058,10 @@
         "type": "string",
         "enum": [
           "pending",
+          "captured",
           "kept",
-          "released"
+          "released",
+          "fled"
         ]
       },
       "CreateActivityRequest": {
@@ -1190,6 +1200,841 @@
         },
         "required": [
           "decision"
+        ]
+      },
+      "Battle": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "wild"
+            ]
+          },
+          "dropId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "finished"
+            ]
+          },
+          "step": {
+            "type": "integer"
+          },
+          "turn": {
+            "type": "integer"
+          },
+          "expecting": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "action",
+              "replace",
+              null
+            ]
+          },
+          "sides": {
+            "type": "object",
+            "properties": {
+              "a": {
+                "$ref": "#/components/schemas/BattleTeam"
+              },
+              "b": {
+                "$ref": "#/components/schemas/BattleTeam"
+              }
+            },
+            "required": [
+              "a",
+              "b"
+            ]
+          },
+          "captureChance": {
+            "type": "number"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WildResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BattleEvent"
+            }
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "mode",
+          "dropId",
+          "status",
+          "step",
+          "turn",
+          "expecting",
+          "sides",
+          "captureChance",
+          "result",
+          "events",
+          "expiresAt",
+          "createdAt",
+          "finishedAt"
+        ]
+      },
+      "BattleTeam": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": "integer"
+          },
+          "fighters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BattleFighter"
+            }
+          }
+        },
+        "required": [
+          "active",
+          "fighters"
+        ]
+      },
+      "BattleFighter": {
+        "type": "object",
+        "properties": {
+          "creatureId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "speciesId": {
+            "type": "string"
+          },
+          "level": {
+            "type": "integer"
+          },
+          "hp": {
+            "type": "integer"
+          },
+          "maxHp": {
+            "type": "integer"
+          },
+          "breath": {
+            "type": "integer"
+          },
+          "maxBreath": {
+            "type": "integer"
+          },
+          "status": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "kind": {
+                "$ref": "#/components/schemas/StatusKind"
+              },
+              "turnsLeft": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "turnsLeft"
+            ]
+          },
+          "stages": {
+            "type": "object",
+            "properties": {
+              "atk": {
+                "type": "integer"
+              },
+              "def": {
+                "type": "integer"
+              },
+              "spd": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "atk",
+              "def",
+              "spd"
+            ]
+          },
+          "moves": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "creatureId",
+          "speciesId",
+          "level",
+          "hp",
+          "maxHp",
+          "breath",
+          "maxBreath",
+          "status",
+          "stages",
+          "moves"
+        ]
+      },
+      "StatusKind": {
+        "type": "string",
+        "enum": [
+          "burn",
+          "winded",
+          "cramp",
+          "soaked"
+        ]
+      },
+      "WildResult": {
+        "type": "string",
+        "enum": [
+          "captured",
+          "escaped",
+          "lost",
+          "fled"
+        ]
+      },
+      "BattleEvent": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "switch"
+                ]
+              },
+              "turn": {
+                "type": "integer"
+              },
+              "side": {
+                "$ref": "#/components/schemas/BattleSide"
+              },
+              "from": {
+                "type": "integer"
+              },
+              "to": {
+                "type": "integer"
+              },
+              "replacement": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind",
+              "turn",
+              "side",
+              "from",
+              "to",
+              "replacement"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "move"
+                ]
+              },
+              "turn": {
+                "type": "integer"
+              },
+              "side": {
+                "$ref": "#/components/schemas/BattleSide"
+              },
+              "fighter": {
+                "type": "integer"
+              },
+              "move": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "turn",
+              "side",
+              "fighter",
+              "move"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "cramp"
+                ]
+              },
+              "turn": {
+                "type": "integer"
+              },
+              "side": {
+                "$ref": "#/components/schemas/BattleSide"
+              },
+              "fighter": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "turn",
+              "side",
+              "fighter"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "dodge"
+                ]
+              },
+              "turn": {
+                "type": "integer"
+              },
+              "side": {
+                "$ref": "#/components/schemas/BattleSide"
+              },
+              "fighter": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "turn",
+              "side",
+              "fighter"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "damage"
+                ]
+              },
+              "turn": {
+                "type": "integer"
+              },
+              "side": {
+                "$ref": "#/components/schemas/BattleSide"
+              },
+              "fighter": {
+                "type": "integer"
+              },
+              "amount": {
+                "type": "integer"
+              },
+              "hpAfter": {
+                "type": "integer"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "move",
+                  "burn"
+                ]
+              },
+              "crit": {
+                "type": "boolean"
+              },
+              "effectiveness": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "kind",
+              "turn",
+              "side",
+              "fighter",
+              "amount",
+              "hpAfter",
+              "source",
+              "crit",
+              "effectiveness"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "heal"
+                ]
+              },
+              "turn": {
+                "type": "integer"
+              },
+              "side": {
+                "$ref": "#/components/schemas/BattleSide"
+              },
+              "fighter": {
+                "type": "integer"
+              },
+              "amount": {
+                "type": "integer"
+              },
+              "hpAfter": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "turn",
+              "side",
+              "fighter",
+              "amount",
+              "hpAfter"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "stage"
+                ]
+              },
+              "turn": {
+                "type": "integer"
+              },
+              "side": {
+                "$ref": "#/components/schemas/BattleSide"
+              },
+              "fighter": {
+                "type": "integer"
+              },
+              "stat": {
+                "type": "string",
+                "enum": [
+                  "atk",
+                  "def",
+                  "spd"
+                ]
+              },
+              "delta": {
+                "type": "integer"
+              },
+              "stage": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "turn",
+              "side",
+              "fighter",
+              "stat",
+              "delta",
+              "stage"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "status"
+                ]
+              },
+              "turn": {
+                "type": "integer"
+              },
+              "side": {
+                "$ref": "#/components/schemas/BattleSide"
+              },
+              "fighter": {
+                "type": "integer"
+              },
+              "status": {
+                "$ref": "#/components/schemas/StatusKind"
+              }
+            },
+            "required": [
+              "kind",
+              "turn",
+              "side",
+              "fighter",
+              "status"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "status-end"
+                ]
+              },
+              "turn": {
+                "type": "integer"
+              },
+              "side": {
+                "$ref": "#/components/schemas/BattleSide"
+              },
+              "fighter": {
+                "type": "integer"
+              },
+              "status": {
+                "$ref": "#/components/schemas/StatusKind"
+              }
+            },
+            "required": [
+              "kind",
+              "turn",
+              "side",
+              "fighter",
+              "status"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "breath"
+                ]
+              },
+              "turn": {
+                "type": "integer"
+              },
+              "side": {
+                "$ref": "#/components/schemas/BattleSide"
+              },
+              "fighter": {
+                "type": "integer"
+              },
+              "amount": {
+                "type": "integer"
+              },
+              "breathAfter": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "turn",
+              "side",
+              "fighter",
+              "amount",
+              "breathAfter"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "dodge-up"
+                ]
+              },
+              "turn": {
+                "type": "integer"
+              },
+              "side": {
+                "$ref": "#/components/schemas/BattleSide"
+              },
+              "fighter": {
+                "type": "integer"
+              },
+              "turns": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "turn",
+              "side",
+              "fighter",
+              "turns"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "ko"
+                ]
+              },
+              "turn": {
+                "type": "integer"
+              },
+              "side": {
+                "$ref": "#/components/schemas/BattleSide"
+              },
+              "fighter": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "turn",
+              "side",
+              "fighter"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "capture"
+                ]
+              },
+              "turn": {
+                "type": "integer"
+              },
+              "side": {
+                "$ref": "#/components/schemas/BattleSide"
+              },
+              "chance": {
+                "type": "number"
+              },
+              "success": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind",
+              "turn",
+              "side",
+              "chance",
+              "success"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "forfeit"
+                ]
+              },
+              "turn": {
+                "type": "integer"
+              },
+              "side": {
+                "$ref": "#/components/schemas/BattleSide"
+              }
+            },
+            "required": [
+              "kind",
+              "turn",
+              "side"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "end"
+                ]
+              },
+              "turn": {
+                "type": "integer"
+              },
+              "winner": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/BattleSide"
+                  },
+                  {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "ko",
+                  "forfeit",
+                  "turn-limit",
+                  "capture"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "turn",
+              "winner",
+              "reason"
+            ]
+          }
+        ]
+      },
+      "BattleSide": {
+        "type": "string",
+        "enum": [
+          "a",
+          "b"
+        ]
+      },
+      "BattleTurnRequest": {
+        "type": "object",
+        "properties": {
+          "step": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "action": {
+            "$ref": "#/components/schemas/BattleAction"
+          }
+        },
+        "required": [
+          "step",
+          "action"
+        ]
+      },
+      "BattleAction": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "move"
+                ]
+              },
+              "move": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            },
+            "required": [
+              "kind",
+              "move"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "switch"
+                ]
+              },
+              "to": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10
+              }
+            },
+            "required": [
+              "kind",
+              "to"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "capture"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "flee"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "auto"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          }
         ]
       }
     },
@@ -2882,7 +3727,7 @@
         "tags": [
           "drops"
         ],
-        "summary": "Mes rencontres en attente de décision",
+        "summary": "Mes rencontres à affronter ou à placer",
         "security": [
           {
             "sessionCookie": []
@@ -2931,8 +3776,8 @@
         "tags": [
           "drops"
         ],
-        "summary": "Garder (équipe ou réserve) ou relâcher une créature rencontrée",
-        "description": "Déjà résolu → 409 `DROP_ALREADY_RESOLVED` ; équipe ou réserve pleine → 409 `CREATURE_TEAM_FULL` / `CREATURE_RESERVE_FULL`. Le drop d’un autre joueur répond 404 `DROP_NOT_FOUND`.",
+        "summary": "Garder (équipe ou réserve) une créature capturée, ou relâcher une rencontre",
+        "description": "Garder demande d’avoir capturé la créature en combat (`POST /drops/{dropId}/battle`), sinon 409 `DROP_NOT_CAPTURED` ; relâcher est possible sans combattre. Déjà résolu → 409 `DROP_ALREADY_RESOLVED` ; équipe ou réserve pleine → 409 `CREATURE_TEAM_FULL` / `CREATURE_RESERVE_FULL`. Le drop d’un autre joueur répond 404 `DROP_NOT_FOUND`.",
         "security": [
           {
             "sessionCookie": []
@@ -2968,6 +3813,258 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ClaimDropResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable ou non visible pour cet utilisateur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/drops/{dropId}/battle": {
+      "post": {
+        "operationId": "startDropBattle",
+        "tags": [
+          "battles"
+        ],
+        "summary": "Affronter une créature rencontrée (rencontre sauvage)",
+        "description": "Combat 1 contre 1 entre la créature active du joueur et la créature rencontrée, au même niveau. Idempotent : renvoie le combat déjà engagé pour ce drop. Drop déjà résolu → 409 `DROP_ALREADY_RESOLVED` ; aucune créature active → 409 `BATTLE_NO_ACTIVE_CREATURE`. Le drop d’un autre joueur répond 404 `DROP_NOT_FOUND`.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "dropId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Le combat.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Battle"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable ou non visible pour cet utilisateur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/battles/{battleId}": {
+      "get": {
+        "operationId": "getBattle",
+        "tags": [
+          "battles"
+        ],
+        "summary": "Un combat et son journal",
+        "description": "Un combat resté sans action au-delà de `expiresAt` est terminé en combat rapide. Le combat d’un autre joueur répond 404 `BATTLE_NOT_FOUND`.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "battleId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Le combat.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Battle"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable ou non visible pour cet utilisateur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/battles/{battleId}/turns": {
+      "post": {
+        "operationId": "playBattleTurn",
+        "tags": [
+          "battles"
+        ],
+        "summary": "Jouer une action ; l’IA adverse joue le même tour",
+        "description": "Le serveur arbitre : il valide l’action, fait choisir l’IA adverse et résout le tour. `step` différent de celui du combat → 409 `BATTLE_STEP_MISMATCH`, sauf pour une action déjà jouée, ignorée ; combat terminé → 409 `BATTLE_ENDED` ; action refusée par les règles → 409 (`BATTLE_NOT_ENOUGH_BREATH`, `BATTLE_UNKNOWN_MOVE`, `BATTLE_INVALID_SWITCH`…).",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "battleId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BattleTurnRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Le combat après ce tour.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Battle"
                 }
               }
             }

@@ -28,6 +28,7 @@ model User {
   creatures           Creature[]
   activities          Activity[]
   drops               Drop[]
+  battles             Battle[]
 
   @@map("users")
 }
@@ -117,7 +118,7 @@ enum CreatureLocation {
 model Creature {
   id        String           @id @default(uuid(7)) @db.Uuid
   ownerId   String           @map("owner_id") @db.Uuid
-  /// Identifiant d'espèce du catalogue de `@runmon/game-core` (pas de table : voir ADR 0008).
+  /// Identifiant d'espèce du catalogue de `@runmon/game-core` (pas de table : voir ADR 0009).
   speciesId String           @map("species_id")
   /// XP totale depuis le niveau 1 (1 XP = 1 mètre).
   xp        Int              @default(0)
@@ -202,10 +203,13 @@ model Activity {
   @@map("activities")
 }
 
+/// `pending` : à affronter ; `captured` : à placer en équipe ou en réserve ; `fled` : partie.
 enum DropStatus {
   pending
+  captured
   kept
   released
+  fled
 
   @@map("drop_status")
 }
@@ -224,7 +228,63 @@ model Drop {
   owner    User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   activity Activity  @relation(fields: [activityId], references: [id], onDelete: Cascade)
   creature Creature? @relation(fields: [creatureId], references: [id], onDelete: SetNull)
+  battle   Battle?
 
   @@index([ownerId, status, id(sort: Desc)])
   @@map("drops")
+}
+
+enum BattleMode {
+  wild
+
+  @@map("battle_mode")
+}
+
+enum BattleStatus {
+  active
+  finished
+
+  @@map("battle_status")
+}
+
+enum BattleResult {
+  captured
+  escaped
+  lost
+  fled
+
+  @@map("battle_result")
+}
+
+/// Combat (specs 4) : la graine, les équipes de départ et les actions jouées suffisent à
+/// rejouer le combat à l'identique avec `@runmon/game-core` ; l'état n'est donc pas stocké.
+/// CHECK (migration) : `step` positif ; un combat terminé a un résultat et une date de fin.
+model Battle {
+  id           String        @id @default(uuid(7)) @db.Uuid
+  ownerId      String        @map("owner_id") @db.Uuid
+  mode         BattleMode
+  dropId       String?       @unique @map("drop_id") @db.Uuid
+  status       BattleStatus  @default(active)
+  /// Tirée par le serveur au départ ; jamais choisie par le client.
+  seed         Int
+  rulesVersion Int           @map("rules_version")
+  clearSky     Boolean       @default(false) @map("clear_sky")
+  /// Équipes au départ (`BattleTeamInput` de game-core), figées pour le rejeu.
+  teams        Json
+  /// Actions jouées, dans l'ordre (`TurnActions[]` de game-core).
+  turns        Json          @default("[]")
+  /// Nombre d'actions jouées (longueur de `turns`), pour l'idempotence des actions.
+  step         Int           @default(0)
+  result       BattleResult?
+  /// Au-delà, le combat se termine en combat rapide.
+  expiresAt    DateTime?     @map("expires_at") @db.Timestamptz(3)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  finishedAt   DateTime?     @map("finished_at") @db.Timestamptz(3)
+
+  owner User  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  drop  Drop? @relation(fields: [dropId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, status])
+  @@map("battles")
 }

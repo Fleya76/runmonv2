@@ -13,8 +13,15 @@ import {
 } from '../../../generated/prisma/client.js';
 import type { ActivityHistory } from '../domain/activity-outcome.js';
 
-export type ActivityRecord = Activity & { drop: Drop | null };
-export type DropRecord = Drop;
+/** Un drop, avec l'identifiant du combat engagé contre la créature s'il y en a un. */
+export type DropRecord = Drop & { battle: { id: string } | null };
+export type ActivityRecord = Activity & { drop: DropRecord | null };
+
+const dropInclude = { battle: { select: { id: true } } } satisfies Prisma.DropInclude;
+const activityInclude = { drop: { include: dropInclude } } satisfies Prisma.ActivityInclude;
+
+/** Drops encore à traiter : à affronter, ou capturés et à placer. */
+export const OPEN_DROP_STATUSES: DropStatus[] = ['pending', 'captured'];
 
 type Db = PrismaService | Prisma.TransactionClient;
 
@@ -61,12 +68,12 @@ export class ActivitiesRepository {
   findByExternalId(ownerId: string, source: ActivitySource, externalId: string) {
     return this.prisma.activity.findUnique({
       where: { ownerId_source_externalId: { ownerId, source, externalId } },
-      include: { drop: true },
+      include: activityInclude,
     });
   }
 
   findOwned(ownerId: string, id: string) {
-    return this.prisma.activity.findFirst({ where: { id, ownerId }, include: { drop: true } });
+    return this.prisma.activity.findFirst({ where: { id, ownerId }, include: activityInclude });
   }
 
   listOwned(ownerId: string, options: { limit: number; cursor?: string | undefined }) {
@@ -188,27 +195,45 @@ export class ActivitiesRepository {
   }
 
   createDrop(tx: Prisma.TransactionClient, ownerId: string, activityId: string, speciesId: string) {
-    return tx.drop.create({ data: { ownerId, activityId, speciesId } });
+    return tx.drop.create({ data: { ownerId, activityId, speciesId }, include: dropInclude });
   }
 
-  listDrops(ownerId: string, status: DropStatus) {
-    return this.prisma.drop.findMany({ where: { ownerId, status }, orderBy: { id: 'desc' } });
+  listDrops(ownerId: string, statuses: DropStatus[]) {
+    return this.prisma.drop.findMany({
+      where: { ownerId, status: { in: statuses } },
+      orderBy: { id: 'desc' },
+      include: dropInclude,
+    });
   }
 
   findDrop(ownerId: string, id: string, db: Db = this.prisma) {
-    return db.drop.findFirst({ where: { id, ownerId } });
+    return db.drop.findFirst({ where: { id, ownerId }, include: dropInclude });
   }
 
-  /** Résout un drop encore en attente ; `null` s'il a été résolu entre-temps. */
+  /** Météo enregistrée de la sortie d'un drop (JSON brut, à valider par l'appelant). */
+  async activityWeather(ownerId: string, activityId: string, db: Db = this.prisma) {
+    const activity = await db.activity.findFirst({
+      where: { id: activityId, ownerId },
+      select: { weather: true },
+    });
+    return activity?.weather ?? null;
+  }
+
+  /**
+   * Résout un drop encore ouvert (`from`) ; `null` s'il a changé entre-temps.
+   * `captured` reste ouvert (en attente de placement) ; les autres statuts le ferment.
+   */
   async resolveDrop(
     tx: Prisma.TransactionClient,
     ownerId: string,
     id: string,
-    resolution: { status: 'kept' | 'released'; creatureId: string | null },
+    from: DropStatus[],
+    resolution: { status: DropStatus; creatureId?: string | null },
   ) {
+    const closes = !OPEN_DROP_STATUSES.includes(resolution.status);
     const { count } = await tx.drop.updateMany({
-      where: { id, ownerId, status: 'pending' },
-      data: { ...resolution, resolvedAt: new Date() },
+      where: { id, ownerId, status: { in: from } },
+      data: { ...resolution, resolvedAt: closes ? new Date() : null },
     });
     return count === 1 ? this.findDrop(ownerId, id, tx) : null;
   }

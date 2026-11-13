@@ -30,6 +30,7 @@ export default function AppLayout() {
         <Stack.Screen name="run" options={{ presentation: 'fullScreenModal' }} />
         <Stack.Screen name="activity/[activityId]" options={{ title: 'Sortie' }} />
         <Stack.Screen name="creature/[creatureId]" options={{ title: 'Créature' }} />
+        <Stack.Screen name="battle/[battleId]" options={{ title: 'Rencontre sauvage' }} />
       </Stack.Protected>
       <Stack.Protected guard={!player.onboarded}>
         <Stack.Screen name="onboarding" options={{ headerShown: false }} />

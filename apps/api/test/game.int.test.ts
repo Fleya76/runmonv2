@@ -3,6 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
   activityListResponseSchema,
   activityResultSchema,
+  battleSchema,
   claimDropResponseSchema,
   creatureListResponseSchema,
   creatureSchema,
@@ -223,19 +224,36 @@ describe('Jeu : starter, sorties, créatures, rencontres', () => {
 
   describe('rencontres', () => {
     /** Enchaîne des sorties de 10 km (70 % de chances de rencontre chacune) jusqu'à un drop. */
-    async function firstDrop(client: Client) {
-      for (let daysAgo = 1; daysAgo <= 15; daysAgo += 1) {
+    async function firstDrop(client: Client, firstDay = 1) {
+      for (let daysAgo = firstDay; daysAgo < firstDay + 15; daysAgo += 1) {
         const result = await run(client, track({ km: 10, start: morning(daysAgo) }));
         if (result.drop) return result.drop;
       }
       throw new Error('Aucune rencontre en 15 sorties');
     }
 
+    /** Simule une capture réussie : l'issue d'un vrai combat dépend de l'aléa. */
+    async function markCaptured(dropId: string) {
+      await app
+        .get(PrismaService)
+        .drop.update({ where: { id: dropId }, data: { status: 'captured' } });
+    }
+
+    it('refuse de garder une créature qui n’a pas été capturée', async () => {
+      const ada = await signUp(app);
+      await onboard(ada);
+      const drop = await firstDrop(ada);
+      const res = await ada.post(`/api/v1/drops/${drop.id}/claim`).send({ decision: 'team' });
+      expect(res.status).toBe(409);
+      expect(errorCode(res.body)).toBe('DROP_NOT_CAPTURED');
+    });
+
     it('garde une créature rencontrée, une seule fois', async () => {
       const ada = await signUp(app);
       await onboard(ada);
       const drop = await firstDrop(ada);
       expect(drop.status).toBe('pending');
+      await markCaptured(drop.id);
 
       const pending = dropListResponseSchema.parse(
         (await ada.get('/api/v1/drops').expect(200)).body,
@@ -285,9 +303,168 @@ describe('Jeu : starter, sorties, créatures, rencontres', () => {
         })),
       });
       const drop = await firstDrop(ada);
+      await markCaptured(drop.id);
       const res = await ada.post(`/api/v1/drops/${drop.id}/claim`).send({ decision: 'team' });
       expect(res.status).toBe(409);
       expect(errorCode(res.body)).toBe('CREATURE_TEAM_FULL');
+    });
+
+    describe('combats sauvages', () => {
+      async function startBattle(client: Client, dropId: string) {
+        const res = await client.post(`/api/v1/drops/${dropId}/battle`).expect(200);
+        return battleSchema.parse(res.body);
+      }
+
+      function play(client: Client, battleId: string, body: object) {
+        return client.post(`/api/v1/battles/${battleId}/turns`).send(body);
+      }
+
+      it('engage un combat contre la créature rencontrée, une seule fois', async () => {
+        const ada = await signUp(app);
+        const starter = await onboard(ada);
+        const drop = await firstDrop(ada);
+        const battle = await startBattle(ada, drop.id);
+        expect(battle).toMatchObject({
+          mode: 'wild',
+          dropId: drop.id,
+          status: 'active',
+          step: 0,
+          turn: 0,
+          expecting: 'action',
+          result: null,
+          events: [],
+        });
+        const mine = battle.sides.a.fighters[0];
+        const wild = battle.sides.b.fighters[0];
+        expect(mine).toMatchObject({ creatureId: starter.id });
+        expect(mine?.moves).toContain('elan');
+        expect(wild).toMatchObject({ creatureId: null, speciesId: drop.speciesId });
+        expect(wild?.level).toBe(mine?.level);
+        expect(battle.captureChance).toBeGreaterThan(0);
+
+        expect((await startBattle(ada, drop.id)).id).toBe(battle.id);
+        const drops = dropListResponseSchema.parse(
+          (await ada.get('/api/v1/drops').expect(200)).body,
+        );
+        expect(drops.items.find((d) => d.id === drop.id)?.battleId).toBe(battle.id);
+      });
+
+      it('joue un tour, ignore une action rejouée et refuse une étape inconnue', async () => {
+        const ada = await signUp(app);
+        await onboard(ada);
+        const drop = await firstDrop(ada);
+        const battle = await startBattle(ada, drop.id);
+        const elan = { step: 0, action: { kind: 'move', move: 'elan' } };
+
+        const first = battleSchema.parse((await play(ada, battle.id, elan).expect(200)).body);
+        expect(first.step).toBe(1);
+        expect(first.events.some((event) => event.kind === 'move' && event.side === 'a')).toBe(
+          true,
+        );
+
+        const replayed = battleSchema.parse((await play(ada, battle.id, elan).expect(200)).body);
+        expect(replayed).toEqual(first);
+
+        const ahead = await play(ada, battle.id, { step: 7, action: { kind: 'capture' } });
+        expect(ahead.status).toBe(409);
+        expect(errorCode(ahead.body)).toBe(
+          first.status === 'active' ? 'BATTLE_STEP_MISMATCH' : 'BATTLE_ENDED',
+        );
+        if (first.status === 'active') {
+          const unknown = await play(ada, battle.id, {
+            step: 1,
+            action: { kind: 'move', move: 'foudre' },
+          });
+          expect(unknown.status).toBe(409);
+          expect(errorCode(unknown.body)).toBe('BATTLE_UNKNOWN_MOVE');
+        }
+      });
+
+      it('laisse partir la créature si le joueur fuit', async () => {
+        const ada = await signUp(app);
+        await onboard(ada);
+        const drop = await firstDrop(ada);
+        const battle = await startBattle(ada, drop.id);
+        const fled = battleSchema.parse(
+          (await play(ada, battle.id, { step: 0, action: { kind: 'flee' } }).expect(200)).body,
+        );
+        expect(fled).toMatchObject({ status: 'finished', result: 'fled', expiresAt: null });
+
+        const drops = dropListResponseSchema.parse(
+          (await ada.get('/api/v1/drops').expect(200)).body,
+        );
+        expect(drops.items.map((d) => d.id)).not.toContain(drop.id);
+        const claim = await ada
+          .post(`/api/v1/drops/${drop.id}/claim`)
+          .send({ decision: 'release' });
+        expect(errorCode(claim.body)).toBe('DROP_ALREADY_RESOLVED');
+        const after = await play(ada, battle.id, { step: 1, action: { kind: 'capture' } });
+        expect(errorCode(after.body)).toBe('BATTLE_ENDED');
+      });
+
+      it('termine en combat rapide et résout la rencontre selon l’issue', async () => {
+        const ada = await signUp(app);
+        await onboard(ada);
+        const drop = await firstDrop(ada);
+        const battle = await startBattle(ada, drop.id);
+        const done = battleSchema.parse(
+          (await play(ada, battle.id, { step: 0, action: { kind: 'auto' } }).expect(200)).body,
+        );
+        expect(done.status).toBe('finished');
+        expect(done.events.at(-1)?.kind).toBe('end');
+        expect(['captured', 'escaped', 'lost']).toContain(done.result);
+
+        const claim = await ada
+          .post(`/api/v1/drops/${drop.id}/claim`)
+          .send({ decision: 'reserve' });
+        if (done.result === 'captured') {
+          expect(claim.status).toBe(200);
+          expect(claimDropResponseSchema.parse(claim.body).creature?.speciesId).toBe(
+            drop.speciesId,
+          );
+        } else {
+          expect(errorCode(claim.body)).toBe('DROP_ALREADY_RESOLVED');
+        }
+        // Rejoué depuis la graine et les actions stockées : le même journal.
+        const reread = battleSchema.parse(
+          (await ada.get(`/api/v1/battles/${battle.id}`).expect(200)).body,
+        );
+        expect(reread.events).toEqual(done.events);
+      });
+
+      it('termine en combat rapide un combat resté sans action', async () => {
+        const ada = await signUp(app);
+        await onboard(ada);
+        const drop = await firstDrop(ada);
+        const battle = await startBattle(ada, drop.id);
+        await app.get(PrismaService).battle.update({
+          where: { id: battle.id },
+          data: { expiresAt: new Date(Date.now() - 1000) },
+        });
+        const settled = battleSchema.parse(
+          (await ada.get(`/api/v1/battles/${battle.id}`).expect(200)).body,
+        );
+        expect(settled.status).toBe('finished');
+        expect(settled.result).not.toBeNull();
+      });
+
+      it('refuse un combat sur une rencontre résolue ou sans créature active', async () => {
+        const ada = await signUp(app);
+        await onboard(ada);
+        const drop = await firstDrop(ada);
+        await ada.post(`/api/v1/drops/${drop.id}/claim`).send({ decision: 'release' }).expect(200);
+        const resolved = await ada.post(`/api/v1/drops/${drop.id}/battle`);
+        expect(errorCode(resolved.body)).toBe('DROP_ALREADY_RESOLVED');
+
+        const other = await firstDrop(ada, 20);
+        await app.get(PrismaService).creature.updateMany({
+          where: { ownerId: ada.user.id },
+          data: { isActive: false },
+        });
+        const inactive = await ada.post(`/api/v1/drops/${other.id}/battle`);
+        expect(inactive.status).toBe(409);
+        expect(errorCode(inactive.body)).toBe('BATTLE_NO_ACTIVE_CREATURE');
+      });
     });
   });
 
@@ -376,11 +553,54 @@ describe('Jeu : starter, sorties, créatures, rencontres', () => {
           .post(`/api/v1/drops/${result.drop.id}/claim`)
           .send({ decision: 'reserve' });
         expect(errorCode(claim.body)).toBe('DROP_NOT_FOUND');
+        const steal = await eve.post(`/api/v1/drops/${result.drop.id}/battle`);
+        expect(errorCode(steal.body)).toBe('DROP_NOT_FOUND');
+
+        const battle = battleSchema.parse(
+          (await ada.post(`/api/v1/drops/${result.drop.id}/battle`).expect(200)).body,
+        );
+        for (const res of [
+          await eve.get(`/api/v1/battles/${battle.id}`),
+          await eve
+            .post(`/api/v1/battles/${battle.id}/turns`)
+            .send({ step: 0, action: { kind: 'flee' } }),
+        ]) {
+          expect(res.status).toBe(404);
+          expect(errorCode(res.body)).toBe('BATTLE_NOT_FOUND');
+        }
       }
     });
   });
 
   describe('contraintes de la base', () => {
+    it('interdit un combat terminé sans résultat, ou un drop capturé déjà résolu', async () => {
+      const ada = await signUp(app);
+      await onboard(ada);
+      const prisma = app.get(PrismaService);
+      await expect(
+        prisma.battle.create({
+          data: {
+            ownerId: ada.user.id,
+            mode: 'wild',
+            status: 'finished',
+            seed: 1,
+            rulesVersion: 1,
+            teams: {},
+            finishedAt: new Date(),
+          },
+        }),
+      ).rejects.toThrow();
+      const result = await run(ada, track({ km: 10, start: morning(1) }));
+      if (result.drop) {
+        await expect(
+          prisma.drop.update({
+            where: { id: result.drop.id },
+            data: { status: 'captured', resolvedAt: new Date() },
+          }),
+        ).rejects.toThrow();
+      }
+    });
+
     it('interdit deux créatures actives pour un même joueur', async () => {
       const ada = await signUp(app);
       await onboard(ada);

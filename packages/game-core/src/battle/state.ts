@@ -29,9 +29,17 @@ export interface BattleTeamInput {
   posture?: Posture | null;
 }
 
+/** Rencontre sauvage : le camp `by` peut tenter de capturer la créature adverse. */
+export interface CaptureRule {
+  by: Side;
+  /** Chance de base, avant le bonus de PV perdus. */
+  baseChance: number;
+}
+
 export interface BattleOptions {
   /** Temps clair : Photosynthèse soigne davantage. */
   clearSky?: boolean;
+  capture?: CaptureRule | null;
 }
 
 export interface FighterState {
@@ -59,7 +67,7 @@ export interface SideState {
   posture: Posture | null;
 }
 
-export type BattleEndReason = 'ko' | 'forfeit' | 'turn-limit';
+export type BattleEndReason = 'ko' | 'forfeit' | 'turn-limit' | 'capture';
 
 export interface BattleOutcome {
   /** `null` : égalité. */
@@ -85,12 +93,16 @@ export interface BattleState {
   sides: Record<Side, SideState>;
   expecting: Record<Side, Expectation>;
   outcome: BattleOutcome | null;
+  /** Rencontre sauvage ; `captured` vaut `null` tant que la capture n'est pas tranchée. */
+  capture: (CaptureRule & { captured: boolean | null }) | null;
 }
 
 export type BattleAction =
   | { kind: 'move'; move: string }
   /** Change de créature : coûte le tour, sauf pour remplacer une créature K.O. */
   | { kind: 'switch'; to: number }
+  /** Rencontre sauvage : tente la capture, à la place d'une capacité. */
+  | { kind: 'capture' }
   | { kind: 'forfeit' };
 
 /** Évènement du journal, sans son numéro de tour. */
@@ -117,6 +129,7 @@ export type BattleEventPayload =
   | { kind: 'breath'; side: Side; fighter: number; amount: number; breathAfter: number }
   | { kind: 'dodge-up'; side: Side; fighter: number; turns: number }
   | { kind: 'ko'; side: Side; fighter: number }
+  | { kind: 'capture'; side: Side; chance: number; success: boolean }
   | { kind: 'forfeit'; side: Side }
   | { kind: 'end'; winner: Side | null; reason: BattleEndReason };
 
@@ -131,6 +144,7 @@ export const BattleErrorCode = {
   UnknownMove: 'BATTLE_UNKNOWN_MOVE',
   NotEnoughBreath: 'BATTLE_NOT_ENOUGH_BREATH',
   InvalidSwitch: 'BATTLE_INVALID_SWITCH',
+  CaptureNotAllowed: 'BATTLE_CAPTURE_NOT_ALLOWED',
 } as const;
 export type BattleErrorCode = (typeof BattleErrorCode)[keyof typeof BattleErrorCode];
 

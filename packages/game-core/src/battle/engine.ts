@@ -112,6 +112,7 @@ export function startBattle(
     sides: { a: side(teams.a), b: side(teams.b) },
     expecting: { a: 'action', b: 'action' },
     outcome: null,
+    capture: options.capture ? { ...options.capture, captured: null } : null,
   };
 }
 
@@ -144,6 +145,10 @@ export function validateAction(
   if (expected === null) return action === null ? null : ErrorCode.ActionNotExpected;
   if (action === null) return ErrorCode.ActionRequired;
   if (action.kind === 'forfeit') return null;
+  if (action.kind === 'capture') {
+    if (state.capture?.by !== side) return ErrorCode.CaptureNotAllowed;
+    return expected === 'replace' ? ErrorCode.ReplacementRequired : null;
+  }
   if (action.kind === 'switch') {
     return isSwitchTarget(state, side, action.to) ? null : ErrorCode.InvalidSwitch;
   }
@@ -246,6 +251,7 @@ function cloneState(state: BattleState): BattleState {
     sides: { a: side(state.sides.a), b: side(state.sides.b) },
     expecting: { ...state.expecting },
     outcome: state.outcome ? { ...state.outcome } : null,
+    capture: state.capture ? { ...state.capture } : null,
   };
 }
 
@@ -459,7 +465,33 @@ function isDefeated(sideState: SideState): boolean {
   return sideState.fighters.every((fighter) => fighter.hp <= 0);
 }
 
+/**
+ * Chance de capture actuelle (specs 4.5) : chance de base × (1 + part de PV
+ * perdus par l'équipe adverse), soit ×2 sur une créature K.O. ; 0 hors rencontre.
+ */
+export function captureChance(state: BattleState): number {
+  if (!state.capture) return 0;
+  const missing = 1 - teamHpShare(state.sides[otherSide(state.capture.by)]);
+  return Math.min(1, state.capture.baseChance * (1 + missing));
+}
+
+function rollCapture(ctx: TurnContext): boolean {
+  const capture = ctx.state.capture;
+  if (!capture) return false;
+  const chance = captureChance(ctx.state);
+  const success = ctx.rng.chance(chance);
+  ctx.emit({ kind: 'capture', side: capture.by, chance, success });
+  if (success) capture.captured = true;
+  return success;
+}
+
 function finish(ctx: TurnContext, outcome: BattleOutcome): void {
+  const capture = ctx.state.capture;
+  // Rencontre gagnée sans capture : dernier essai, la créature vaincue ou épuisée
+  // (×2 si K.O.) ; perdue ou abandonnée : la créature s'enfuit.
+  if (capture && capture.captured === null) {
+    if (outcome.winner !== capture.by || !rollCapture(ctx)) capture.captured = false;
+  }
   ctx.state.outcome = outcome;
   ctx.state.expecting = { a: null, b: null };
   ctx.emit({ kind: 'end', winner: outcome.winner, reason: outcome.reason });
@@ -554,6 +586,15 @@ export function applyTurn(
     });
     next.rngState = rng.state();
     return { state: next, events: ctx.events };
+  }
+
+  for (const side of SIDES) {
+    if (actions[side]?.kind !== 'capture') continue;
+    if (rollCapture(ctx)) {
+      finish(ctx, { winner: side, reason: 'capture' });
+      next.rngState = rng.state();
+      return { state: next, events: ctx.events };
+    }
   }
 
   for (const side of SIDES) {

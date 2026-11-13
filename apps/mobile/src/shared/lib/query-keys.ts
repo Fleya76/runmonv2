@@ -12,4 +12,6 @@ export const gameKeys = {
   activityList: () => [...gameKeys.activities, 'list'] as const,
   activity: (id: string) => [...gameKeys.activities, 'detail', id] as const,
   drops: ['drops'] as const,
+  battles: ['battles'] as const,
+  battle: (id: string) => [...gameKeys.battles, id] as const,
 };

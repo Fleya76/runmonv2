@@ -82,6 +82,15 @@ export const RULES = {
     idleTimeoutS: 300,
   },
 
+  /**
+   * Capture d'une créature sauvage (specs 4.5) : chance de base selon la rareté,
+   * multipliée par 1 + (1 − part de PV restants), soit ×2 sur une créature K.O.
+   * Les valeurs de base ne sont pas fixées par les specs (voir ADR 0010).
+   */
+  capture: {
+    baseChance: { common: 0.5, rare: 0.4, epic: 0.3, legendary: 0.2 },
+  },
+
   categories: {
     /** « Forte chaleur ». */
     heatMinTemperatureC: 28,

@@ -4,3 +4,4 @@ export * from './engine.js';
 export * from './moves.js';
 export * from './quick.js';
 export * from './state.js';
+export * from './wild.js';

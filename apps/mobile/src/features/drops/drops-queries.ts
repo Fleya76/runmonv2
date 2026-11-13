@@ -11,6 +11,19 @@ export function usePendingDrops() {
   });
 }
 
+/** Engage (ou reprend) le combat contre la créature d'un drop. */
+export function useStartBattle(dropId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      unwrap(api.POST('/api/v1/drops/{dropId}/battle', { params: { path: { dropId } } })),
+    onSuccess: async (battle) => {
+      queryClient.setQueryData(gameKeys.battle(battle.id), battle);
+      await queryClient.invalidateQueries({ queryKey: gameKeys.drops });
+    },
+  });
+}
+
 export function useClaimDrop(dropId: string) {
   const queryClient = useQueryClient();
   return useMutation({
