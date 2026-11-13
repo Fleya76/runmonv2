@@ -1,5 +1,5 @@
 {
-  "extends": ["expo/tsconfig.base", "@runmon/config-typescript/react-native.json"],
+  "extends": ["expo/tsconfig.base.json", "@runmon/config-typescript/react-native.json"],
   "compilerOptions": {
     "paths": {
       "@/*": ["./src/*"]

@@ -1,6 +1,6 @@
 # 0007 — Tailwind 4 + shadcn/ui (web), NativeWind 4 + React Native Reusables (mobile)
 
-**Statut** : acceptée — 2026-10-15
+**Statut** : acceptée — 2026-10-15. Versions mobiles mises à jour par [0012](0012-expo-sdk-58.md)
 
 ## Contexte
 

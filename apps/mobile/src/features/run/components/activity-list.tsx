@@ -51,7 +51,9 @@ export function ActivityList() {
           </View>
         )
       }
-      ListFooterComponent={isFetchingNextPage ? <ActivityIndicator color={colors.primary} /> : null}
+      ListFooterComponent={
+        isFetchingNextPage ? <ActivityIndicator color={colors.primary} /> : undefined
+      }
       renderItem={({ item }) => {
         const status = STATUS_LABELS[item.status];
         return (

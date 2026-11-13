@@ -6,7 +6,7 @@
 apps/
   api/      NestJS 12 (ESM) — REST /api/v1, Prisma 7, PostgreSQL
   web/      Next.js 16 (App Router) — React 19, TanStack Query, React Hook Form, Tailwind CSS 4, shadcn/ui
-  mobile/   Expo SDK 57 — Expo Router, TanStack Query, React Hook Form, SecureStore, NativeWind 4,
+  mobile/   Expo SDK 58 — Expo Router, TanStack Query, React Hook Form, SecureStore, NativeWind 4,
             React Native Reusables
 packages/
   contracts/          Schémas Zod des requêtes/réponses + génération d'openapi.json

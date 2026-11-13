@@ -1,6 +1,6 @@
 # 0011 — Territoires H3 et sièges
 
-**Statut** : acceptée — 2026-11-13
+**Statut** : acceptée — 2026-11-13. Versions mobiles mises à jour par [0012](0012-expo-sdk-58.md)
 
 ## Contexte
 

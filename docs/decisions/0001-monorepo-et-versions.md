@@ -1,6 +1,6 @@
 # 0001 — Monorepo pnpm + Turborepo, versions retenues
 
-**Statut** : acceptée — 2026-10-14
+**Statut** : acceptée — 2026-10-14. Versions mobiles mises à jour par [0012](0012-expo-sdk-58.md)
 
 ## Contexte
 

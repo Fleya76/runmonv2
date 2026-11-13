@@ -16,3 +16,4 @@ Une décision par fichier, numérotée, jamais réécrite : une décision rempla
 | [0009](0009-catalogue-especes-game-core.md)   | Catalogue des espèces dans game-core, pas en base                            | Acceptée |
 | [0010](0010-rencontres-sauvages.md)           | Rencontres sauvages : capture en combat, combat rejoué depuis ses actions    | Acceptée |
 | [0011](0011-territoires-h3-sieges.md)         | Territoires H3 et sièges                                                     | Acceptée |
+| [0012](0012-expo-sdk-58.md)                   | Montée vers Expo SDK 58                                                      | Acceptée |
