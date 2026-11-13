@@ -1,0 +1,14 @@
+# Décisions d'architecture (ADR)
+
+Une décision par fichier, numérotée, jamais réécrite : une décision remplacée reçoit le statut
+« Remplacée par NNNN » et une nouvelle ADR explique le changement.
+
+| N°                                            | Décision                                                                     | Statut   |
+| --------------------------------------------- | ---------------------------------------------------------------------------- | -------- |
+| [0001](0001-monorepo-et-versions.md)          | Monorepo pnpm + Turborepo, versions retenues                                 | Acceptée |
+| [0002](0002-contrat-zod-openapi.md)           | Zod comme source du contrat, OpenAPI généré                                  | Acceptée |
+| [0003](0003-sessions-opaques.md)              | Sessions opaques en base, cookie web et Bearer mobile                        | Acceptée |
+| [0004](0004-eslint-9.md)                      | ESLint 9 plutôt que 10                                                       | Acceptée |
+| [0005](0005-postgresql-utc.md)                | Sessions PostgreSQL forcées en UTC                                           | Acceptée |
+| [0006](0006-audit-dependances.md)             | Audit des dépendances et exceptions                                          | Acceptée |
+| [0007](0007-ui-tailwind-shadcn-nativewind.md) | Tailwind 4 + shadcn/ui (web), NativeWind 4 + React Native Reusables (mobile) | Acceptée |

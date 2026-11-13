@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "RunMon",
+    "slug": "runmon",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "runmon",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.example.runmon",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.example.runmon"
+    },
+    "plugins": ["expo-router", "expo-secure-store"],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}

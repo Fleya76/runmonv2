@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Valeurs publiques factices : la CI construit les applications sans les déployer.
+  NEXT_PUBLIC_API_URL: http://localhost:3100
+  EXPO_PUBLIC_API_URL: https://api.example.invalid
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      TEST_DATABASE_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/postgres
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Installation reproductible (lockfile figé)
+        run: pnpm install --frozen-lockfile
+
+      - name: Vulnérabilités connues des dépendances (niveau élevé et critique)
+        run: pnpm audit --prod --audit-level high
+
+      - name: Formatage
+        run: pnpm format:check
+
+      - name: Lint, types, tests unitaires, build
+        run: pnpm turbo run lint typecheck test build
+
+      - name: Contrat OpenAPI à jour (le fichier versionné correspond aux schémas)
+        run: git diff --exit-code -- packages/contracts/openapi.json
+
+      - name: Bundle mobile (Metro résout l'application et ses paquets partagés)
+        run: pnpm --filter @runmon/mobile bundle:check
+
+      - name: Tests d'intégration (PostgreSQL, migrations sur base vierge, dérive du schéma)
+        run: pnpm turbo run test:integration
+
+      - name: Navigateur pour les tests end-to-end
+        run: pnpm --filter @runmon/web exec playwright install --with-deps chromium
+
+      - name: Tests end-to-end (navigateur → web → API → PostgreSQL)
+        run: pnpm --filter @runmon/web test:e2e
+
+      - name: Rapport Playwright
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7

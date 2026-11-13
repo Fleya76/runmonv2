@@ -1,0 +1,21 @@
+node_modules/
+dist/
+.next/
+.expo/
+.turbo/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+apps/api/src/generated/
+packages/api-client/src/generated/
+backups/
+*.dump
+
+# Généré par Next.js (next dev / build / typegen)
+apps/web/next-env.d.ts

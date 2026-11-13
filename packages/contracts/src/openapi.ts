@@ -1,0 +1,32 @@
+import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
+import { registerAuthPaths } from './auth/openapi.js';
+import { registerHealthPaths } from './health/openapi.js';
+import { registerProjectPaths } from './projects/openapi.js';
+
+export type OpenApiDocument = ReturnType<OpenApiGeneratorV31['generateDocument']>;
+type DocumentConfig = Parameters<OpenApiGeneratorV31['generateDocument']>[0];
+
+/**
+ * Document OpenAPI de l'API, construit à partir des schémas Zod du paquet :
+ * une seule source de vérité pour la validation serveur, la documentation et
+ * le client TypeScript généré.
+ */
+export function buildOpenApiDocument(): OpenApiDocument {
+  const registry = new OpenAPIRegistry();
+  registerHealthPaths(registry);
+  registerAuthPaths(registry);
+  registerProjectPaths(registry);
+
+  const config: DocumentConfig = {
+    openapi: '3.1.0',
+    info: {
+      title: 'RunMon API',
+      version: '1.0.0',
+      description:
+        'Les erreurs suivent toujours le schéma `ErrorResponse`. Les clients se fient à ' +
+        '`error.code`, jamais au texte de `error.message`.',
+    },
+    servers: [{ url: '/' }],
+  };
+  return new OpenApiGeneratorV31(registry.definitions).generateDocument(config);
+}

@@ -1,0 +1,112 @@
+# Exploitation
+
+## Environnements
+
+|                         | `NODE_ENV`    | Base                  | E-mails        | Cookie `Secure` | Doc API        |
+| ----------------------- | ------------- | --------------------- | -------------- | --------------- | -------------- |
+| Développement           | `development` | `runmon_dev` locale    | logs           | non             | oui            |
+| Test (intégration, E2E) | `test`        | jetable / `runmon_e2e` | mémoire / logs | non             | oui            |
+| Staging                 | `staging`     | dédiée                | SMTP (imposé)  | oui (imposé)    | oui            |
+| Production              | `production`  | dédiée                | SMTP (imposé)  | oui (imposé)    | non par défaut |
+
+La configuration est validée au démarrage (`apps/api/src/config/env.ts`) : une variable manquante
+ou incohérente arrête l'API avec la liste des variables fautives, sans afficher leurs valeurs.
+
+## Variables d'environnement de l'API
+
+| Variable                     | Requis  | Défaut                 | Rôle                                                                                |
+| ---------------------------- | ------- | ---------------------- | ----------------------------------------------------------------------------------- |
+| `NODE_ENV`                   | oui     | —                      | `development`, `test`, `staging`, `production`                                      |
+| `DATABASE_URL`               | oui     | —                      | PostgreSQL de l'application (compte aux droits minimaux : pas de `CREATE DATABASE`) |
+| `WEB_APP_URL`                | oui     | —                      | URL du web, pour les liens des e-mails                                              |
+| `CORS_ORIGINS`               | non     | vide                   | Origines web autorisées, séparées par des virgules                                  |
+| `PORT`                       | non     | `3000`                 |                                                                                     |
+| `LOG_LEVEL`                  | non     | `info`                 | `fatal` … `trace`, `silent`                                                         |
+| `TRUST_PROXY_HOPS`           | non     | `0`                    | Nombre de proxys devant l'API (IP réelle pour la limitation de débit)               |
+| `SESSION_TTL_DAYS`           | non     | `30`                   | Durée des sessions                                                                  |
+| `COOKIE_DOMAIN`              | non     | —                      | Domaine parent si web et API sont sur des sous-domaines distincts                   |
+| `COOKIE_SECURE`              | non     | `true` hors dev/test   | Interdit à `false` en staging/production                                            |
+| `AUTH_RATE_LIMIT_PER_MINUTE` | non     | `10`                   | Tentatives par minute et par IP sur les routes d'authentification                   |
+| `MOBILE_MIN_VERSION`         | non     | —                      | Version mobile minimale (x.y.z) ; en dessous, réponse 426                           |
+| `MAIL_TRANSPORT`             | non     | `log`                  | `smtp` imposé en staging/production                                                 |
+| `SMTP_URL`, `MAIL_FROM`      | si smtp | —                      | Envoi des e-mails                                                                   |
+| `API_DOCS_ENABLED`           | non     | `true` hors production | Documentation interactive                                                           |
+
+Web : `NEXT_PUBLIC_API_URL` (public), `API_INTERNAL_URL` (optionnel, réseau interne).
+Mobile : `EXPO_PUBLIC_API_URL` (public, intégré au bundle — aucun secret).
+
+## Déployer l'API
+
+1. CI verte sur le commit à déployer.
+2. `pnpm install --frozen-lockfile && pnpm turbo run build --filter=@runmon/api...`
+3. **Migrations avant le démarrage de la nouvelle version** : `pnpm --filter @runmon/api db:deploy`
+   (`prisma migrate deploy` : applique uniquement les migrations versionnées, jamais de reset).
+4. Démarrer : `node apps/api/dist/main.js` depuis `apps/api`, variables fournies par la plateforme.
+5. Sondes : vivacité `GET /api/v1/health` (processus), disponibilité `GET /api/v1/health/ready`
+   (base joignable, 503 sinon). Router le trafic seulement quand `ready` répond 200.
+
+Les migrations doivent rester compatibles avec la version précédente de l'API, qui tourne encore
+pendant le déploiement : renommage ou suppression de colonne en _expand and contract_
+(ajouter → copier les données → basculer le code → supprimer dans un déploiement ultérieur).
+
+### Retour arrière
+
+- Code : redéployer l'artefact précédent. Possible tant que les migrations appliquées sont compatibles
+  avec lui, d'où la règle _expand and contract_.
+- Base : Prisma ne génère pas de migration inverse. Corriger par une **nouvelle** migration ; en
+  dernier recours, restaurer une sauvegarde (perte des écritures postérieures).
+
+## Déployer le web
+
+`NEXT_PUBLIC_API_URL` est figée **au build** : un build par environnement.
+`pnpm turbo run build --filter=@runmon/web...` puis `pnpm --filter @runmon/web start`.
+
+## Publier l'application mobile (EAS, sans Mac ni Android Studio)
+
+1. `npx eas-cli@latest login`, puis `npx eas-cli@latest init` dans `apps/mobile` (une fois).
+2. Variables : `npx eas-cli@latest env:create --environment preview --name EXPO_PUBLIC_API_URL --value https://…`
+   (idem pour `production`).
+3. Build de test installable : `npx eas-cli@latest build --profile preview --platform android`.
+4. Production : `npx eas-cli@latest build --profile production --platform all`, puis
+   `npx eas-cli@latest submit --profile production`. La signature est gérée par EAS.
+5. Avant de publier une version qui dépend d'un changement d'API, déployer l'API d'abord.
+6. Pour abandonner une ancienne version : `MOBILE_MIN_VERSION` sur l'API (uniquement si nécessaire).
+
+`ios.bundleIdentifier` et `android.package` (`com.example.runmon`) sont à remplacer avant la première publication.
+
+## Logs et supervision
+
+- Logs JSON (pino) sur la sortie standard : niveau, horodatage, `correlationId`, requête.
+  En développement, sortie lisible (pino-pretty).
+- Masqués : en-têtes `authorization` et `cookie`, `set-cookie`, champs `password`, `token`,
+  `accessToken`, `refreshToken`.
+- Les erreurs 5xx sont journalisées avec leur pile ; le client ne reçoit que le `correlationId`.
+- À brancher selon l'hébergeur : collecte des logs, alerte sur le taux de 5xx, alerte si
+  `/api/v1/health/ready` échoue, alerte sur les échecs d'envoi d'e-mail.
+
+## Sauvegardes
+
+- Production : sauvegardes automatiques de l'hébergeur PostgreSQL (point-in-time recovery si disponible).
+- Vérification de restauration, à lancer régulièrement et après tout changement de procédure :
+
+  ```sh
+  PG_BIN="C:\Program Files\PostgreSQL\18\bin" pnpm --filter @runmon/api db:backup-check
+  ```
+
+  Le script sauvegarde `DATABASE_URL` (`pg_dump -Fc`), restaure dans une base temporaire, compare le
+  nombre de lignes de chaque table et l'historique des migrations, puis supprime la base temporaire.
+
+## Données personnelles
+
+- Stockées : e-mail, nom affiché, empreinte du mot de passe (argon2id), sessions (empreinte du jeton,
+  user-agent), jetons de réinitialisation (empreinte).
+- Supprimer un compte supprime en cascade ses sessions, jetons et projets (contraintes de clé étrangère).
+- À définir avant la production : durée de conservation des sessions expirées et des jetons utilisés
+  (tâche de purge), procédure d'export et de suppression sur demande.
+
+## Limites connues
+
+- Limitation de débit en mémoire : par instance. Avec plusieurs instances, prévoir un stockage partagé.
+- Pas de file de tâches : l'e-mail de réinitialisation est envoyé pendant la requête. Si l'envoi devient
+  lent ou peu fiable, passer par une file avec reprise (outbox) — voir le plan, §5 « Asynchronisme ».
+- Pas de vérification d'adresse e-mail à l'inscription.

@@ -1,0 +1,26 @@
+import { Module } from '@nestjs/common';
+import { DatabaseModule } from './common/database/database.module.js';
+import { LoggingModule } from './common/logging/logging.module.js';
+import { MailModule } from './common/mail/mail.module.js';
+import { SecurityModule } from './common/security/security.module.js';
+import { ConfigModule } from './config/config.module.js';
+import { AuthModule } from './modules/auth/index.js';
+import { DocsModule } from './modules/docs/index.js';
+import { HealthModule } from './modules/health/index.js';
+import { ProjectsModule } from './modules/projects/index.js';
+
+@Module({
+  imports: [
+    ConfigModule,
+    LoggingModule,
+    DatabaseModule,
+    MailModule,
+    // Avant AuthModule : limitation de débit et version du client passent avant l'authentification.
+    SecurityModule,
+    AuthModule,
+    HealthModule,
+    DocsModule,
+    ProjectsModule,
+  ],
+})
+export class AppModule {}

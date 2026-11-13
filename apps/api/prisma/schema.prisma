@@ -1,0 +1,89 @@
+// Schéma de la base. Toute modification passe par une migration :
+//   pnpm --filter @runmon/api db:migrate --name <description>
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  /// Toujours normalisée (minuscules, sans espaces) par le contrat avant écriture.
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  displayName  String   @map("display_name")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sessions            Session[]
+  passwordResetTokens PasswordResetToken[]
+  projects            Project[]
+
+  @@map("users")
+}
+
+/// Sessions opaques : seul le hash SHA-256 du jeton est stocké.
+model Session {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  userId    String    @map("user_id") @db.Uuid
+  userAgent String?   @map("user_agent")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  // Supprimer un utilisateur supprime ses sessions.
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// Jetons de réinitialisation à usage unique : seul leur hash est stocké.
+model PasswordResetToken {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  userId    String    @map("user_id") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+enum ProjectStatus {
+  active
+  archived
+
+  @@map("project_status")
+}
+
+/// Unicité du nom par propriétaire, sans tenir compte de la casse : index
+/// fonctionnel `projects_owner_id_lower_name_key` ajouté en SQL dans la migration.
+model Project {
+  /// UUID v7 : ordonné dans le temps, sert aussi de curseur de pagination.
+  id          String        @id @default(uuid(7)) @db.Uuid
+  ownerId     String        @map("owner_id") @db.Uuid
+  name        String
+  description String        @default("")
+  status      ProjectStatus @default(active)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  // Supprimer un compte supprime ses projets.
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  // Liste paginée des projets d'un propriétaire, filtrée ou non par statut.
+  @@index([ownerId, id(sort: Desc)])
+  @@index([ownerId, status, id(sort: Desc)])
+  @@map("projects")
+}

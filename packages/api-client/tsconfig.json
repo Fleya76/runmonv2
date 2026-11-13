@@ -1,0 +1,10 @@
+{
+  "extends": "@runmon/config-typescript/library.json",
+  "compilerOptions": {
+    // `fetch`, `Request` et `Response` : disponibles dans les navigateurs et React Native.
+    "lib": ["ES2023", "DOM"],
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": ["src"]
+}
