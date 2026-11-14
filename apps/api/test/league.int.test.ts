@@ -241,6 +241,21 @@ describe('Jouer partout : Foulées, ligue de duels et missions', () => {
       expect((await profileOf(eve.client)).foulees).toBe(won ? 0 : 5);
     });
 
+    it('rouvre un combat créé sous une ancienne version des règles', async () => {
+      const { ada } = await rivals();
+      const duel = await startDuel(ada.client);
+      await prisma.battle.update({ where: { id: duel.battleId ?? '' }, data: { rulesVersion: 1 } });
+      const old = battleSchema.parse(
+        (await ada.client.get(`/api/v1/battles/${duel.battleId}`).expect(200)).body,
+      );
+      expect(old.status).toBe('active');
+      // Il se joue jusqu'au bout avec les règles de son époque.
+      await ada.client
+        .post(`/api/v1/battles/${duel.battleId}/turns`)
+        .send({ step: 0, action: { kind: 'auto' } })
+        .expect(200);
+    });
+
     it('ne classe plus au-delà de 5 duels par jour, et plafonne l’XP du jour', async () => {
       const { ada } = await rivals();
       for (let played = 0; played < 5; played += 1) {

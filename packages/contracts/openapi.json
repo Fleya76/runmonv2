@@ -712,6 +712,28 @@
           "isActive": {
             "type": "boolean"
           },
+          "role": {
+            "type": "string",
+            "enum": [
+              "striker",
+              "bulwark",
+              "scout",
+              "guardian"
+            ]
+          },
+          "specialty": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "endurance",
+              "climber",
+              "sprinter",
+              "steady",
+              null
+            ]
+          },
           "metrics": {
             "$ref": "#/components/schemas/RunMetrics"
           },
@@ -795,6 +817,8 @@
           "stats",
           "location",
           "isActive",
+          "role",
+          "specialty",
           "metrics",
           "evolution",
           "capturedAt"

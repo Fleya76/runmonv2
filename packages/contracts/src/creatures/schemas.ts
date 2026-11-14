@@ -1,4 +1,11 @@
-import { ELEMENT_TYPES, RARITIES, STARTER_IDS, STAT_KEYS } from '@runmon/game-core';
+import {
+  ELEMENT_TYPES,
+  RARITIES,
+  ROLES,
+  SPECIALTIES,
+  STARTER_IDS,
+  STAT_KEYS,
+} from '@runmon/game-core';
 import { z } from 'zod';
 import { nullable } from '../common/nullable.js';
 
@@ -109,6 +116,10 @@ export const creatureSchema = z
     stats: statsSchema,
     location: creatureLocationSchema,
     isActive: z.boolean(),
+    /** Rôle de combat de la ligne, avec son passif (ADR 0018). */
+    role: z.enum(ROLES),
+    /** Ce que ses sorties ont le plus entraîné ; `null` tant qu'aucune stat ne domine. */
+    specialty: z.enum(SPECIALTIES).nullable(),
     metrics: runMetricsSchema,
     evolution: z.object({
       canEvolve: z.boolean(),

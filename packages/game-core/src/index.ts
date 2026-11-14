@@ -16,6 +16,7 @@ export * from './league.js';
 export * from './missions.js';
 export * from './rest.js';
 export * from './rng.js';
+export * from './roles.js';
 export * from './rules.js';
 export * from './species.js';
 export * from './stats.js';

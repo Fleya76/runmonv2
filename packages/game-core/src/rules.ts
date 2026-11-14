@@ -4,7 +4,7 @@
  * stockée avec chaque activité et chaque combat pour pouvoir rejouer ou
  * expliquer un résultat passé avec les règles de l'époque.
  */
-export const RULES_VERSION = 3;
+export const RULES_VERSION = 4;
 
 export const RULES = {
   /** Niveau maximal d'une créature (specs 3.2). */
@@ -134,6 +134,24 @@ export const RULES = {
     rerollsPerDay: 1,
     /** Une mission reste réclamable ce nombre de jours (aujourd'hui compris). */
     keepDays: 2,
+  },
+
+  /**
+   * Passifs des rôles de combat (ADR 0018), appliqués aux combats en règles v4 et plus :
+   * un combat plus ancien se rejoue sans eux.
+   */
+  roles: {
+    sinceRulesVersion: 4,
+    strikerBonus: 0.1,
+    scoutBonus: 0.15,
+    bulwarkReduction: 0.1,
+    guardianReduction: 0.15,
+  },
+
+  /** Spécialité d'une créature : stat la plus entraînée, si elle domine (ADR 0018). */
+  specialty: {
+    minPoints: 10,
+    minShare: 0.4,
   },
 
   /** Combat (specs 4). */

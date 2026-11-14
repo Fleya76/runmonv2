@@ -1,6 +1,7 @@
 import { type CreatureState, creatureLevel, creatureStats } from '../creature.js';
 import { type ElementType, typeMultiplier } from '../elements.js';
 import { createRng, type Rng } from '../rng.js';
+import { roleDamageFactor, roleOf } from '../roles.js';
 import { RULES, RULES_VERSION } from '../rules.js';
 import { getSpecies } from '../species.js';
 import {
@@ -89,7 +90,10 @@ export function startBattle(
   rulesVersion: number,
   options: BattleOptions = {},
 ): BattleState {
-  if (rulesVersion !== RULES_VERSION) {
+  // Un combat stocké se rejoue avec les règles de son époque : toutes les versions
+  // jusqu'à la courante sont acceptées, et les règles ajoutées depuis sont conditionnées
+  // à `rulesVersion` (les passifs de rôle, par exemple).
+  if (!Number.isInteger(rulesVersion) || rulesVersion < 1 || rulesVersion > RULES_VERSION) {
     throw new Error(`Règles v${rulesVersion} indisponibles (version courante : v${RULES_VERSION})`);
   }
   const side = (team: BattleTeamInput): SideState => {
@@ -220,6 +224,14 @@ export function expectedDamage(state: BattleState, side: Side, move: MoveDefinit
     damage *= 1 + B.postureWinBonus;
   }
   if (move.lateBoost && state.turn + 1 >= move.lateBoost.fromTurn) damage *= move.lateBoost.factor;
+  if (state.rulesVersion >= RULES.roles.sinceRulesVersion) {
+    const situation = (who: Side, fighter: FighterState) => ({
+      role: roleOf(fighter.speciesId),
+      hpShare: fighter.maxHp > 0 ? fighter.hp / fighter.maxHp : 0,
+      justEntered: state.sides[who].activeSince === state.turn,
+    });
+    damage *= roleDamageFactor(situation(side, user), situation(foe, target));
+  }
   return damage;
 }
 

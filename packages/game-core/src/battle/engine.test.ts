@@ -17,6 +17,9 @@ import { type BattleAction, BattleErrorCode, BattleRuleError, type BattleState }
 
 const elan: BattleAction = { kind: 'move', move: BASE_MOVE_ID };
 
+/** Le même combat sous les règles v3 : la formule de base, sans les passifs de rôle (v4). */
+const noRoles = (state: BattleState): BattleState => ({ ...state, rulesVersion: 3 });
+
 function play(state: BattleState, a: BattleAction | null, b: BattleAction | null) {
   return applyTurn(state, a, b);
 }
@@ -48,9 +51,21 @@ describe('startBattle', () => {
     expect(activeFighter(state, 'a').moves).toEqual([BASE_MOVE_ID, 'braise']);
   });
 
-  it('refuse une autre version des règles, une équipe vide ou trop grande', () => {
+  it('rejoue un combat de n’importe quelle version passée des règles', () => {
+    const team = { creatures: [fighter('flamorce')] };
+    for (let version = 1; version <= RULES_VERSION; version += 1) {
+      const state = startBattle({ a: team, b: team }, 7, version);
+      expect(state.rulesVersion).toBe(version);
+      expect(
+        runQuickBattle(state, { a: 'aggressive', b: 'aggressive' }).state.outcome,
+      ).not.toBeNull();
+    }
+  });
+
+  it('refuse une version future des règles, une équipe vide ou trop grande', () => {
     const team = { creatures: [fighter('flamorce')] };
     expect(() => startBattle({ a: team, b: team }, 1, RULES_VERSION + 1)).toThrow();
+    expect(() => startBattle({ a: team, b: team }, 1, 0)).toThrow();
     expect(() => startBattle({ a: { creatures: [] }, b: team }, 1, RULES_VERSION)).toThrow();
     const six = { creatures: Array.from({ length: 6 }, () => fighter('flamorce')) };
     expect(() => startBattle({ a: six, b: team }, 1, RULES_VERSION)).toThrow();
@@ -66,20 +81,28 @@ describe('startBattle', () => {
 describe('formule de dégâts (specs 4.3)', () => {
   it('applique puissance × ATQ / (ATQ + DEF) × type', () => {
     expect(
-      expectedDamage(battle(fighter('flamorce'), fighter('florace')), 'a', getMove('elan')),
+      expectedDamage(
+        noRoles(battle(fighter('flamorce'), fighter('florace'))),
+        'a',
+        getMove('elan'),
+      ),
     ).toBe(40 * 0.5 * 1.3);
     expect(
-      expectedDamage(battle(fighter('flamorce'), fighter('aquajet')), 'a', getMove('elan')),
+      expectedDamage(
+        noRoles(battle(fighter('flamorce'), fighter('aquajet'))),
+        'a',
+        getMove('elan'),
+      ),
     ).toBe(40 * 0.5 * 0.75);
   });
 
   it('suit la croissance de niveau de l’attaquant', () => {
-    const state = battle(fighter('flamorce', { level: 11 }), fighter('flamorce'));
+    const state = noRoles(battle(fighter('flamorce', { level: 11 }), fighter('flamorce')));
     expect(expectedDamage(state, 'a', getMove('elan'))).toBeCloseTo(40 * 0.5 * 1.4);
   });
 
   it('applique les crans, l’ignorance de DEF et la posture gagnante', () => {
-    const state = battle(fighter('pipistrot'), fighter('flamorce'));
+    const state = noRoles(battle(fighter('pipistrot'), fighter('flamorce')));
     activeFighter(state, 'a').stages.atk = 2;
     // ATQ 140 contre DEF 100.
     expect(expectedDamage(state, 'a', getMove('elan'))).toBeCloseTo((40 * 140) / 240);
@@ -92,7 +115,7 @@ describe('formule de dégâts (specs 4.3)', () => {
         b: { creatures: [fighter('flamorce')], posture: 'balanced' },
       },
       1,
-      RULES_VERSION,
+      3,
     );
     // Offensive : ATQ +20 %, et bat Équilibrée (+10 %).
     expect(expectedDamage(postures, 'a', getMove('elan'))).toBeCloseTo(((40 * 120) / 220) * 1.1);

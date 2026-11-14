@@ -1,5 +1,11 @@
 import type { Creature } from '@runmon/contracts';
-import { ELEMENT_LABELS, STAT_KEYS, STAT_LABELS } from '@runmon/game-core';
+import {
+  ELEMENT_LABELS,
+  ROLE_LABELS,
+  SPECIALTY_LABELS,
+  STAT_KEYS,
+  STAT_LABELS,
+} from '@runmon/game-core';
 import { View } from 'react-native';
 import { usePlayer } from '@/features/player';
 import { Banner } from '@/shared/components/banner';
@@ -84,6 +90,20 @@ function CreatureView({ creature }: { creature: Creature }) {
               </View>
             </View>
           ))}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{`Rôle : ${ROLE_LABELS[creature.role].name}`}</CardTitle>
+        </CardHeader>
+        <CardContent className="gap-2">
+          <Text>{ROLE_LABELS[creature.role].passive}</Text>
+          <Text variant="muted">
+            {creature.specialty
+              ? `Spécialité : ${SPECIALTY_LABELS[creature.specialty].name}, acquise par ${SPECIALTY_LABELS[creature.specialty].earnedBy}.`
+              : 'Pas encore de spécialité : elle vient de ce que vos sorties entraînent le plus.'}
+          </Text>
         </CardContent>
       </Card>
 

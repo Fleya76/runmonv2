@@ -6,7 +6,9 @@ import {
   evolutionProgress,
   getSpecies,
   levelProgress,
+  roleOf,
   type SpeciesDefinition,
+  specialtyOf,
 } from '@runmon/game-core';
 import { type CreatureRecord, toCreatureState } from '../infrastructure/creatures.repository.js';
 
@@ -27,6 +29,8 @@ export function toCreatureDto(record: CreatureRecord): Creature {
     stats: creatureStats(state),
     location: record.location,
     isActive: record.isActive,
+    role: roleOf(state.speciesId),
+    specialty: specialtyOf(state),
     metrics: state.metrics,
     evolution: {
       canEvolve: evolution.ok,
