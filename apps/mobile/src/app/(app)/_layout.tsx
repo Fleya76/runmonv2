@@ -25,7 +25,7 @@ export default function AppLayout() {
 
   return (
     <Stack>
-      <Stack.Protected guard={player.onboarded}>
+      <Stack.Protected guard={player.onboarded} redirectTo="/onboarding">
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="run" options={{ presentation: 'fullScreenModal' }} />
         <Stack.Screen name="activity/[activityId]" options={{ title: 'Sortie' }} />
@@ -33,7 +33,7 @@ export default function AppLayout() {
         <Stack.Screen name="battle/[battleId]" options={{ title: 'Combat' }} />
         <Stack.Screen name="zones" options={{ title: 'Mes zones' }} />
       </Stack.Protected>
-      <Stack.Protected guard={!player.onboarded}>
+      <Stack.Protected guard={!player.onboarded} redirectTo="/">
         <Stack.Screen name="onboarding" options={{ headerShown: false }} />
       </Stack.Protected>
     </Stack>

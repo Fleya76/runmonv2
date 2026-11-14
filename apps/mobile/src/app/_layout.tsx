@@ -65,11 +65,13 @@ function RootNavigator() {
   const signedIn = state.status === 'signed-in';
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      {/* L'écran affiché dépend de la session ; l'API reste seule juge des droits. */}
-      <Stack.Protected guard={signedIn}>
+      {/* L'écran affiché dépend de la session ; l'API reste seule juge des droits.
+          `redirectTo` est indispensable : sans lui, expo-router 58 redirige vers la première route
+          non protégée, qui est sa route « +not-found » (« Unmatched Route »). */}
+      <Stack.Protected guard={signedIn} redirectTo="/sign-in">
         <Stack.Screen name="(app)" />
       </Stack.Protected>
-      <Stack.Protected guard={!signedIn}>
+      <Stack.Protected guard={!signedIn} redirectTo="/">
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
     </Stack>
