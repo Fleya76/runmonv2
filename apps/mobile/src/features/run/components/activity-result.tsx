@@ -1,5 +1,5 @@
 import type { ActivityResult as ActivityResultDto } from '@runmon/contracts';
-import { ELEMENT_LABELS, ELEMENT_TYPES } from '@runmon/game-core';
+import { ELEMENT_LABELS, ELEMENT_TYPES, TERRAIN_LABELS } from '@runmon/game-core';
 import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { speciesInfo, typeLabel, useCreatures } from '@/features/creatures';
@@ -111,6 +111,9 @@ function ResultView({ result }: { result: ActivityResultDto }) {
             <View className="flex-row flex-wrap gap-2">
               {activity.categories.map((type) => (
                 <Pill key={type} label={typeLabel(type)} />
+              ))}
+              {activity.terrain.map((tag) => (
+                <Pill key={tag} label={TERRAIN_LABELS[tag]} />
               ))}
               {activity.source === 'gpx' ? <Pill label="Trace importée" /> : null}
               {activity.weather ? (

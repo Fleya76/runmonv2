@@ -29,7 +29,9 @@ import {
   type ActivityRecord,
   type DropRecord,
 } from '../infrastructure/activities.repository.js';
+import { TerrainProvider } from '../infrastructure/terrain.provider.js';
 import { WeatherProvider } from '../infrastructure/weather.provider.js';
+import { GroupRunsService } from './group-runs.service.js';
 
 /**
  * Ingestion d'une sortie : le serveur recalcule tout à partir des points GPS
@@ -63,6 +65,8 @@ export class ActivitiesService {
     private readonly creatures: CreaturesRepository,
     private readonly weather: WeatherProvider,
     private readonly economy: EconomyService,
+    private readonly terrain: TerrainProvider,
+    private readonly groupRuns: GroupRunsService,
   ) {}
 
   async submit(
@@ -94,11 +98,18 @@ export class ActivitiesService {
         ? await this.weather.lookup(start.lat, start.lon, summary.startedAt)
         : null;
     const utcOffset = lookup?.utcOffsetSeconds ?? approximateUtcOffsetSeconds(start?.lon ?? 0);
+    const span = { startedAt: summary.startedAt, endedAt: summary.endedAt };
+    // Terrain et partenaires : lus hors transaction, comme la météo. Une trace importée
+    // ne compte pas comme sortie de groupe (un fichier se fabrique).
+    const usable = !summary.rejection;
+    const terrain = usable ? await this.terrain.lookup(kept) : [];
+    const partners =
+      usable && source === 'app' ? await this.groupRuns.partners(ownerId, span, kept) : [];
     // Graine tirée par le serveur : le client ne peut pas chercher un identifiant favorable.
     const seed = randomInt(0, 2 ** 31);
 
     try {
-      return await this.creatures.transaction(async (tx) => {
+      const record = await this.creatures.transaction(async (tx) => {
         if (!(await this.creatures.lockPlayer(tx, ownerId))) throw playerNotOnboarded();
         const history = await this.activities.history(tx, ownerId, {
           startedAt: summary.startedAt,
@@ -115,6 +126,8 @@ export class ActivitiesService {
           kind: request.kind,
           summary,
           weather: lookup?.weather ?? null,
+          terrain,
+          groupSize: 1 + partners.length,
           localHour: localHourAt(summary.startedAt, utcOffset),
           history,
           team: {
@@ -146,6 +159,7 @@ export class ActivitiesService {
           elevationGainM: summary.elevationGainM,
           creditedXp: outcome.creditedXp,
           categories: outcome.categories,
+          terrain: outcome.status === 'accepted' ? terrain : [],
           weather: lookup ? { ...lookup.weather } : null,
           polyline: encodePolyline(kept),
           seed,
@@ -178,6 +192,10 @@ export class ActivitiesService {
         );
         return { ...activity, result, drops };
       });
+      if (record.status !== 'accepted' || source !== 'app') return record;
+      // Après validation : les partenaires arrivés avant reçoivent leur sortie de groupe.
+      const changed = await this.groupRuns.syncAfterCommit(ownerId, record.id, span, kept);
+      return changed ? ((await this.activities.findOwned(ownerId, record.id)) ?? record) : record;
     } catch (error) {
       if (error instanceof ActivityAlreadyRecordedError) {
         const recorded = await this.activities.findByExternalId(ownerId, source, request.clientId);

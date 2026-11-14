@@ -36,6 +36,24 @@ export const TERRAIN_TAGS = [
 
 export type TerrainTag = (typeof TERRAIN_TAGS)[number];
 
+export const TERRAIN_LABELS: Record<TerrainTag, string> = {
+  forest: 'Forêt',
+  conifer: 'Conifères',
+  park: 'Parc',
+  trail: 'Sentier',
+  pond: 'Étang',
+  lake: 'Lac',
+  river: 'Rivière',
+  sea: 'Bord de mer',
+  sand: 'Sable',
+  garrigue: 'Garrigue',
+  dirt: 'Chemin de terre',
+  bocage: 'Bocage',
+  urban: 'Ville',
+  periurban: 'Périurbain',
+  rural: 'Campagne',
+};
+
 /** Tout ce que les règles de jeu savent d'une sortie, une fois validée par le serveur. */
 export interface RunContext {
   kind: ActivityKind;

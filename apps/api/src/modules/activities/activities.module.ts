@@ -4,12 +4,18 @@ import { CreaturesModule } from '../creatures/index.js';
 import { EconomyModule } from '../economy/index.js';
 import { ActivitiesService } from './application/activities.service.js';
 import { DropsService } from './application/drops.service.js';
+import { GroupRunsService } from './application/group-runs.service.js';
 import { ActivitiesRepository } from './infrastructure/activities.repository.js';
 import {
   NoWeatherProvider,
   OpenMeteoWeatherProvider,
   WeatherProvider,
 } from './infrastructure/weather.provider.js';
+import {
+  NoTerrainProvider,
+  OverpassTerrainProvider,
+  TerrainProvider,
+} from './infrastructure/terrain.provider.js';
 import { ActivitiesController, DropsController } from './presentation/activities.controller.js';
 
 @Module({
@@ -18,7 +24,16 @@ import { ActivitiesController, DropsController } from './presentation/activities
   providers: [
     ActivitiesService,
     DropsService,
+    GroupRunsService,
     ActivitiesRepository,
+    {
+      provide: TerrainProvider,
+      inject: [ENV],
+      useFactory: (env: Env): TerrainProvider =>
+        env.TERRAIN_PROVIDER === 'overpass'
+          ? new OverpassTerrainProvider(env.TERRAIN_OVERPASS_URL)
+          : new NoTerrainProvider(),
+    },
     {
       provide: WeatherProvider,
       inject: [ENV],

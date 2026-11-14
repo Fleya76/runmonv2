@@ -47,6 +47,13 @@ const envSchema = z
     /** Météo des sorties : Open-Meteo (gratuit, sans clé) ou aucune (tests, hors ligne). */
     WEATHER_PROVIDER: z.enum(['open-meteo', 'none']).default('open-meteo'),
 
+    /**
+     * Milieux traversés par les sorties : OpenStreetMap par Overpass, ou aucun. Coupé par
+     * défaut : le service public est limité en débit, à activer avec une instance dédiée.
+     */
+    TERRAIN_PROVIDER: z.enum(['overpass', 'none']).default('none'),
+    TERRAIN_OVERPASS_URL: z.url().default('https://overpass-api.de/api/interpreter'),
+
     MAIL_TRANSPORT: z.enum(['smtp', 'log', 'memory']).default('log'),
     SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
     MAIL_FROM: z.string().min(3).default('RunMon <no-reply@localhost>'),

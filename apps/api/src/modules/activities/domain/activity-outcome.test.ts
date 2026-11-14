@@ -130,6 +130,17 @@ describe('decideActivity', () => {
     expect(decideActivity(base).restBonus).toEqual({ days: 0, xp: 0 });
   });
 
+  it('active Plante en forêt et Sociable en groupe (ADR 0016)', () => {
+    const forest = decideActivity({ ...base, terrain: ['forest'] });
+    expect(forest.categories).toEqual(['plant']);
+    expect(forest.essences).toEqual({ plant: 25 });
+    expect(forest.updatedCreatures[0]?.metrics.trailDistanceM).toBe(5_000);
+
+    const group = decideActivity({ ...base, groupSize: 2 });
+    expect(group.categories).toEqual(['social']);
+    expect(group.updatedCreatures[0]?.metrics.groupRuns).toBe(1);
+  });
+
   it('donne 5 Essences par km crédité pour chaque type activé', () => {
     expect(decideActivity(base).essences).toEqual({ normal: 25 });
     const night = decideActivity({ ...base, localHour: 22 });

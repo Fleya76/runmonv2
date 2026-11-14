@@ -1023,6 +1023,29 @@
               "$ref": "#/components/schemas/ElementType"
             }
           },
+          "terrain": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "forest",
+                "conifer",
+                "park",
+                "trail",
+                "pond",
+                "lake",
+                "river",
+                "sea",
+                "sand",
+                "garrigue",
+                "dirt",
+                "bocage",
+                "urban",
+                "periurban",
+                "rural"
+              ]
+            }
+          },
           "weather": {
             "anyOf": [
               {
@@ -1054,6 +1077,7 @@
           "elevationGainM",
           "creditedXp",
           "categories",
+          "terrain",
           "weather",
           "polyline",
           "createdAt"

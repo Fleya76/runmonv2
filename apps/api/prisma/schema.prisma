@@ -304,6 +304,8 @@ model Activity {
   elevationGainM Int            @map("elevation_gain_m")
   creditedXp     Int            @map("credited_xp")
   categories     String[]
+  /// Milieux traversés (`TerrainTag` de game-core), lus dans OpenStreetMap (ADR 0016).
+  terrain        String[]       @default([])
   weather        Json?
   polyline       String
   /// Graine du tirage de la rencontre : rejouable, mais jamais choisie par le client.

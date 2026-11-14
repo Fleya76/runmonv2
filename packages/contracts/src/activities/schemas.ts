@@ -1,3 +1,4 @@
+import { TERRAIN_TAGS } from '@runmon/game-core';
 import { z } from 'zod';
 import { nullable } from '../common/nullable.js';
 import {
@@ -86,6 +87,8 @@ export const activitySchema = z
     /** XP réellement créditée (plafond quotidien appliqué). */
     creditedXp: z.number().int(),
     categories: z.array(elementTypeSchema),
+    /** Milieux traversés (forêt, parc, eau…) ; vide si le service de terrain est coupé. */
+    terrain: z.array(z.enum(TERRAIN_TAGS)),
     weather: nullable(weatherSchema),
     /** Tracé validé, encodé en polyline (précision 5). */
     polyline: z.string(),

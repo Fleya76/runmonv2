@@ -5,6 +5,7 @@ import {
   elementTypeSchema,
   weatherSchema,
 } from '@runmon/contracts';
+import { TERRAIN_TAGS } from '@runmon/game-core';
 import { z } from 'zod';
 import type { Activity as ActivityRow } from '../../../generated/prisma/client.js';
 import {
@@ -16,10 +17,12 @@ import {
 } from '../infrastructure/activities.repository.js';
 
 const categoriesSchema = z.array(elementTypeSchema);
+const terrainSchema = z.array(z.enum(TERRAIN_TAGS));
 
 export function toActivityDto(activity: ActivityRow): Activity {
   const weather = weatherSchema.safeParse(activity.weather);
   const categories = categoriesSchema.safeParse(activity.categories);
+  const terrain = terrainSchema.safeParse(activity.terrain);
   return {
     id: activity.id,
     source: activity.source,
@@ -33,6 +36,7 @@ export function toActivityDto(activity: ActivityRow): Activity {
     elevationGainM: activity.elevationGainM,
     creditedXp: activity.creditedXp,
     categories: categories.success ? categories.data : [],
+    terrain: terrain.success ? terrain.data : [],
     weather: weather.success ? weather.data : null,
     polyline: activity.polyline,
     createdAt: activity.createdAt.toISOString(),

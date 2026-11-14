@@ -109,6 +109,7 @@ export interface NewActivity {
   elevationGainM: number;
   creditedXp: number;
   categories: string[];
+  terrain: string[];
   weather: Prisma.InputJsonObject | null;
   polyline: string;
   seed: number;
@@ -129,8 +130,42 @@ export class ActivitiesRepository {
     });
   }
 
-  findOwned(ownerId: string, id: string) {
-    return this.prisma.activity.findFirst({ where: { id, ownerId }, include: activityInclude });
+  findOwned(ownerId: string, id: string, db: Db = this.prisma) {
+    return db.activity.findFirst({ where: { id, ownerId }, include: activityInclude });
+  }
+
+  /**
+   * Sorties acceptées d'autres joueurs, enregistrées par l'app, qui se recouvrent
+   * dans le temps avec `span` : les candidates à une sortie de groupe. Les traces
+   * importées sont exclues (un fichier se fabrique).
+   */
+  overlappingOthers(ownerId: string, span: { startedAt: number; endedAt: number }) {
+    return this.prisma.activity.findMany({
+      where: {
+        ownerId: { not: ownerId },
+        status: 'accepted',
+        source: 'app',
+        startedAt: { lt: new Date(span.endedAt) },
+        endedAt: { gt: new Date(span.startedAt) },
+      },
+      select: { id: true, ownerId: true, startedAt: true, endedAt: true, polyline: true },
+      orderBy: { id: 'desc' },
+      take: 30,
+    });
+  }
+
+  /** Ajoute le type Sociable à une sortie et met à jour ses récompenses stockées. */
+  async markSocial(tx: Prisma.TransactionClient, activity: Activity, rewards: RunRewards) {
+    const stored = activity.result;
+    const base =
+      stored !== null && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
+    await tx.activity.update({
+      where: { id: activity.id },
+      data: {
+        categories: [...activity.categories.filter((type) => type !== 'normal'), 'social'],
+        result: { ...base, rewards: rewardsJson(rewards) },
+      },
+    });
   }
 
   listOwned(ownerId: string, options: { limit: number; cursor?: string | undefined }) {

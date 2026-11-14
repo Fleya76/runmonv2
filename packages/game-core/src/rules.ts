@@ -38,6 +38,15 @@ export const RULES = {
     maxAgeDays: 30,
   },
 
+  /** Sorties de groupe (ADR 0016) : même moment, même parcours. */
+  group: {
+    /** Recouvrement dans le temps, rapporté à la sortie la plus courte. */
+    minTimeOverlap: 0.6,
+    /** Part du parcours de chacun faite à côté de l'autre. */
+    minSharedRoute: 0.6,
+    radiusM: 60,
+  },
+
   track: {
     /** Au-delà, un segment n'a pas été parcouru à pied (specs 5.5). */
     maxSpeedKmh: 25,

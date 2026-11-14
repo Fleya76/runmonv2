@@ -22,14 +22,22 @@ type Client = Awaited<ReturnType<typeof signUp>>;
 const DAY_MS = 24 * 3600 * 1000;
 const STEP_S = 5;
 
-/** Ligne droite vers le nord à `speedKmh`, un point toutes les 5 s (≈ 111,2 km par degré). */
+let tracks = 0;
+
+/**
+ * Ligne droite vers le nord à `speedKmh`, un point toutes les 5 s (≈ 111,2 km par degré).
+ * Chaque tracé a sa propre longitude : deux joueurs de tests différents qui courent à la
+ * même heure ne forment pas une sortie de groupe par accident.
+ */
 function track(options: { km: number; speedKmh?: number; start: number }): TrackPointDto[] {
   const speed = options.speedKmh ?? 10;
   const stepM = (speed / 3.6) * STEP_S;
   const points = Math.round((options.km * 1000) / stepM) + 1;
+  tracks += 1;
+  const lon = 2.35 + tracks * 0.01;
   return Array.from({ length: points }, (_, i) => ({
     lat: 45 + (i * stepM) / 111_195,
-    lon: 2.35,
+    lon,
     t: options.start + i * STEP_S * 1000,
     alt: 100,
     accuracy: 5,
@@ -262,6 +270,43 @@ describe('Jeu : starter, sorties, créatures, rencontres', () => {
       });
       expect(old.status).toBe(409);
       expect(errorCode(old.body)).toBe('ACTIVITY_IMPORT_OUT_OF_RANGE');
+    });
+
+    it('reconnaît une sortie de groupe, pour les deux coureurs', async () => {
+      const ada = await signUp(app, 'Ada');
+      const eve = await signUp(app, 'Eve');
+      const adaStarter = await onboard(ada);
+      await onboard(eve);
+      // Un parcours à part, pour ne croiser aucune autre sortie de la base de test.
+      const start = morning(20) + 6 * 3600 * 1000;
+      const together = (offsetS: number) =>
+        track({ km: 4, start: start + offsetS * 1000 }).map((point) => ({
+          ...point,
+          lat: point.lat + 3,
+          lon: 7.77,
+        }));
+
+      const first = await run(ada, together(0));
+      expect(first.activity.categories).toEqual(['normal']);
+
+      // Eve envoie la sienne ensuite : même parcours, 30 s plus tard.
+      const second = await run(eve, together(30));
+      expect(second.activity.categories).toEqual(['social']);
+      expect(second.essences).toEqual({ social: 20 });
+
+      // Ada reçoit sa sortie de groupe après coup : type, compteur, Essences.
+      const updated = activityResultSchema.parse(
+        (await ada.get(`/api/v1/activities/${first.activity.id}`).expect(200)).body,
+      );
+      expect(updated.activity.categories).toEqual(['social']);
+      expect(updated.essences).toMatchObject({ social: 20 });
+      expect((await creature(ada, adaStarter.id)).metrics.groupRuns).toBe(1);
+      const profile = playerSchema.parse((await ada.get('/api/v1/player').expect(200)).body);
+      expect(profile.essences.social).toBe(20);
+
+      // Même parcours à une autre heure : pas une sortie de groupe.
+      const alone = await run(eve, together(3 * 3600));
+      expect(alone.activity.categories).toEqual(['normal']);
     });
 
     it('liste les sorties de la plus récente à la plus ancienne, avec pagination', async () => {

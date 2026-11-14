@@ -22,6 +22,7 @@ import {
   type RunContext,
   runCategories,
   streakWeeks,
+  type TerrainTag,
   timeOverlapRatio,
   type TrackSummary,
   type Weather,
@@ -64,6 +65,10 @@ export function decideActivity(input: {
   kind: ActivityKind;
   summary: TrackSummary;
   weather: Weather | null;
+  /** Milieux traversés ; vide si inconnus. */
+  terrain?: readonly TerrainTag[];
+  /** Coureurs de la sortie, soi compris (1 : seul). */
+  groupSize?: number;
   localHour: number;
   history: ActivityHistory;
   team: { active: TeamMember | null; others: TeamMember[] };
@@ -100,10 +105,8 @@ export function decideActivity(input: {
     elevationGainM: summary.elevationGainM,
     localHour: input.localHour,
     weather: input.weather,
-    // Détection des milieux (forêt, eau, ville…) : pas encore de service cartographique.
-    terrain: [],
-    // Sorties de groupe : viendront avec les amis et les clans (phase 4).
-    groupSize: 1,
+    terrain: input.terrain ?? [],
+    groupSize: input.groupSize ?? 1,
     isLinear: isLinearTrack(summary),
     fasterThanUsual:
       pace !== null &&
