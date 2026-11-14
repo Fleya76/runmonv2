@@ -34,5 +34,8 @@ export class TerritoryHooks implements OnModuleInit {
     this.battles.onFinished('siege', (tx, record, result, now) =>
       this.territories.onSiegeBattleFinished(tx, record, result, now),
     );
+    this.battles.onFinished('assault', (tx, record, result, now) =>
+      this.territories.onAssaultBattleFinished(tx, record, result, now),
+    );
   }
 }

@@ -1503,7 +1503,8 @@
             "enum": [
               "wild",
               "siege",
-              "duel"
+              "duel",
+              "assault"
             ]
           },
           "perspective": {
@@ -1528,6 +1529,13 @@
             "format": "uuid"
           },
           "duelId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "assaultId": {
             "type": [
               "string",
               "null"
@@ -1618,6 +1626,7 @@
           "dropId",
           "siegeId",
           "duelId",
+          "assaultId",
           "status",
           "step",
           "turn",
@@ -2399,6 +2408,13 @@
           },
           "shielded": {
             "type": "boolean"
+          },
+          "defended": {
+            "type": "boolean"
+          },
+          "garrison": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
@@ -2406,7 +2422,9 @@
           "boundary",
           "owner",
           "zoneId",
-          "shielded"
+          "shielded",
+          "defended",
+          "garrison"
         ]
       },
       "ZoneListResponse": {
@@ -2453,6 +2471,24 @@
             ],
             "format": "date-time"
           },
+          "garrison": {
+            "type": "object",
+            "properties": {
+              "current": {
+                "type": "integer"
+              },
+              "max": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "current",
+              "max"
+            ]
+          },
+          "vulnerable": {
+            "type": "boolean"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -2465,6 +2501,8 @@
           "defenderCreatureId",
           "aiProfile",
           "shieldUntil",
+          "garrison",
+          "vulnerable",
           "createdAt"
         ]
       },
@@ -2507,6 +2545,101 @@
         },
         "required": [
           "items"
+        ]
+      },
+      "Assault": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "attacker",
+              "defender"
+            ]
+          },
+          "zoneId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "result": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "won",
+              "lost",
+              null
+            ]
+          },
+          "damage": {
+            "type": "integer"
+          },
+          "battleId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "zoneId",
+          "result",
+          "damage",
+          "battleId",
+          "createdAt"
+        ]
+      },
+      "AssaultListResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Assault"
+            }
+          },
+          "assaultsLeft": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "items",
+          "assaultsLeft"
+        ]
+      },
+      "Rent": {
+        "type": "object",
+        "properties": {
+          "cells": {
+            "type": "integer"
+          },
+          "amount": {
+            "type": "integer"
+          },
+          "claimedToday": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cells",
+          "amount",
+          "claimedToday"
         ]
       },
       "LeagueProfile": {
@@ -5240,6 +5373,245 @@
           },
           "404": {
             "description": "Ressource introuvable ou non visible pour cet utilisateur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/zones/{zoneId}/assault": {
+      "post": {
+        "operationId": "startAssault",
+        "tags": [
+          "territory"
+        ],
+        "summary": "Lancer un assaut à distance contre une zone rivale",
+        "description": "Jouable partout : combat de la créature active contre le défenseur de la zone. Gagné, il retire 30 points de garnison (60 au plus par zone et par jour) ; il ne prend jamais de cellule. Un assaut en cours est renvoyé tel quel. Sa propre zone ou zone inconnue → 404 `ZONE_NOT_FOUND` ; bouclier → 409 `ZONE_SHIELDED` ; sans défenseur → 409 `ZONE_UNDEFENDED` ; garnison à zéro → 409 `ZONE_GARRISON_DOWN` ; 3 assauts par jour → 409 `ASSAULT_QUOTA_REACHED` ; un par zone et par jour → 409 `ASSAULT_ALREADY_DONE`.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "zoneId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Assaut engagé (ou déjà en cours).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Assault"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable ou non visible pour cet utilisateur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assaults": {
+      "get": {
+        "operationId": "listAssaults",
+        "tags": [
+          "territory"
+        ],
+        "summary": "Mes assauts à distance récents, lancés et subis",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Assauts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssaultListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/territory/rent": {
+      "get": {
+        "operationId": "getRent",
+        "tags": [
+          "territory"
+        ],
+        "summary": "Ma rente du jour",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/territory/rent/claim": {
+      "post": {
+        "operationId": "claimRent",
+        "tags": [
+          "territory"
+        ],
+        "summary": "Collecter ma rente du jour",
+        "description": "Une fois par jour (UTC) : `10 × √cellules` Foulées. Déjà collectée : renvoyée telle quelle, sans nouveau crédit.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rente collectée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
             "content": {
               "application/json": {
                 "schema": {

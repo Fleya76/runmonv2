@@ -11,6 +11,7 @@ import { Text } from '@/shared/components/ui/text';
 import { describeApiError } from '@/shared/lib/form-errors';
 import { formatTimeLeft } from '@/shared/lib/format';
 import { useUpdateZoneDefense, useZones } from '../territory-queries';
+import { garrisonText } from '../territory-text';
 
 function DefenseEditor({ zone, onDone }: { zone: Zone; onDone: () => void }) {
   const creatures = useCreatures();
@@ -89,6 +90,7 @@ function ZoneCard({ zone }: { zone: Zone }) {
           ? `Défendue par ${speciesInfo(defender.speciesId).name} (${AI_PROFILE_LABELS[zone.aiProfile].name})`
           : 'Sans défenseur : elle se prend sans combat.'}
       </Text>
+      <Text variant="muted">{garrisonText(zone)}</Text>
       {shield ? <Text variant="muted">{`Bouclier encore ${shield}`}</Text> : null}
       {editing ? (
         <DefenseEditor zone={zone} onDone={() => setEditing(false)} />

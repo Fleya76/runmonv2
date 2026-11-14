@@ -19,6 +19,8 @@ export interface ZoneState {
   shieldUntil: Date | null;
   /** Cellules actives (recourues depuis moins de 30 jours). */
   activeCellCount: number;
+  /** Garnison actuelle (ADR 0017) ; à 0, la zone se prend sans combat. */
+  garrison: number;
 }
 
 /** Une cellule non recourue depuis 30 jours redevient neutre (specs 5.2, entretien). */
@@ -41,7 +43,7 @@ export interface RunPlan {
   claim: string[];
   /** Cellules du coureur, entretenues. */
   refresh: string[];
-  /** Zones ennemies non défendues : cellules traversées prises sans combat. */
+  /** Zones ennemies sans défenseur ou à la garnison tombée : cellules prises sans combat. */
   take: { zoneId: string; ownerId: string; cells: string[] }[];
   /** Zones ennemies défendues : un siège à jouer. */
   sieges: { zoneId: string; defenderId: string; cells: string[] }[];
@@ -77,7 +79,7 @@ export function planRun(input: {
     if (!zone || zone.activeCellCount === 0) continue;
     if (cells.length / zone.activeCellCount < T.siegeMinShare) continue;
     if (isShielded(zone, input.now) || input.recentSiegeZoneIds.has(zoneId)) continue;
-    if (zone.defenderCreatureId === null) {
+    if (zone.defenderCreatureId === null || zone.garrison === 0) {
       plan.take.push({ zoneId, ownerId: zone.ownerId, cells });
     } else {
       plan.sieges.push({ zoneId, defenderId: zone.ownerId, cells });

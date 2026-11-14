@@ -70,6 +70,11 @@ export class EconomyService {
     return amount;
   }
 
+  /** Un mouvement de cette clé a-t-il déjà été enregistré ? */
+  hasEntry(playerId: string, key: string): Promise<boolean> {
+    return this.economy.exists(playerId, key);
+  }
+
   /** Solde et XP du jour, pour le profil. */
   async summary(playerId: string, now: Date) {
     const [foulees, today] = await Promise.all([

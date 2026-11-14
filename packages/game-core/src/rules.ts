@@ -192,6 +192,27 @@ export const RULES = {
     newZoneShieldH: 24,
     /** Une cellule non recourue depuis ce délai redevient neutre. */
     cellDecayDays: 30,
+    /**
+     * Garnison d'une zone (ADR 0017) : les assauts à distance l'entament, la course du
+     * propriétaire la restaure. À 0, la zone se prend en la traversant, sans combat.
+     */
+    garrison: {
+      max: 100,
+      regenPerDay: 25,
+      /** Points retirés par un assaut à distance gagné. */
+      assaultDamage: 30,
+      /** Ce qu'une zone peut perdre à distance par jour, tous attaquants confondus. */
+      remoteDailyCap: 60,
+      /** Assauts à distance par joueur et par jour. */
+      assaultsPerDay: 3,
+      /** Sans passage du propriétaire depuis ce délai, la garnison est plafonnée. */
+      vulnerableAfterDays: 7,
+      vulnerableShare: 0.5,
+      win: { foulees: 10, xp: 300 },
+      loss: { foulees: 0, xp: 100 },
+    },
+    /** Rente quotidienne : `rentPerSqrtCell × √cellules` Foulées. */
+    rentPerSqrtCell: 10,
   },
 
   categories: {

@@ -1,6 +1,9 @@
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { errorResponses, json, sessionSecurity as security } from '../common/openapi.js';
 import {
+  assaultListResponseSchema,
+  assaultSchema,
+  rentSchema,
   siegeIdParamsSchema,
   siegeListResponseSchema,
   siegeSchema,
@@ -95,6 +98,69 @@ export function registerTerritoryPaths(registry: OpenAPIRegistry): void {
     responses: {
       200: { description: 'Le siège.', content: json(siegeSchema) },
       ...errorResponses(401, 404, 409),
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/api/v1/zones/{zoneId}/assault',
+    operationId: 'startAssault',
+    tags: ['territory'],
+    summary: 'Lancer un assaut à distance contre une zone rivale',
+    description:
+      'Jouable partout : combat de la créature active contre le défenseur de la zone. Gagné, ' +
+      'il retire 30 points de garnison (60 au plus par zone et par jour) ; il ne prend ' +
+      'jamais de cellule. Un assaut en cours est renvoyé tel quel. Sa propre zone ou zone ' +
+      'inconnue → 404 `ZONE_NOT_FOUND` ; bouclier → 409 `ZONE_SHIELDED` ; sans défenseur → ' +
+      '409 `ZONE_UNDEFENDED` ; garnison à zéro → 409 `ZONE_GARRISON_DOWN` ; 3 assauts par ' +
+      'jour → 409 `ASSAULT_QUOTA_REACHED` ; un par zone et par jour → 409 `ASSAULT_ALREADY_DONE`.',
+    security,
+    request: { params: zoneIdParamsSchema },
+    responses: {
+      200: { description: 'Assaut engagé (ou déjà en cours).', content: json(assaultSchema) },
+      ...errorResponses(401, 404, 409),
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/assaults',
+    operationId: 'listAssaults',
+    tags: ['territory'],
+    summary: 'Mes assauts à distance récents, lancés et subis',
+    security,
+    responses: {
+      200: { description: 'Assauts.', content: json(assaultListResponseSchema) },
+      ...errorResponses(401),
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/territory/rent',
+    operationId: 'getRent',
+    tags: ['territory'],
+    summary: 'Ma rente du jour',
+    security,
+    responses: {
+      200: { description: 'Rente.', content: json(rentSchema) },
+      ...errorResponses(401),
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/api/v1/territory/rent/claim',
+    operationId: 'claimRent',
+    tags: ['territory'],
+    summary: 'Collecter ma rente du jour',
+    description:
+      'Une fois par jour (UTC) : `10 × √cellules` Foulées. Déjà collectée : renvoyée telle ' +
+      'quelle, sans nouveau crédit.',
+    security,
+    responses: {
+      200: { description: 'Rente collectée.', content: json(rentSchema) },
+      ...errorResponses(401, 409),
     },
   });
 }

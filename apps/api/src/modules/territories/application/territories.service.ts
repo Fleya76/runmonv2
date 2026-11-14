@@ -10,26 +10,43 @@ import {
   type TerritoryOutcome,
   type UpdateZoneDefenseRequest,
 } from '@runmon/contracts';
-import { battleCreature, RULES, type TrackPoint, validSegments } from '@runmon/game-core';
+import {
+  assaultDamage,
+  battleCreature,
+  rentFor,
+  RULES,
+  type TrackPoint,
+  validSegments,
+} from '@runmon/game-core';
 import { polygonToCells } from 'h3-js';
 import { AppError } from '../../../common/errors/app-error.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { type BattleRecord, BattlesService } from '../../battles/index.js';
-import { CreaturesRepository, toCreatureState } from '../../creatures/index.js';
+import { CreaturesRepository, playerNotOnboarded, toCreatureState } from '../../creatures/index.js';
+import { EconomyService, utcDayStart } from '../../economy/index.js';
 import { crossedCells } from '../domain/cells.js';
 import { decayCutoff, hoursFrom, planRun, regroupZones } from '../domain/territory-rules.js';
 import {
+  type AssaultRecord,
+  type GarrisonState,
   type SiegeRecord,
   TerritoriesRepository,
   type ZoneRecord,
 } from '../infrastructure/territories.repository.js';
 
 const T = RULES.territory;
+const G = T.garrison;
 const RECENT_SIEGES_MS = 7 * 24 * 3600 * 1000;
+const FULL_GARRISON: GarrisonState = { current: G.max, max: G.max, vulnerable: false };
 
 const zoneNotFound = () => AppError.notFound(TerritoryErrorCode.ZoneNotFound, 'Zone introuvable.');
 const siegeNotFound = () =>
   AppError.notFound(TerritoryErrorCode.SiegeNotFound, 'Siège introuvable.');
+
+/** Clé du registre de la rente d'un jour UTC : une seule collecte par jour. */
+function rentKey(now: Date): string {
+  return `rent:${utcDayStart(now).toISOString().slice(0, 10)}`;
+}
 
 export interface RunTerritory {
   outcome: Omit<TerritoryOutcome, 'sieges'>;
@@ -42,6 +59,7 @@ export class TerritoriesService {
     private readonly territories: TerritoriesRepository,
     private readonly creatures: CreaturesRepository,
     private readonly battles: BattlesService,
+    private readonly economy: EconomyService,
   ) {}
 
   // --- Sortie ----------------------------------------------------------------
@@ -77,7 +95,10 @@ export class TerritoriesService {
       ),
     ];
     const zones = new Map(
-      (await this.territories.zoneStates(tx, enemyZoneIds, decayCutoff(now))).map((z) => [z.id, z]),
+      (await this.territories.zoneStates(tx, enemyZoneIds, decayCutoff(now), now)).map((z) => [
+        z.id,
+        z,
+      ]),
     );
     const recent = await this.territories.recentSiegeZoneIds(
       tx,
@@ -90,6 +111,14 @@ export class TerritoriesService {
     const taken = plan.take.flatMap((take) => take.cells);
     await this.territories.claimCells(tx, runnerId, [...plan.claim, ...taken], now);
     await this.territories.refreshCells(tx, runnerId, plan.refresh, now);
+    // Passer dans sa zone en courant remet sa garnison au maximum (ADR 0017).
+    const visited = new Set(
+      plan.refresh.flatMap((h3) => {
+        const zoneId = cells.get(h3)?.zoneId;
+        return zoneId ? [zoneId] : [];
+      }),
+    );
+    await this.territories.setGarrison(tx, [...visited], G.max, now);
 
     const losers = new Set(plan.take.map((take) => take.ownerId));
     // Cellules délaissées reprises : leur ancien propriétaire les perd aussi.
@@ -146,6 +175,8 @@ export class TerritoriesService {
         defenderCreatureId: origin ? origin.defenderCreatureId : (active?.id ?? null),
         aiProfile: origin?.aiProfile ?? 'aggressive',
         shieldUntil: origin ? origin.shieldUntil : hoursFrom(now, T.newZoneShieldH),
+        // Un morceau détaché garde aussi la garnison de sa zone d'origine.
+        ...(origin ? { garrison: origin.garrison, garrisonAt: origin.garrisonAt } : {}),
       });
       await this.territories.assignZone(tx, ownerId, zone.id, create.cells);
     }
@@ -319,19 +350,33 @@ export class TerritoriesService {
       decayCutoff(now),
       TERRITORY_MAX_CELLS + 1,
     );
+    const shown = rows.slice(0, TERRITORY_MAX_CELLS);
+    const garrisons = await this.territories.garrisons(
+      [...new Set(shown.flatMap((row) => (row.zoneId ? [row.zoneId] : [])))],
+      now,
+    );
     return {
-      cells: rows.slice(0, TERRITORY_MAX_CELLS).map((row) => ({
+      cells: shown.map((row) => ({
         h3: row.h3,
         mine: row.ownerId === viewerId,
         zoneId: row.zoneId,
         shielded: row.zone?.shieldUntil ? row.zone.shieldUntil.getTime() > now.getTime() : false,
+        defended: Boolean(row.zone?.defenderCreatureId),
+        garrison: (row.zoneId ? garrisons.get(row.zoneId)?.current : undefined) ?? G.max,
       })),
       truncated: rows.length > TERRITORY_MAX_CELLS,
     };
   }
 
-  async zones(ownerId: string, now = new Date()): Promise<{ zone: ZoneRecord; cells: string[] }[]> {
+  async zones(
+    ownerId: string,
+    now = new Date(),
+  ): Promise<{ zone: ZoneRecord; cells: string[]; garrison: GarrisonState }[]> {
     const zones = await this.territories.listZones(ownerId, decayCutoff(now));
+    const garrisons = await this.territories.garrisons(
+      zones.map((zone) => zone.id),
+      now,
+    );
     const cells = await this.territories.zoneCells(
       ownerId,
       zones.map((zone) => zone.id),
@@ -339,7 +384,165 @@ export class TerritoriesService {
     return zones.map((zone) => ({
       zone,
       cells: cells.filter((cell) => cell.zoneId === zone.id).map((cell) => cell.h3),
+      garrison: garrisons.get(zone.id) ?? FULL_GARRISON,
     }));
+  }
+
+  // --- Assauts à distance et rente (ADR 0017) --------------------------------
+
+  /** Lance un assaut à distance contre une zone rivale, ou renvoie celui qui est en cours. */
+  startAssault(attackerId: string, zoneId: string, now = new Date()): Promise<AssaultRecord> {
+    return this.creatures.transaction(async (tx) => {
+      if (!(await this.creatures.lockPlayer(tx, attackerId))) throw playerNotOnboarded();
+      const open = await this.territories.findOpenAssault(attackerId, tx);
+      if (open) return open;
+
+      const zone = await this.territories.findRivalZone(tx, attackerId, zoneId, decayCutoff(now));
+      if (!zone) throw zoneNotFound();
+      const refuse = (code: string, message: string) => AppError.conflict(code, message);
+      if (zone.shieldUntil && zone.shieldUntil.getTime() > now.getTime()) {
+        throw refuse(TerritoryErrorCode.ZoneShielded, 'Cette zone est protégée par un bouclier.');
+      }
+      const defender = zone.defenderCreatureId
+        ? await this.creatures.findOwned(zone.ownerId, zone.defenderCreatureId, tx)
+        : null;
+      if (!defender) {
+        throw refuse(
+          TerritoryErrorCode.ZoneUndefended,
+          'Cette zone n’a pas de défenseur : traversez-la en courant pour la prendre.',
+        );
+      }
+      const garrison = (await this.territories.garrisons([zone.id], now, tx)).get(zone.id);
+      if (!garrison || garrison.current === 0) {
+        throw refuse(
+          TerritoryErrorCode.GarrisonDown,
+          'La garnison est déjà tombée : il ne reste qu’à traverser la zone en courant.',
+        );
+      }
+      const today = utcDayStart(now);
+      if ((await this.territories.countAssaultsSince(attackerId, today, tx)) >= G.assaultsPerDay) {
+        throw refuse(
+          TerritoryErrorCode.AssaultQuotaReached,
+          `Vous avez déjà lancé ${G.assaultsPerDay} assauts aujourd’hui.`,
+        );
+      }
+      if (await this.territories.assaultedSince(tx, attackerId, zone.id, today)) {
+        throw refuse(
+          TerritoryErrorCode.AssaultAlreadyDone,
+          'Vous avez déjà attaqué cette zone aujourd’hui.',
+        );
+      }
+      const active = await this.creatures.findActive(attackerId, tx);
+      if (!active) {
+        throw refuse(
+          BattleErrorCode.NoActiveCreature,
+          'Choisissez une créature active pour combattre.',
+        );
+      }
+
+      const assault = await this.territories.createAssault(tx, {
+        zoneId: zone.id,
+        attackerId,
+        defenderId: zone.ownerId,
+      });
+      await this.battles.create(
+        tx,
+        attackerId,
+        {
+          mode: 'assault',
+          assaultId: assault.id,
+          opponentProfile: zone.aiProfile,
+          clearSky: false,
+          teams: {
+            a: { creatures: [battleCreature(active.id, toCreatureState(active))] },
+            b: { creatures: [battleCreature(defender.id, toCreatureState(defender))] },
+          },
+        },
+        now,
+      );
+      const created = await this.territories.findAssaultById(tx, assault.id);
+      if (!created) throw new Error('Assaut créé introuvable');
+      return created;
+    });
+  }
+
+  /**
+   * Suite d'un combat d'assaut terminé : gagné, il entame la garnison de la
+   * zone, dans la limite de ce qu'elle peut perdre à distance par jour.
+   */
+  async onAssaultBattleFinished(
+    tx: Prisma.TransactionClient,
+    record: BattleRecord,
+    result: BattleResultDto,
+    now: Date,
+  ) {
+    if (!record.assaultId) return;
+    const assault = await this.territories.findAssaultById(tx, record.assaultId);
+    if (!assault || assault.result !== null) return;
+    const won = result === 'won';
+    let damage = 0;
+    if (won && assault.zoneId) {
+      await this.territories.lockMap(tx);
+      const garrison = (await this.territories.garrisons([assault.zoneId], now, tx)).get(
+        assault.zoneId,
+      );
+      if (garrison) {
+        const lostToday = await this.territories.remoteDamageSince(
+          tx,
+          assault.zoneId,
+          utcDayStart(now),
+        );
+        damage = assaultDamage(garrison.current, lostToday);
+        await this.territories.setGarrison(tx, [assault.zoneId], garrison.current - damage, now);
+      }
+    }
+    if (
+      !(await this.territories.resolveAssault(tx, assault.id, won ? 'won' : 'lost', damage, now))
+    ) {
+      return;
+    }
+    const reward = won ? G.win : G.loss;
+    await this.economy.creditFoulees(
+      tx,
+      assault.attackerId,
+      reward.foulees,
+      'assault',
+      `assault:${assault.id}:foulees`,
+    );
+    await this.economy.grantHomeXp(
+      tx,
+      assault.attackerId,
+      reward.xp,
+      'assault',
+      `assault:${assault.id}:xp`,
+      now,
+    );
+  }
+
+  async listAssaults(playerId: string, now = new Date()) {
+    const [items, used] = await Promise.all([
+      this.territories.listAssaults(playerId),
+      this.territories.countAssaultsSince(playerId, utcDayStart(now)),
+    ]);
+    return { items, assaultsLeft: Math.max(0, G.assaultsPerDay - used) };
+  }
+
+  /** Rente du jour : selon les cellules tenues en ce moment. */
+  async rent(ownerId: string, now = new Date()) {
+    const cells = await this.territories.activeCellCount(ownerId, decayCutoff(now));
+    const claimedToday = await this.economy.hasEntry(ownerId, rentKey(now));
+    return { cells, amount: rentFor(cells), claimedToday };
+  }
+
+  /** Collecte la rente du jour, une seule fois (clé du registre). */
+  async claimRent(ownerId: string, now = new Date()) {
+    return this.creatures.transaction(async (tx) => {
+      if (!(await this.creatures.lockPlayer(tx, ownerId))) throw playerNotOnboarded();
+      const cells = await this.territories.activeCellCount(ownerId, decayCutoff(now), tx);
+      const amount = rentFor(cells);
+      await this.economy.creditFoulees(tx, ownerId, amount, 'rent', rentKey(now));
+      return { cells, amount, claimedToday: amount > 0 };
+    });
   }
 
   /** Change le défenseur d'une zone (une créature du joueur, ou personne) et son IA. */
@@ -348,7 +551,7 @@ export class TerritoriesService {
     zoneId: string,
     request: UpdateZoneDefenseRequest,
     now = new Date(),
-  ): Promise<{ zone: ZoneRecord; cells: string[] }> {
+  ): Promise<{ zone: ZoneRecord; cells: string[]; garrison: GarrisonState }> {
     await this.creatures.transaction(async (tx) => {
       if (!(await this.creatures.lockPlayer(tx, ownerId))) throw zoneNotFound();
       const zone = await this.territories.findZone(ownerId, zoneId, tx);

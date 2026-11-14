@@ -56,6 +56,10 @@ export class EconomyRepository {
     return player?.foulees ?? 0;
   }
 
+  async exists(playerId: string, key: string, db: Db = this.prisma): Promise<boolean> {
+    return (await db.ledgerEntry.count({ where: { playerId, key } })) > 0;
+  }
+
   /** Total d'une ressource enregistré depuis `since`. */
   async sumSince(
     playerId: string,

@@ -1,5 +1,8 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import {
+  type Assault,
+  type AssaultListResponse,
+  type Rent,
   type Siege,
   siegeIdParamsSchema,
   type SiegeListResponse,
@@ -15,7 +18,7 @@ import {
 import { ZodValidationPipe } from '../../../common/validation/zod-validation.pipe.js';
 import { type AuthenticatedUser, CurrentUser } from '../../auth/index.js';
 import { TerritoriesService } from '../application/territories.service.js';
-import { toCellDto, toSiegeDto, toZoneDto } from './territory.mapper.js';
+import { toAssaultDto, toCellDto, toSiegeDto, toZoneDto } from './territory.mapper.js';
 
 @Controller({ version: '1' })
 export class TerritoriesController {
@@ -61,5 +64,32 @@ export class TerritoriesController {
     @Param(new ZodValidationPipe(siegeIdParamsSchema)) params: { siegeId: string },
   ): Promise<Siege> {
     return toSiegeDto(await this.territories.startSiege(user.id, params.siegeId), user.id);
+  }
+
+  /** 200 et non 201 : un assaut déjà en cours est renvoyé tel quel. */
+  @Post('zones/:zoneId/assault')
+  @HttpCode(200)
+  async startAssault(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param(new ZodValidationPipe(zoneIdParamsSchema)) params: { zoneId: string },
+  ): Promise<Assault> {
+    return toAssaultDto(await this.territories.startAssault(user.id, params.zoneId), user.id);
+  }
+
+  @Get('assaults')
+  async assaults(@CurrentUser() user: AuthenticatedUser): Promise<AssaultListResponse> {
+    const { items, assaultsLeft } = await this.territories.listAssaults(user.id);
+    return { items: items.map((assault) => toAssaultDto(assault, user.id)), assaultsLeft };
+  }
+
+  @Get('territory/rent')
+  rent(@CurrentUser() user: AuthenticatedUser): Promise<Rent> {
+    return this.territories.rent(user.id);
+  }
+
+  @Post('territory/rent/claim')
+  @HttpCode(200)
+  claimRent(@CurrentUser() user: AuthenticatedUser): Promise<Rent> {
+    return this.territories.claimRent(user.id);
   }
 }

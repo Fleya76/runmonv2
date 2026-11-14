@@ -11,6 +11,7 @@ export * from './drops.js';
 export * from './economy.js';
 export * from './elements.js';
 export * from './essences.js';
+export * from './garrison.js';
 export * from './league.js';
 export * from './missions.js';
 export * from './rest.js';

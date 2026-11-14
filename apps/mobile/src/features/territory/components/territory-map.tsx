@@ -1,3 +1,4 @@
+import type { TerritoryCell } from '@runmon/contracts';
 import * as Location from 'expo-location';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -7,6 +8,7 @@ import { Text } from '@/shared/components/ui/text';
 import { useColors } from '@/shared/lib/theme';
 import { boxOfRegion, initialRegion, type MapRegion, withAlpha } from '../map-geometry';
 import { useTerritoryCells, useZones } from '../territory-queries';
+import { AssaultCard } from './assault-card';
 
 /** Opacité du remplissage : plus pâle pour une zone protégée par un bouclier. */
 const FILL_ALPHA = { open: 0.45, shielded: 0.2 } as const;
@@ -32,6 +34,10 @@ function TerritoryMapView({ start }: { start: MapRegion }) {
   const box = boxOfRegion(region);
   const cells = useTerritoryCells(box);
   const showsUserLocation = useLocationAllowed();
+  const [selectedH3, setSelectedH3] = useState<string | null>(null);
+  // La cellule choisie, dans son état le plus récent (garnison, bouclier).
+  const selected: TerritoryCell | null =
+    cells.data?.items.find((cell) => cell.h3 === selectedH3 && cell.owner === 'rival') ?? null;
 
   const notice = !box
     ? 'Zoomez pour voir les territoires.'
@@ -42,39 +48,44 @@ function TerritoryMapView({ start }: { start: MapRegion }) {
         : null;
 
   return (
-    <View className="border-border h-96 overflow-hidden rounded-xl border">
-      <MapView
-        // MapView n'accepte pas de classe NativeWind : la taille passe par `style`.
-        style={{ flex: 1 }}
-        initialRegion={start}
-        onRegionChangeComplete={setRegion}
-        showsUserLocation={showsUserLocation}
-        accessibilityLabel="Carte des territoires"
-      >
-        {cells.data?.items.map((cell) => {
-          const color = cell.owner === 'mine' ? colors.primary : colors.destructive;
-          return (
-            <Polygon
-              key={cell.h3}
-              coordinates={cell.boundary.map((point) => ({
-                latitude: point.lat,
-                longitude: point.lon,
-              }))}
-              fillColor={withAlpha(color, cell.shielded ? FILL_ALPHA.shielded : FILL_ALPHA.open)}
-              strokeColor={color}
-              strokeWidth={1}
-            />
-          );
-        })}
-      </MapView>
-      {notice ? (
-        <View
-          accessibilityLiveRegion="polite"
-          className="bg-card absolute left-3 right-3 top-3 rounded-lg p-2"
+    <View className="gap-3">
+      <View className="border-border h-96 overflow-hidden rounded-xl border">
+        <MapView
+          // MapView n'accepte pas de classe NativeWind : la taille passe par `style`.
+          style={{ flex: 1 }}
+          initialRegion={start}
+          onRegionChangeComplete={setRegion}
+          showsUserLocation={showsUserLocation}
+          accessibilityLabel="Carte des territoires"
         >
-          <Text className="text-center text-sm">{notice}</Text>
-        </View>
-      ) : null}
+          {cells.data?.items.map((cell) => {
+            const color = cell.owner === 'mine' ? colors.primary : colors.destructive;
+            return (
+              <Polygon
+                key={cell.h3}
+                coordinates={cell.boundary.map((point) => ({
+                  latitude: point.lat,
+                  longitude: point.lon,
+                }))}
+                fillColor={withAlpha(color, cell.shielded ? FILL_ALPHA.shielded : FILL_ALPHA.open)}
+                strokeColor={color}
+                strokeWidth={cell.h3 === selectedH3 ? 3 : 1}
+                tappable={cell.owner === 'rival'}
+                onPress={() => setSelectedH3(cell.h3)}
+              />
+            );
+          })}
+        </MapView>
+        {notice ? (
+          <View
+            accessibilityLiveRegion="polite"
+            className="bg-card absolute left-3 right-3 top-3 rounded-lg p-2"
+          >
+            <Text className="text-center text-sm">{notice}</Text>
+          </View>
+        ) : null}
+      </View>
+      {selected ? <AssaultCard cell={selected} onClose={() => setSelectedH3(null)} /> : null}
     </View>
   );
 }
@@ -108,6 +119,7 @@ export function MapLegend() {
         <Text variant="muted">Zones rivales</Text>
       </View>
       <Text variant="muted">Teinte pâle : protégée par un bouclier</Text>
+      <Text variant="muted">Touchez une zone rivale pour l’attaquer à distance</Text>
     </View>
   );
 }

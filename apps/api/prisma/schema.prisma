@@ -35,6 +35,8 @@ model User {
   siegesDefended      Siege[]              @relation("SiegeDefender")
   duelsAttacked       Duel[]               @relation("DuelAttacker")
   duelsDefended       Duel[]               @relation("DuelDefender")
+  assaultsLaunched    Assault[]            @relation("AssaultAttacker")
+  assaultsSuffered    Assault[]            @relation("AssaultDefender")
 
   @@map("users")
 }
@@ -362,6 +364,7 @@ enum BattleMode {
   wild
   siege
   duel
+  assault
 
   @@map("battle_mode")
 }
@@ -395,6 +398,7 @@ model Battle {
   dropId          String?       @unique @map("drop_id") @db.Uuid
   siegeId         String?       @unique @map("siege_id") @db.Uuid
   duelId          String?       @unique @map("duel_id") @db.Uuid
+  assaultId       String?       @unique @map("assault_id") @db.Uuid
   /// Profil d'IA de l'adversaire, pour choisir ses actions aux tours suivants.
   opponentProfile AiProfile     @default(aggressive) @map("opponent_profile")
   status          BattleStatus  @default(active)
@@ -415,10 +419,11 @@ model Battle {
   updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
   finishedAt      DateTime?     @map("finished_at") @db.Timestamptz(3)
 
-  owner User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  drop  Drop?  @relation(fields: [dropId], references: [id], onDelete: Cascade)
-  siege Siege? @relation(fields: [siegeId], references: [id], onDelete: Cascade)
-  duel  Duel?  @relation(fields: [duelId], references: [id], onDelete: Cascade)
+  owner   User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  drop    Drop?    @relation(fields: [dropId], references: [id], onDelete: Cascade)
+  siege   Siege?   @relation(fields: [siegeId], references: [id], onDelete: Cascade)
+  duel    Duel?    @relation(fields: [duelId], references: [id], onDelete: Cascade)
+  assault Assault? @relation(fields: [assaultId], references: [id], onDelete: Cascade)
 
   @@index([ownerId, status])
   @@map("battles")
@@ -432,6 +437,32 @@ enum AiProfile {
   @@map("ai_profile")
 }
 
+/// Assaut à distance (ADR 0017) : combat contre le défenseur d'une zone, jouable partout.
+/// Gagné, il entame la garnison ; il ne prend jamais de cellule.
+/// CHECK (migration) : joueurs distincts ; un assaut réglé a une issue et une date.
+model Assault {
+  id         String      @id @default(uuid(7)) @db.Uuid
+  zoneId     String?     @map("zone_id") @db.Uuid
+  attackerId String      @map("attacker_id") @db.Uuid
+  defenderId String      @map("defender_id") @db.Uuid
+  /// Issue pour l'attaquant ; `null` tant que le combat n'est pas terminé.
+  result     DuelResult?
+  /// Points de garnison retirés.
+  damage     Int         @default(0)
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  resolvedAt DateTime?   @map("resolved_at") @db.Timestamptz(3)
+
+  zone     Zone?   @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+  attacker User    @relation("AssaultAttacker", fields: [attackerId], references: [id], onDelete: Cascade)
+  defender User    @relation("AssaultDefender", fields: [defenderId], references: [id], onDelete: Cascade)
+  battle   Battle?
+
+  @@index([attackerId, createdAt(sort: Desc)])
+  @@index([defenderId, createdAt(sort: Desc)])
+  @@index([zoneId, createdAt])
+  @@map("assaults")
+}
+
 /// Zone (specs 5.1) : groupe de cellules contiguës d'un même joueur, défendu par une créature.
 /// Recalculée après chaque changement de cellules ; la plus grande partie garde l'identifiant.
 model Zone {
@@ -441,6 +472,10 @@ model Zone {
   defenderCreatureId String?   @map("defender_creature_id") @db.Uuid
   aiProfile          AiProfile @default(aggressive) @map("ai_profile")
   shieldUntil        DateTime? @map("shield_until") @db.Timestamptz(3)
+  /// Garnison au moment de `garrisonAt` (ADR 0017) ; la valeur actuelle se calcule
+  /// (remontée de 25 par jour). CHECK (migration) : entre 0 et 100.
+  garrison           Int       @default(100)
+  garrisonAt         DateTime  @default(now()) @map("garrison_at") @db.Timestamptz(3)
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -448,6 +483,7 @@ model Zone {
   defender Creature? @relation(fields: [defenderCreatureId], references: [id], onDelete: SetNull)
   cells    Cell[]
   sieges   Siege[]
+  assaults Assault[]
 
   @@index([ownerId])
   @@map("zones")

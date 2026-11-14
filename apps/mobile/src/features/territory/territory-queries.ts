@@ -51,3 +51,38 @@ export function useStartSiege(siegeId: string) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: gameKeys.territory }),
   });
 }
+
+export function useAssaults() {
+  return useQuery({
+    queryKey: gameKeys.assaults(),
+    queryFn: () => unwrap(api.GET('/api/v1/assaults')),
+  });
+}
+
+/** Lance (ou reprend) un assaut à distance contre une zone rivale. */
+export function useStartAssault() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (zoneId: string) =>
+      unwrap(api.POST('/api/v1/zones/{zoneId}/assault', { params: { path: { zoneId } } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: gameKeys.assaults() }),
+  });
+}
+
+export function useRent() {
+  return useQuery({
+    queryKey: gameKeys.rent(),
+    queryFn: () => unwrap(api.GET('/api/v1/territory/rent')),
+  });
+}
+
+export function useClaimRent() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => unwrap(api.POST('/api/v1/territory/rent/claim')),
+    onSuccess: (rent) => {
+      queryClient.setQueryData(gameKeys.rent(), rent);
+      return queryClient.invalidateQueries({ queryKey: gameKeys.player });
+    },
+  });
+}

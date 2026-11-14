@@ -21,7 +21,7 @@ export function fighterName(battle: Battle, side: BattleSide, index: number): st
   if (side === 'a') return name;
   if (battle.perspective === 'defender') return `${name} (assaillant)`;
   if (battle.mode === 'duel') return `${name} (adverse)`;
-  return battle.mode === 'siege' ? `${name} (défenseur)` : `${name} sauvage`;
+  return battle.mode === 'wild' ? `${name} sauvage` : `${name} (défenseur)`;
 }
 
 function percent(value: number): string {
@@ -134,7 +134,27 @@ const DUEL_DEFENSE_RESULTS = {
   escaped: () => 'Duel terminé.',
 } as const;
 
+const ASSAULT_RESULTS = {
+  won: () => 'Assaut réussi : la garnison de la zone est entamée.',
+  lost: (name: string) => `${name} repousse l’assaut : la garnison tient.`,
+  fled: () => 'Assaut abandonné : la garnison tient.',
+  captured: () => 'Assaut terminé.',
+  escaped: () => 'Assaut terminé.',
+} as const;
+
+/** Le défenseur revoit l'assaut : l'issue est la sienne. */
+const ASSAULT_DEFENSE_RESULTS = {
+  won: () => 'Votre défenseur a repoussé l’assaut.',
+  lost: () => 'L’assaut a entamé la garnison de votre zone.',
+  fled: () => 'L’assaillant a abandonné.',
+  captured: () => 'Assaut terminé.',
+  escaped: () => 'Assaut terminé.',
+} as const;
+
 function resultMessages(battle: Battle) {
+  if (battle.mode === 'assault') {
+    return battle.perspective === 'defender' ? ASSAULT_DEFENSE_RESULTS : ASSAULT_RESULTS;
+  }
   if (battle.mode === 'duel') {
     return battle.perspective === 'defender' ? DUEL_DEFENSE_RESULTS : DUEL_RESULTS;
   }

@@ -129,8 +129,11 @@ export const battleResultSchema = z
 export const battleSchema = z
   .object({
     id: z.uuid(),
-    /** `wild` : rencontre ; `siege` : zone ennemie ; `duel` : duel de ligue. */
-    mode: z.enum(['wild', 'siege', 'duel']),
+    /**
+     * `wild` : rencontre ; `siege` : zone ennemie ; `duel` : duel de ligue ;
+     * `assault` : assaut à distance contre une zone.
+     */
+    mode: z.enum(['wild', 'siege', 'duel', 'assault']),
     /**
      * `owner` : le joueur qui a engagé le combat. `defender` : le défenseur d'un siège,
      * en lecture seule ; camps et issue sont alors inversés pour lui.
@@ -142,6 +145,8 @@ export const battleSchema = z
     siegeId: z.uuid().nullable(),
     /** Duel de ligue à l'origine du combat (mode `duel`). */
     duelId: z.uuid().nullable(),
+    /** Assaut à distance à l'origine du combat (mode `assault`). */
+    assaultId: z.uuid().nullable(),
     status: z.enum(['active', 'finished']),
     /** Nombre d'actions jouées : à renvoyer avec la prochaine action. */
     step: z.number().int(),

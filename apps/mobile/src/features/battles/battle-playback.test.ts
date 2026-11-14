@@ -25,6 +25,7 @@ function battleWith(a: BattleFighterDto, b: BattleFighterDto, events: Battle['ev
     dropId: null,
     siegeId: null,
     duelId: null,
+    assaultId: null,
     status: 'active',
     step: 1,
     turn: 1,

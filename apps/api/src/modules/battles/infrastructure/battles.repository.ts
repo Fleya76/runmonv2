@@ -103,6 +103,7 @@ export class BattlesRepository {
         OR: [
           { mode: 'siege', siege: { defenderId } },
           { mode: 'duel', duel: { defenderId } },
+          { mode: 'assault', assault: { defenderId } },
         ],
       },
     });
@@ -123,6 +124,7 @@ export class BattlesRepository {
       dropId?: string | null;
       siegeId?: string | null;
       duelId?: string | null;
+      assaultId?: string | null;
       expiresAt: Date;
     },
   ) {
@@ -134,6 +136,7 @@ export class BattlesRepository {
         dropId: data.dropId ?? null,
         siegeId: data.siegeId ?? null,
         duelId: data.duelId ?? null,
+        assaultId: data.assaultId ?? null,
         seed: data.seed,
         rulesVersion: data.rulesVersion,
         clearSky: data.clearSky,

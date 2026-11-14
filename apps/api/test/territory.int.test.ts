@@ -2,8 +2,12 @@ import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
   activityResultSchema,
+  assaultListResponseSchema,
+  assaultSchema,
   battleSchema,
   creatureSchema,
+  playerSchema,
+  rentSchema,
   siegeListResponseSchema,
   siegeSchema,
   territoryCellsResponseSchema,
@@ -287,6 +291,127 @@ describe('Territoires et sièges', () => {
     expect(map.items).toEqual([]);
     const reclaimed = await run(eve, route(lon, at(1)));
     expect(reclaimed.territory.capturedCells).toBe(mine.territory.capturedCells);
+  });
+
+  it('entame la garnison par un assaut à distance, puis laisse prendre la zone en courant', async () => {
+    const lon = freshLon();
+    const { client: ada, starter } = await player('Ada');
+    const { client: eve } = await player('Eve');
+    await run(ada, route(lon, at(2)));
+    const zone = (await zonesOf(ada))[0];
+    if (!zone) throw new Error('zone attendue');
+    expect(zone).toMatchObject({ garrison: { current: 100, max: 100 }, vulnerable: false });
+    const assaultUrl = `/api/v1/zones/${zone.id}/assault`;
+
+    const shielded = await eve.post(assaultUrl);
+    expect(shielded.status).toBe(409);
+    expect(errorCode(shielded.body)).toBe('ZONE_SHIELDED');
+    await dropShields(ada.user.id);
+    // On n'attaque pas sa propre zone.
+    expect(errorCode((await ada.post(assaultUrl)).body)).toBe('ZONE_NOT_FOUND');
+
+    // Eve attaque depuis son canapé : aucune sortie nécessaire.
+    const assault = assaultSchema.parse((await eve.post(assaultUrl).expect(200)).body);
+    expect(assault).toMatchObject({ role: 'attacker', zoneId: zone.id, result: null, damage: 0 });
+    expect(assaultSchema.parse((await eve.post(assaultUrl).expect(200)).body).id).toBe(assault.id);
+    const battle = battleSchema.parse(
+      (await eve.get(`/api/v1/battles/${assault.battleId}`).expect(200)).body,
+    );
+    expect(battle).toMatchObject({ mode: 'assault', assaultId: assault.id });
+    expect(battle.sides.b.fighters[0]?.creatureId).toBe(starter.id);
+    const done = battleSchema.parse(
+      (
+        await eve
+          .post(`/api/v1/battles/${battle.id}/turns`)
+          .send({ step: 0, action: { kind: 'auto' } })
+          .expect(200)
+      ).body,
+    );
+    const won = done.result === 'won';
+
+    const mine = assaultListResponseSchema.parse(
+      (await eve.get('/api/v1/assaults').expect(200)).body,
+    );
+    expect(mine.assaultsLeft).toBe(2);
+    expect(mine.items[0]).toMatchObject({
+      id: assault.id,
+      result: won ? 'won' : 'lost',
+      damage: won ? 30 : 0,
+    });
+    const suffered = assaultListResponseSchema.parse(
+      (await ada.get('/api/v1/assaults').expect(200)).body,
+    );
+    expect(suffered.items[0]).toMatchObject({
+      id: assault.id,
+      role: 'defender',
+      result: won ? 'lost' : 'won',
+      battleId: battle.id,
+    });
+    expect((await zonesOf(ada))[0]?.garrison.current).toBe(won ? 70 : 100);
+    // Aucune cellule ne change de main par un assaut.
+    expect(await prisma.cell.count({ where: { ownerId: eve.user.id } })).toBe(0);
+
+    const again = await eve.post(assaultUrl);
+    expect(again.status).toBe(409);
+    expect(errorCode(again.body)).toBe('ASSAULT_ALREADY_DONE');
+
+    // Garnison tombée (posée pour le test) : plus d'assaut, et la course prend sans siège.
+    await prisma.zone.update({
+      where: { id: zone.id },
+      data: { garrison: 0, garrisonAt: new Date() },
+    });
+    const { client: bob } = await player('Bob');
+    const down = await bob.post(assaultUrl);
+    expect(errorCode(down.body)).toBe('ZONE_GARRISON_DOWN');
+    const taking = await run(eve, route(lon, at(1, 120)));
+    expect(taking.territory.sieges).toEqual([]);
+    expect(taking.territory.takenCells).toBe(zone.cellCount);
+    expect(await zonesOf(ada)).toEqual([]);
+  });
+
+  it('remet la garnison au maximum quand le propriétaire repasse dans sa zone', async () => {
+    const lon = freshLon();
+    const { client: ada } = await player('Ada');
+    await run(ada, route(lon, at(3)));
+    const zone = (await zonesOf(ada))[0];
+    if (!zone) throw new Error('zone attendue');
+    await prisma.zone.update({
+      where: { id: zone.id },
+      data: { garrison: 10, garrisonAt: new Date() },
+    });
+    expect((await zonesOf(ada))[0]?.garrison.current).toBe(10);
+    await run(ada, route(lon, at(1)));
+    expect((await zonesOf(ada))[0]?.garrison.current).toBe(100);
+  });
+
+  it('verse une rente quotidienne selon les cellules tenues, une fois par jour', async () => {
+    const lon = freshLon();
+    const { client: ada } = await player('Ada');
+    const none = rentSchema.parse((await ada.get('/api/v1/territory/rent').expect(200)).body);
+    expect(none).toEqual({ cells: 0, amount: 0, claimedToday: false });
+
+    await run(ada, route(lon, at(1)));
+    const cells = (await zonesOf(ada))[0]?.cellCount ?? 0;
+    const rent = rentSchema.parse((await ada.get('/api/v1/territory/rent').expect(200)).body);
+    expect(rent).toEqual({
+      cells,
+      amount: Math.floor(10 * Math.sqrt(cells)),
+      claimedToday: false,
+    });
+
+    const foulees = async () =>
+      playerSchema.parse((await ada.get('/api/v1/player').expect(200)).body).foulees;
+    const before = await foulees();
+    const claimed = rentSchema.parse(
+      (await ada.post('/api/v1/territory/rent/claim').expect(200)).body,
+    );
+    expect(claimed).toMatchObject({ amount: rent.amount, claimedToday: true });
+    expect(await foulees()).toBe(before + rent.amount);
+    await ada.post('/api/v1/territory/rent/claim').expect(200);
+    expect(await foulees()).toBe(before + rent.amount);
+    expect(
+      rentSchema.parse((await ada.get('/api/v1/territory/rent').expect(200)).body).claimedToday,
+    ).toBe(true);
   });
 
   it('refuse une zone de carte trop grande, et l’accès aux zones et sièges d’autrui', async () => {

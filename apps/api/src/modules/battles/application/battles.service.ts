@@ -70,6 +70,7 @@ export type NewBattle = Omit<BattleSetup, 'seed' | 'rulesVersion' | 'turns'> & {
   dropId?: string | null;
   siegeId?: string | null;
   duelId?: string | null;
+  assaultId?: string | null;
 };
 
 @Injectable()

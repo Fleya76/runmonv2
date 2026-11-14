@@ -18,6 +18,8 @@ export const gameKeys = {
   territoryCells: (box: string) => [...gameKeys.territory, 'cells', box] as const,
   zones: () => [...gameKeys.territory, 'zones'] as const,
   sieges: () => [...gameKeys.territory, 'sieges'] as const,
+  assaults: () => [...gameKeys.territory, 'assaults'] as const,
+  rent: () => [...gameKeys.territory, 'rent'] as const,
   missions: ['missions'] as const,
   league: ['league'] as const,
   leagueProfile: () => [...gameKeys.league, 'profile'] as const,

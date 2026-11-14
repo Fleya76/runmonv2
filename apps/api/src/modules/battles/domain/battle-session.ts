@@ -22,9 +22,10 @@ import type { BattleActionDto, BattleResultDto } from '@runmon/contracts';
 export interface BattleSetup {
   /**
    * `wild` : rencontre (capture possible) ; `siege` : contre le défenseur d'une zone ;
-   * `duel` : contre l'équipe de défense d'un joueur, en ligue.
+   * `duel` : contre l'équipe de défense d'un joueur, en ligue ; `assault` : assaut à
+   * distance contre le défenseur d'une zone.
    */
-  mode: 'wild' | 'siege' | 'duel';
+  mode: 'wild' | 'siege' | 'duel' | 'assault';
   /** IA de l'adversaire (camp `b`). */
   opponentProfile: AiProfile;
   seed: number;

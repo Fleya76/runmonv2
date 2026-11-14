@@ -30,6 +30,7 @@ function zone(id: string, overrides: Partial<ZoneState> = {}): ZoneState {
     defenderCreatureId: 'guard',
     shieldUntil: null,
     activeCellCount: 4,
+    garrison: 100,
     ...overrides,
   };
 }
@@ -105,6 +106,14 @@ describe('planRun (specs 5.2)', () => {
     const result = plan(new Map([['z1', zone('z1', { defenderCreatureId: null })]]));
     expect(result.take).toEqual([{ zoneId: 'z1', ownerId: 'eve', cells: crossedEnemy }]);
     expect(result.sieges).toEqual([]);
+  });
+
+  it('prend sans combat une zone défendue dont la garnison est tombée (ADR 0017)', () => {
+    const fallen = plan(new Map([['z1', zone('z1', { garrison: 0 })]]));
+    expect(fallen.take).toEqual([{ zoneId: 'z1', ownerId: 'eve', cells: crossedEnemy }]);
+    expect(fallen.sieges).toEqual([]);
+    // Une garnison entamée mais debout : le siège reste nécessaire.
+    expect(plan(new Map([['z1', zone('z1', { garrison: 10 })]])).sieges).toHaveLength(1);
   });
 
   it('respecte le bouclier et la limite d’un siège par 24 h', () => {

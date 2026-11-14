@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { garrisonMax, garrisonNow, isVulnerable } from '@runmon/game-core';
 import { PrismaService } from '../../../common/database/prisma.service.js';
 import {
   type AiProfile,
@@ -15,6 +16,18 @@ export type SiegeRecord = Siege & { battle: { id: string } | null };
 export type ZoneRecord = Zone & { _count: { cells: number } };
 
 const siegeInclude = { battle: { select: { id: true } } } satisfies Prisma.SiegeInclude;
+const assaultInclude = { battle: { select: { id: true } } } satisfies Prisma.AssaultInclude;
+
+export type AssaultRecord = Prisma.AssaultGetPayload<{ include: typeof assaultInclude }>;
+
+/** Garnison d'une zone à un instant donné. */
+export interface GarrisonState {
+  current: number;
+  max: number;
+  vulnerable: boolean;
+}
+
+const RECENT_ASSAULTS = 30;
 
 /**
  * Accès à la carte. Les cellules sont publiques en lecture (sans révéler leur
@@ -45,9 +58,11 @@ export class TerritoriesRepository {
     tx: Prisma.TransactionClient,
     zoneIds: readonly string[],
     activeSince: Date,
+    now: Date,
   ): Promise<ZoneState[]> {
     if (zoneIds.length === 0) return [];
     const zones = await tx.zone.findMany({ where: { id: { in: [...zoneIds] } } });
+    const garrisons = await this.garrisons(zoneIds, now, tx);
     const counts = await tx.cell.groupBy({
       by: ['zoneId'],
       where: { zoneId: { in: [...zoneIds] }, lastRunAt: { gt: activeSince } },
@@ -59,7 +74,61 @@ export class TerritoriesRepository {
       defenderCreatureId: zone.defenderCreatureId,
       shieldUntil: zone.shieldUntil,
       activeCellCount: counts.find((count) => count.zoneId === zone.id)?._count._all ?? 0,
+      garrison: garrisons.get(zone.id)?.current ?? 0,
     }));
+  }
+
+  /**
+   * Garnison actuelle des zones : la valeur stockée, remontée avec le temps et
+   * plafonnée selon le dernier passage du propriétaire (ADR 0017).
+   */
+  async garrisons(
+    zoneIds: readonly string[],
+    now: Date,
+    db: Db = this.prisma,
+  ): Promise<Map<string, GarrisonState>> {
+    const states = new Map<string, GarrisonState>();
+    if (zoneIds.length === 0) return states;
+    const [zones, visits] = await Promise.all([
+      db.zone.findMany({
+        where: { id: { in: [...zoneIds] } },
+        select: { id: true, garrison: true, garrisonAt: true, createdAt: true },
+      }),
+      db.cell.groupBy({
+        by: ['zoneId'],
+        where: { zoneId: { in: [...zoneIds] } },
+        _max: { lastRunAt: true },
+      }),
+    ]);
+    const nowMs = now.getTime();
+    for (const zone of zones) {
+      const visit = visits.find((row) => row.zoneId === zone.id)?._max.lastRunAt ?? zone.createdAt;
+      const lastVisitMs = visit.getTime();
+      states.set(zone.id, {
+        current: garrisonNow({
+          garrison: zone.garrison,
+          garrisonAtMs: zone.garrisonAt.getTime(),
+          lastVisitMs,
+          nowMs,
+        }),
+        max: garrisonMax(lastVisitMs, nowMs),
+        vulnerable: isVulnerable(lastVisitMs, nowMs),
+      });
+    }
+    return states;
+  }
+
+  async setGarrison(
+    tx: Prisma.TransactionClient,
+    zoneIds: readonly string[],
+    value: number,
+    now: Date,
+  ) {
+    if (zoneIds.length === 0) return;
+    await tx.zone.updateMany({
+      where: { id: { in: [...zoneIds] } },
+      data: { garrison: value, garrisonAt: now },
+    });
   }
 
   async recentSiegeZoneIds(
@@ -122,7 +191,13 @@ export class TerritoriesRepository {
   createZone(
     tx: Prisma.TransactionClient,
     ownerId: string,
-    data: { defenderCreatureId: string | null; aiProfile: AiProfile; shieldUntil: Date | null },
+    data: {
+      defenderCreatureId: string | null;
+      aiProfile: AiProfile;
+      shieldUntil: Date | null;
+      garrison?: number;
+      garrisonAt?: Date;
+    },
   ) {
     return tx.zone.create({ data: { ownerId, ...data } });
   }
@@ -150,7 +225,7 @@ export class TerritoriesRepository {
         h3: true,
         ownerId: true,
         zoneId: true,
-        zone: { select: { shieldUntil: true } },
+        zone: { select: { shieldUntil: true, defenderCreatureId: true } },
       },
       take,
     });
@@ -173,6 +248,92 @@ export class TerritoriesRepository {
 
   findZone(ownerId: string, zoneId: string, db: Db = this.prisma) {
     return db.zone.findFirst({ where: { id: zoneId, ownerId } });
+  }
+
+  /** Zone d'un autre joueur que `viewerId`, si elle a encore des cellules actives. */
+  findRivalZone(tx: Prisma.TransactionClient, viewerId: string, zoneId: string, activeSince: Date) {
+    return tx.zone.findFirst({
+      where: {
+        id: zoneId,
+        ownerId: { not: viewerId },
+        cells: { some: { lastRunAt: { gt: activeSince } } },
+      },
+    });
+  }
+
+  /** Cellules actives du joueur : la base de sa rente. */
+  activeCellCount(ownerId: string, activeSince: Date, db: Db = this.prisma): Promise<number> {
+    return db.cell.count({ where: { ownerId, lastRunAt: { gt: activeSince } } });
+  }
+
+  // --- Assauts à distance ----------------------------------------------------
+
+  createAssault(
+    tx: Prisma.TransactionClient,
+    data: { zoneId: string; attackerId: string; defenderId: string },
+  ) {
+    return tx.assault.create({ data });
+  }
+
+  findAssaultById(tx: Prisma.TransactionClient, id: string): Promise<AssaultRecord | null> {
+    return tx.assault.findUnique({ where: { id }, include: assaultInclude });
+  }
+
+  /** Assaut de l'attaquant dont le combat n'est pas terminé, s'il y en a un. */
+  findOpenAssault(attackerId: string, db: Db = this.prisma): Promise<AssaultRecord | null> {
+    return db.assault.findFirst({
+      where: { attackerId, result: null },
+      orderBy: { id: 'desc' },
+      include: assaultInclude,
+    });
+  }
+
+  countAssaultsSince(attackerId: string, since: Date, db: Db = this.prisma): Promise<number> {
+    return db.assault.count({ where: { attackerId, createdAt: { gte: since } } });
+  }
+
+  async assaultedSince(
+    tx: Prisma.TransactionClient,
+    attackerId: string,
+    zoneId: string,
+    since: Date,
+  ): Promise<boolean> {
+    return (
+      (await tx.assault.count({ where: { attackerId, zoneId, createdAt: { gte: since } } })) > 0
+    );
+  }
+
+  /** Points de garnison déjà retirés à une zone par des assauts depuis `since`. */
+  async remoteDamageSince(tx: Prisma.TransactionClient, zoneId: string, since: Date) {
+    const total = await tx.assault.aggregate({
+      where: { zoneId, resolvedAt: { gte: since } },
+      _sum: { damage: true },
+    });
+    return total._sum.damage ?? 0;
+  }
+
+  /** Règle un assaut encore ouvert ; `false` s'il l'était déjà. */
+  async resolveAssault(
+    tx: Prisma.TransactionClient,
+    id: string,
+    result: 'won' | 'lost',
+    damage: number,
+    now: Date,
+  ): Promise<boolean> {
+    const { count } = await tx.assault.updateMany({
+      where: { id, result: null },
+      data: { result, damage, resolvedAt: now },
+    });
+    return count === 1;
+  }
+
+  listAssaults(playerId: string): Promise<AssaultRecord[]> {
+    return this.prisma.assault.findMany({
+      where: { OR: [{ attackerId: playerId }, { defenderId: playerId }] },
+      orderBy: { id: 'desc' },
+      take: RECENT_ASSAULTS,
+      include: assaultInclude,
+    });
   }
 
   updateZoneDefense(

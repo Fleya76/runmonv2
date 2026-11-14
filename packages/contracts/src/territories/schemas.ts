@@ -6,6 +6,16 @@ export const TerritoryErrorCode = {
   SiegeNotFound: 'SIEGE_NOT_FOUND',
   /** Zone de carte demandée trop grande : zoomer. */
   AreaTooLarge: 'TERRITORY_AREA_TOO_LARGE',
+  /** Zone sous bouclier : ni siège ni assaut pour l'instant. */
+  ZoneShielded: 'ZONE_SHIELDED',
+  /** Zone sans défenseur : elle se prend en la traversant, pas par un assaut. */
+  ZoneUndefended: 'ZONE_UNDEFENDED',
+  /** Garnison déjà à zéro : il ne reste qu'à traverser la zone en courant. */
+  GarrisonDown: 'ZONE_GARRISON_DOWN',
+  /** Quota quotidien d'assauts à distance atteint. */
+  AssaultQuotaReached: 'ASSAULT_QUOTA_REACHED',
+  /** Un seul assaut par zone et par jour. */
+  AssaultAlreadyDone: 'ASSAULT_ALREADY_DONE',
 } as const;
 
 /** Côté d'un degré de la zone de carte demandée, au plus (environ 20 km). */
@@ -32,6 +42,10 @@ export const territoryCellSchema = z
     zoneId: z.uuid().nullable(),
     /** Zone protégée : pas de siège possible pour l'instant. */
     shielded: z.boolean(),
+    /** La zone a un défenseur (sinon elle se prend sans combat). */
+    defended: z.boolean(),
+    /** Garnison actuelle de la zone, de 0 à 100 ; à 0, elle se prend en la traversant. */
+    garrison: z.number().int().min(0),
   })
   .meta({ id: 'TerritoryCell' });
 
@@ -64,6 +78,10 @@ export const zoneSchema = z
     defenderCreatureId: z.uuid().nullable(),
     aiProfile: aiProfileSchema,
     shieldUntil: z.iso.datetime().nullable(),
+    /** Entamée par les assauts à distance ; remonte de 25 par jour et à chaque passage. */
+    garrison: z.object({ current: z.number().int(), max: z.number().int() }),
+    /** Non parcourue depuis 7 jours : garnison plafonnée à la moitié. */
+    vulnerable: z.boolean(),
     createdAt: z.iso.datetime(),
   })
   .meta({ id: 'Zone' });
@@ -108,6 +126,43 @@ export const siegeListResponseSchema = z
 
 export const siegeIdParamsSchema = z.object({ siegeId: z.uuid() });
 
+/**
+ * Assaut à distance : un combat contre le défenseur d'une zone, jouable partout.
+ * Gagné, il entame la garnison ; il ne prend jamais de cellule.
+ */
+export const assaultSchema = z
+  .object({
+    id: z.uuid(),
+    role: z.enum(['attacker', 'defender']),
+    zoneId: z.uuid().nullable(),
+    /** Issue pour le joueur ; `null` tant que le combat n'est pas terminé. */
+    result: z.enum(['won', 'lost']).nullable(),
+    /** Points de garnison retirés à la zone. */
+    damage: z.number().int(),
+    /** Combat : à jouer pour l'attaquant, à revoir une fois terminé pour le défenseur. */
+    battleId: z.uuid().nullable(),
+    createdAt: z.iso.datetime(),
+  })
+  .meta({ id: 'Assault' });
+
+export const assaultListResponseSchema = z
+  .object({
+    items: z.array(assaultSchema),
+    /** Assauts à distance encore possibles aujourd'hui (jour UTC). */
+    assaultsLeft: z.number().int().min(0),
+  })
+  .meta({ id: 'AssaultListResponse' });
+
+/** Rente quotidienne des cellules tenues. */
+export const rentSchema = z
+  .object({
+    cells: z.number().int(),
+    /** Foulées de la rente du jour. */
+    amount: z.number().int(),
+    claimedToday: z.boolean(),
+  })
+  .meta({ id: 'Rent' });
+
 /** Ce qu'une sortie a changé sur la carte. */
 export const territoryOutcomeSchema = z
   .object({
@@ -130,5 +185,8 @@ export type Zone = z.infer<typeof zoneSchema>;
 export type ZoneListResponse = z.infer<typeof zoneListResponseSchema>;
 export type UpdateZoneDefenseRequest = z.infer<typeof updateZoneDefenseRequestSchema>;
 export type Siege = z.infer<typeof siegeSchema>;
+export type Assault = z.infer<typeof assaultSchema>;
+export type AssaultListResponse = z.infer<typeof assaultListResponseSchema>;
+export type Rent = z.infer<typeof rentSchema>;
 export type SiegeListResponse = z.infer<typeof siegeListResponseSchema>;
 export type TerritoryOutcome = z.infer<typeof territoryOutcomeSchema>;

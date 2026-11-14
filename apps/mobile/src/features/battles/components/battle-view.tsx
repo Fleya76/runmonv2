@@ -137,6 +137,11 @@ const FLEE_TEXTS = {
     message: 'Il comptera comme une défaite.',
     action: 'Abandonner',
   },
+  assault: {
+    title: 'Abandonner l’assaut ?',
+    message: 'La garnison de la zone restera intacte.',
+    action: 'Abandonner',
+  },
 } as const;
 
 /** Boutons pour envoyer une autre créature de l'équipe ; rien si elle se bat seule. */
@@ -207,7 +212,7 @@ function Result({ battle }: { battle: Battle }) {
     <View className="gap-4">
       {message ? <Banner tone={isVictory(battle) ? 'success' : 'error'} message={message} /> : null}
       {battle.result === 'captured' && drop ? <DropCard drop={drop} /> : null}
-      {battle.mode === 'siege' ? (
+      {battle.mode === 'siege' || battle.mode === 'assault' ? (
         <Button onPress={() => router.navigate('/map')}>
           <Text>Voir la carte</Text>
         </Button>
