@@ -9,7 +9,10 @@ import { AuthModule } from './modules/auth/index.js';
 import { BattlesModule } from './modules/battles/index.js';
 import { CreaturesModule } from './modules/creatures/index.js';
 import { DocsModule } from './modules/docs/index.js';
+import { EconomyModule } from './modules/economy/index.js';
 import { HealthModule } from './modules/health/index.js';
+import { LeagueModule } from './modules/league/index.js';
+import { MissionsModule } from './modules/missions/index.js';
 import { PlayerModule } from './modules/player/index.js';
 import { ProjectsModule } from './modules/projects/index.js';
 import { TerritoriesModule } from './modules/territories/index.js';
@@ -30,6 +33,9 @@ import { TerritoriesModule } from './modules/territories/index.js';
     ActivitiesModule,
     BattlesModule,
     TerritoriesModule,
+    EconomyModule,
+    LeagueModule,
+    MissionsModule,
     PlayerModule,
   ],
 })

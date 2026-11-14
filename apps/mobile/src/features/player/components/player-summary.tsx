@@ -38,6 +38,13 @@ export function PlayerSummary({ player }: { player: Player }) {
           value={formatNumber(player.streakWeeks)}
         />
       </View>
+      <View className="flex-row gap-3">
+        <Stat label="Foulées" value={formatNumber(player.foulees)} />
+        <Stat
+          label="XP du jour, sans courir"
+          value={`${formatNumber(player.homeXp.today)} / ${formatNumber(player.homeXp.cap)}`}
+        />
+      </View>
       <EssenceBalance essences={player.essences} />
     </View>
   );

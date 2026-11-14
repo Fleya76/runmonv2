@@ -1,44 +1,16 @@
 import type { AiProfileDto, Zone } from '@runmon/contracts';
 import { AI_PROFILE_LABELS, AI_PROFILES } from '@runmon/game-core';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { speciesInfo, useCreatures } from '@/features/creatures';
 import { Banner } from '@/shared/components/banner';
+import { Choice } from '@/shared/components/choice';
 import { QueryState } from '@/shared/components/query-state';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
 import { describeApiError } from '@/shared/lib/form-errors';
 import { formatTimeLeft } from '@/shared/lib/format';
-import { cn } from '@/shared/lib/utils';
 import { useUpdateZoneDefense, useZones } from '../territory-queries';
-
-function Choice({
-  label,
-  detail,
-  selected,
-  onPress,
-}: {
-  label: string;
-  detail?: string;
-  selected: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ checked: selected }}
-      accessibilityHint={detail}
-      onPress={onPress}
-      className={cn(
-        'bg-card active:bg-accent min-h-11 justify-center rounded-lg border-2 px-3 py-2',
-        selected ? 'border-primary' : 'border-border',
-      )}
-    >
-      <Text className="font-medium">{label}</Text>
-      {detail ? <Text variant="muted">{detail}</Text> : null}
-    </Pressable>
-  );
-}
 
 function DefenseEditor({ zone, onDone }: { zone: Zone; onDone: () => void }) {
   const creatures = useCreatures();

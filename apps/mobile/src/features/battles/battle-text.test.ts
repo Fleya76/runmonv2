@@ -1,6 +1,6 @@
 import type { Battle, BattleFighterDto } from '@runmon/contracts';
 import { describe, expect, it } from 'vitest';
-import { describeEvent, fighterName, lastTurnLines, resultMessage } from './battle-text';
+import { benchOf, describeEvent, fighterName, lastTurnLines, resultMessage } from './battle-text';
 
 function fighter(speciesId: string): BattleFighterDto {
   return {
@@ -23,6 +23,7 @@ const battle: Battle = {
   perspective: 'owner',
   dropId: null,
   siegeId: null,
+  duelId: null,
   status: 'active',
   step: 1,
   turn: 1,
@@ -105,5 +106,44 @@ describe('siège revu par le défenseur', () => {
     expect(resultMessage({ ...defended, result: 'lost' }, 'Gouttard')).toBe(
       'Gouttard a pris les cellules traversées.',
     );
+  });
+});
+
+describe('duel de ligue', () => {
+  const duel: Battle = {
+    ...battle,
+    mode: 'duel',
+    sides: {
+      a: { active: 0, fighters: [fighter('flamorce'), fighter('piaflet'), fighter('gouttard')] },
+      b: { active: 0, fighters: [fighter('gouttard')] },
+    },
+  };
+
+  it('nomme l’adversaire et annonce l’issue', () => {
+    expect(fighterName(duel, 'b', 0)).toBe('Gouttard (adverse)');
+    expect(resultMessage({ ...duel, result: 'won' }, 'Gouttard')).toBe(
+      'Victoire ! Votre classement monte.',
+    );
+    expect(resultMessage({ ...duel, perspective: 'defender', result: 'won' }, 'Gouttard')).toBe(
+      'Votre équipe de défense a tenu.',
+    );
+  });
+
+  it('liste les créatures encore debout qui ne combattent pas', () => {
+    const benched = benchOf(duel);
+    expect(benched.map((item) => item.index)).toEqual([1, 2]);
+    const second = duel.sides.a.fighters[1];
+    if (!second) throw new Error('créature attendue');
+    const hurt: Battle = {
+      ...duel,
+      sides: {
+        ...duel.sides,
+        a: {
+          active: 2,
+          fighters: [fighter('flamorce'), { ...second, hp: 0 }, fighter('gouttard')],
+        },
+      },
+    };
+    expect(benchOf(hurt).map((item) => item.index)).toEqual([0]);
   });
 });

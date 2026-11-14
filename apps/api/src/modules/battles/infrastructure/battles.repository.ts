@@ -94,10 +94,17 @@ export class BattlesRepository {
     return db.battle.findFirst({ where: { id, ownerId } });
   }
 
-  /** Combat de siège terminé contre une zone de `defenderId` (lecture seule). */
+  /** Combat terminé (siège ou duel) dont `defenderId` était le défenseur : lecture seule. */
   findDefended(defenderId: string, id: string, db: Db = this.prisma) {
     return db.battle.findFirst({
-      where: { id, mode: 'siege', status: 'finished', siege: { defenderId } },
+      where: {
+        id,
+        status: 'finished',
+        OR: [
+          { mode: 'siege', siege: { defenderId } },
+          { mode: 'duel', duel: { defenderId } },
+        ],
+      },
     });
   }
 
@@ -115,6 +122,7 @@ export class BattlesRepository {
     data: Omit<BattleSetup, 'turns'> & {
       dropId?: string | null;
       siegeId?: string | null;
+      duelId?: string | null;
       expiresAt: Date;
     },
   ) {
@@ -125,6 +133,7 @@ export class BattlesRepository {
         opponentProfile: data.opponentProfile,
         dropId: data.dropId ?? null,
         siegeId: data.siegeId ?? null,
+        duelId: data.duelId ?? null,
         seed: data.seed,
         rulesVersion: data.rulesVersion,
         clearSky: data.clearSky,

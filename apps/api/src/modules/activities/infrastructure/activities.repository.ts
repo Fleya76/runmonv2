@@ -52,13 +52,16 @@ export function storedGains(record: Activity): CreatureGainDto[] {
 export interface RunRewards {
   restBonus: { days: number; xp: number };
   essences: EssencesDto;
+  foulees: number;
 }
 
-const NO_REWARDS: RunRewards = { restBonus: { days: 0, xp: 0 }, essences: {} };
+const NO_REWARDS: RunRewards = { restBonus: { days: 0, xp: 0 }, essences: {}, foulees: 0 };
 const storedRewardsSchema = z.object({
   rewards: z.object({
     restBonus: z.object({ days: z.number().int(), xp: z.number().int() }),
     essences: essencesSchema,
+    // Absent des sorties en règles v2.
+    foulees: z.number().int().default(0),
   }),
 });
 
@@ -68,7 +71,11 @@ export function storedRewards(record: Activity): RunRewards {
 }
 
 function rewardsJson(rewards: RunRewards) {
-  return { restBonus: { ...rewards.restBonus }, essences: { ...rewards.essences } };
+  return {
+    restBonus: { ...rewards.restBonus },
+    essences: { ...rewards.essences },
+    foulees: rewards.foulees,
+  };
 }
 
 export const EMPTY_TERRITORY: TerritoryOutcome = {

@@ -27,9 +27,16 @@ export function usePlayTurn(battleId: string) {
       queryClient.setQueryData(gameKeys.battle(battleId), battle);
       if (battle.status === 'finished') {
         await Promise.all(
-          [gameKeys.drops, gameKeys.activities, gameKeys.creatures, gameKeys.territory].map(
-            (queryKey) => queryClient.invalidateQueries({ queryKey }),
-          ),
+          [
+            gameKeys.drops,
+            gameKeys.activities,
+            gameKeys.creatures,
+            gameKeys.territory,
+            // Un duel change le classement, les Foulées, l'XP du jour et les missions.
+            gameKeys.league,
+            gameKeys.missions,
+            gameKeys.player,
+          ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
         );
       }
     },

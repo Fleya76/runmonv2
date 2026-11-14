@@ -11,6 +11,7 @@ import { cleanTrack, encodePolyline, RULES_VERSION, summarizeTrack } from '@runm
 import { AppError } from '../../../common/errors/app-error.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { CreaturesRepository, playerNotOnboarded, toCreatureState } from '../../creatures/index.js';
+import { EconomyService } from '../../economy/index.js';
 import {
   approximateUtcOffsetSeconds,
   decideActivity,
@@ -55,6 +56,7 @@ export class ActivitiesService {
     private readonly activities: ActivitiesRepository,
     private readonly creatures: CreaturesRepository,
     private readonly weather: WeatherProvider,
+    private readonly economy: EconomyService,
   ) {}
 
   async submit(ownerId: string, request: CreateActivityRequest): Promise<ActivityRecord> {
@@ -102,6 +104,11 @@ export class ActivitiesService {
           seed,
         });
 
+        const rewards = {
+          restBonus: outcome.restBonus,
+          essences: outcome.essences,
+          foulees: outcome.foulees,
+        };
         for (const creature of outcome.updatedCreatures) {
           await this.creatures.saveState(tx, ownerId, creature);
         }
@@ -124,9 +131,10 @@ export class ActivitiesService {
           seed,
           rulesVersion: RULES_VERSION,
           gains: outcome.gains,
-          rewards: { restBonus: outcome.restBonus, essences: outcome.essences },
+          rewards,
         });
         await this.creatures.addEssences(tx, ownerId, outcome.essences);
+        await this.economy.creditFoulees(tx, ownerId, outcome.foulees, 'run', `run:${activity.id}`);
         const drops: DropRecord[] = [];
         for (const speciesId of outcome.dropSpeciesIds) {
           drops.push(await this.activities.createDrop(tx, ownerId, activity.id, speciesId));
@@ -142,7 +150,7 @@ export class ActivitiesService {
           tx,
           activity,
           outcome.gains,
-          { restBonus: outcome.restBonus, essences: outcome.essences },
+          rewards,
           territory,
         );
         return { ...activity, result, drops };

@@ -20,8 +20,11 @@ import type { BattleActionDto, BattleResultDto } from '@runmon/contracts';
 
 /** Ce que le serveur stocke d'un combat : assez pour le rejouer à l'identique. */
 export interface BattleSetup {
-  /** `wild` : rencontre (capture possible) ; `siege` : contre le défenseur d'une zone. */
-  mode: 'wild' | 'siege';
+  /**
+   * `wild` : rencontre (capture possible) ; `siege` : contre le défenseur d'une zone ;
+   * `duel` : contre l'équipe de défense d'un joueur, en ligue.
+   */
+  mode: 'wild' | 'siege' | 'duel';
   /** IA de l'adversaire (camp `b`). */
   opponentProfile: AiProfile;
   seed: number;

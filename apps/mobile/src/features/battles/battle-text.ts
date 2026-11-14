@@ -20,6 +20,7 @@ export function fighterName(battle: Battle, side: BattleSide, index: number): st
   const name = fighter ? (findSpecies(fighter.speciesId)?.name ?? fighter.speciesId) : '?';
   if (side === 'a') return name;
   if (battle.perspective === 'defender') return `${name} (assaillant)`;
+  if (battle.mode === 'duel') return `${name} (adverse)`;
   return battle.mode === 'siege' ? `${name} (défenseur)` : `${name} sauvage`;
 }
 
@@ -116,19 +117,46 @@ const DEFENSE_RESULTS = {
   escaped: () => 'Siège terminé.',
 } as const;
 
+const DUEL_RESULTS = {
+  won: () => 'Victoire ! Votre classement monte.',
+  lost: () => 'Défaite : l’équipe adverse a tenu. Votre classement baisse.',
+  fled: () => 'Duel abandonné : il compte comme une défaite.',
+  captured: () => 'Duel terminé.',
+  escaped: () => 'Duel terminé.',
+} as const;
+
+/** Le défenseur revoit le duel : l'issue est la sienne. */
+const DUEL_DEFENSE_RESULTS = {
+  won: () => 'Votre équipe de défense a tenu.',
+  lost: () => 'Votre équipe de défense a été battue.',
+  fled: () => 'L’adversaire a abandonné le duel.',
+  captured: () => 'Duel terminé.',
+  escaped: () => 'Duel terminé.',
+} as const;
+
+function resultMessages(battle: Battle) {
+  if (battle.mode === 'duel') {
+    return battle.perspective === 'defender' ? DUEL_DEFENSE_RESULTS : DUEL_RESULTS;
+  }
+  if (battle.perspective === 'defender') return DEFENSE_RESULTS;
+  return battle.mode === 'siege' ? SIEGE_RESULTS : WILD_RESULTS;
+}
+
 /** Phrase de fin de combat, selon le mode et l'issue ; `null` tant qu'il continue. */
 export function resultMessage(battle: Battle, opponentName: string): string | null {
   if (!battle.result) return null;
-  const messages =
-    battle.perspective === 'defender'
-      ? DEFENSE_RESULTS
-      : battle.mode === 'siege'
-        ? SIEGE_RESULTS
-        : WILD_RESULTS;
+  const messages = resultMessages(battle);
   return messages[battle.result](opponentName);
 }
 
 /** Issue favorable au joueur (ton de la bannière de fin). */
 export function isVictory(battle: Battle): boolean {
   return battle.result === 'captured' || battle.result === 'won';
+}
+
+/** Créatures du joueur encore debout, hors celle qui combat. */
+export function benchOf(battle: Battle): { index: number; speciesId: string; hp: number }[] {
+  return battle.sides.a.fighters
+    .map((fighter, index) => ({ index, speciesId: fighter.speciesId, hp: fighter.hp }))
+    .filter((fighter) => fighter.index !== battle.sides.a.active && fighter.hp > 0);
 }

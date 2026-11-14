@@ -1,0 +1,177 @@
+import { createRng } from './rng.js';
+import { RULES } from './rules.js';
+
+/** Ce qu'un joueur a fait un jour donné (UTC) : la progression des missions en découle. */
+export interface DayStats {
+  /** Distance validée des sorties acceptées. */
+  distanceM: number;
+  /** Combats terminés, tous modes confondus. */
+  battlesPlayed: number;
+  battlesWon: number;
+  duelsPlayed: number;
+  duelsWon: number;
+}
+
+export const EMPTY_DAY_STATS: DayStats = {
+  distanceM: 0,
+  battlesPlayed: 0,
+  battlesWon: 0,
+  duelsPlayed: 0,
+  duelsWon: 0,
+};
+
+export interface MissionDefinition {
+  id: string;
+  /** `run` : demande de sortir ; `home` : jouable partout. */
+  kind: 'run' | 'home';
+  metric: keyof DayStats;
+  target: number;
+  title: string;
+  reward: { foulees: number; xp: number };
+}
+
+const R = RULES.missions.reward;
+const double = { foulees: R.foulees * 2, xp: R.xp };
+
+/**
+ * Catalogue des missions quotidiennes (ADR 0014). Une mission de course au plus
+ * par jour, toujours remplaçable : le jeu ne doit jamais exiger de sortir.
+ */
+export const MISSIONS: readonly MissionDefinition[] = [
+  {
+    id: 'move-1k',
+    kind: 'run',
+    metric: 'distanceM',
+    target: 1_000,
+    title: 'Parcourez 1 km, en marchant ou en courant',
+    reward: R,
+  },
+  {
+    id: 'move-3k',
+    kind: 'run',
+    metric: 'distanceM',
+    target: 3_000,
+    title: 'Parcourez 3 km',
+    reward: double,
+  },
+  {
+    id: 'move-5k',
+    kind: 'run',
+    metric: 'distanceM',
+    target: 5_000,
+    title: 'Parcourez 5 km',
+    reward: { foulees: R.foulees * 3, xp: R.xp },
+  },
+  {
+    id: 'duel-1',
+    kind: 'home',
+    metric: 'duelsPlayed',
+    target: 1,
+    title: 'Jouez 1 duel de ligue',
+    reward: R,
+  },
+  {
+    id: 'duel-3',
+    kind: 'home',
+    metric: 'duelsPlayed',
+    target: 3,
+    title: 'Jouez 3 duels de ligue',
+    reward: double,
+  },
+  {
+    id: 'duel-win-1',
+    kind: 'home',
+    metric: 'duelsWon',
+    target: 1,
+    title: 'Gagnez 1 duel de ligue',
+    reward: R,
+  },
+  {
+    id: 'duel-win-2',
+    kind: 'home',
+    metric: 'duelsWon',
+    target: 2,
+    title: 'Gagnez 2 duels de ligue',
+    reward: double,
+  },
+  {
+    id: 'battle-2',
+    kind: 'home',
+    metric: 'battlesPlayed',
+    target: 2,
+    title: 'Terminez 2 combats, quels qu’ils soient',
+    reward: R,
+  },
+  {
+    id: 'battle-win-1',
+    kind: 'home',
+    metric: 'battlesWon',
+    target: 1,
+    title: 'Gagnez 1 combat, quel qu’il soit',
+    reward: R,
+  },
+];
+
+export function findMission(id: string): MissionDefinition | undefined {
+  return MISSIONS.find((mission) => mission.id === id);
+}
+
+/** Numéro du jour UTC d'un instant : la clé des missions quotidiennes. */
+export function utcDayIndex(timestampMs: number): number {
+  return Math.floor(timestampMs / (24 * 3600 * 1000));
+}
+
+/** Graine stable pour un joueur et un jour : mêmes missions à chaque lecture. */
+function seedFor(key: string, day: number): number {
+  let hash = day | 0;
+  for (let index = 0; index < key.length; index += 1) {
+    hash = (Math.imul(hash, 31) + key.charCodeAt(index)) | 0;
+  }
+  return hash >>> 0;
+}
+
+function pick<T>(items: readonly T[], roll: number): T | undefined {
+  return items[Math.min(items.length - 1, Math.floor(roll * items.length))];
+}
+
+/**
+ * Missions du jour d'un joueur : une de course, puis des missions jouables
+ * partout, toutes distinctes. Déterministe pour un joueur et un jour.
+ */
+export function dailyMissions(playerId: string, day: number): MissionDefinition[] {
+  const rng = createRng(seedFor(playerId, day));
+  const run = pick(
+    MISSIONS.filter((mission) => mission.kind === 'run'),
+    rng.next(),
+  );
+  const chosen: MissionDefinition[] = run ? [run] : [];
+  while (chosen.length < RULES.missions.perDay) {
+    const pool = MISSIONS.filter((mission) => mission.kind === 'home' && !chosen.includes(mission));
+    const next = pick(pool, rng.next());
+    if (!next) break;
+    chosen.push(next);
+  }
+  return chosen;
+}
+
+/**
+ * Mission de remplacement : toujours jouable partout, différente de celles du
+ * jour. `null` s'il n'en reste aucune.
+ */
+export function rerollMission(
+  playerId: string,
+  day: number,
+  slot: number,
+  currentIds: readonly string[],
+): MissionDefinition | null {
+  const rng = createRng(seedFor(`${playerId}:reroll:${slot}`, day));
+  const pool = MISSIONS.filter(
+    (mission) => mission.kind === 'home' && !currentIds.includes(mission.id),
+  );
+  return pick(pool, rng.next()) ?? null;
+}
+
+/** Avancement d'une mission, borné à sa cible. */
+export function missionProgress(mission: MissionDefinition, stats: DayStats): number {
+  return Math.min(mission.target, Math.max(0, stats[mission.metric]));
+}

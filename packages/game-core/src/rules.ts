@@ -4,7 +4,7 @@
  * stockée avec chaque activité et chaque combat pour pouvoir rejouer ou
  * expliquer un résultat passé avec les règles de l'époque.
  */
-export const RULES_VERSION = 2;
+export const RULES_VERSION = 3;
 
 export const RULES = {
   /** Niveau maximal d'une créature (specs 3.2). */
@@ -78,6 +78,43 @@ export const RULES = {
   restBonus: {
     perDay: 0.15,
     maxDays: 2,
+  },
+
+  /** Foulées : monnaie du jeu (ADR 0014). La course en rapporte par km crédité. */
+  foulees: {
+    perKm: 10,
+  },
+
+  /**
+   * XP « Partout » (ADR 0014) : gagnée sans courir (duels, missions), plafonnée par
+   * jour à l'équivalent de 3 km. Un coureur régulier progresse environ deux fois plus vite.
+   */
+  homeXp: {
+    dailyCap: 3_000,
+  },
+
+  /** Ligue de duels asynchrones (ADR 0014). */
+  league: {
+    /** Toutes les créatures d'un duel sont ramenées à ce niveau. */
+    level: 40,
+    teamSize: 3,
+    /** Au-delà, les duels du jour ne comptent plus pour le classement ni les récompenses. */
+    rankedPerDay: 5,
+    startRating: 1_000,
+    kFactor: 32,
+    win: { foulees: 20, xp: 600 },
+    loss: { foulees: 5, xp: 200 },
+    /** Foulées du défenseur quand son équipe tient. */
+    defenseWinFoulees: 5,
+  },
+
+  /** Missions quotidiennes (ADR 0014). */
+  missions: {
+    perDay: 3,
+    reward: { foulees: 30, xp: 500 },
+    rerollsPerDay: 1,
+    /** Une mission reste réclamable ce nombre de jours (aujourd'hui compris). */
+    keepDays: 2,
   },
 
   /** Combat (specs 4). */

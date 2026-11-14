@@ -33,6 +33,8 @@ model User {
   cells               Cell[]
   siegesAttacked      Siege[]              @relation("SiegeAttacker")
   siegesDefended      Siege[]              @relation("SiegeDefender")
+  duelsAttacked       Duel[]               @relation("DuelAttacker")
+  duelsDefended       Duel[]               @relation("DuelDefender")
 
   @@map("users")
 }
@@ -104,10 +106,106 @@ model Player {
   userId    String   @id @map("user_id") @db.Uuid
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  essences PlayerEssence[]
+  /// Foulées : monnaie du jeu (ADR 0014). Solde tenu à jour avec `ledger_entries`.
+  /// CHECK (migration) : jamais négatif.
+  foulees Int @default(0)
+
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  essences      PlayerEssence[]
+  ledger        LedgerEntry[]
+  league        LeagueProfile?
+  dailyMissions DailyMission[]
 
   @@map("players")
+}
+
+/// Registre des gains et dépenses (ADR 0014). `key` rend chaque mouvement idempotent :
+/// rejouer la même opération (réseau coupé, double appui) ne crédite qu'une fois.
+/// CHECK (migration) : `resource` connu, `amount` non nul.
+model LedgerEntry {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  playerId  String   @map("player_id") @db.Uuid
+  /// `foulees` (monnaie) ou `home_xp` (XP gagnée sans courir, plafonnée par jour).
+  resource  String
+  amount    Int
+  reason    String
+  key       String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  player Player @relation(fields: [playerId], references: [userId], onDelete: Cascade)
+
+  @@unique([playerId, key])
+  @@index([playerId, resource, createdAt])
+  @@map("ledger_entries")
+}
+
+/// Classement de ligue et équipe de défense d'un joueur (ADR 0014).
+/// CHECK (migration) : 3 créatures de défense au plus, compteurs positifs.
+model LeagueProfile {
+  playerId           String    @id @map("player_id") @db.Uuid
+  rating             Int       @default(1000)
+  wins               Int       @default(0)
+  losses             Int       @default(0)
+  aiProfile          AiProfile @default(aggressive) @map("ai_profile")
+  /// Vide : les premières créatures de l'équipe défendent.
+  defenseCreatureIds String[]  @default([]) @map("defense_creature_ids") @db.Uuid
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  player Player @relation(fields: [playerId], references: [userId], onDelete: Cascade)
+
+  @@index([rating])
+  @@map("league_profiles")
+}
+
+enum DuelResult {
+  won
+  lost
+
+  @@map("duel_result")
+}
+
+/// Duel de ligue : l'attaquant affronte l'équipe de défense d'un autre joueur, jouée par l'IA.
+/// CHECK (migration) : joueurs distincts ; un duel réglé a une issue et une date.
+model Duel {
+  id             String      @id @default(uuid(7)) @db.Uuid
+  attackerId     String      @map("attacker_id") @db.Uuid
+  defenderId     String      @map("defender_id") @db.Uuid
+  /// Faux au-delà du quota quotidien : ni classement ni récompense.
+  ranked         Boolean
+  /// Issue pour l'attaquant ; `null` tant que le combat n'est pas terminé.
+  result         DuelResult?
+  /// Points gagnés ou perdus par l'attaquant (l'opposé pour le défenseur).
+  ratingDelta    Int         @default(0) @map("rating_delta")
+  attackerRating Int         @map("attacker_rating")
+  defenderRating Int         @map("defender_rating")
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  resolvedAt     DateTime?   @map("resolved_at") @db.Timestamptz(3)
+
+  attacker User    @relation("DuelAttacker", fields: [attackerId], references: [id], onDelete: Cascade)
+  defender User    @relation("DuelDefender", fields: [defenderId], references: [id], onDelete: Cascade)
+  battle   Battle?
+
+  @@index([attackerId, createdAt(sort: Desc)])
+  @@index([defenderId, createdAt(sort: Desc)])
+  @@map("duels")
+}
+
+/// Mission quotidienne d'un joueur (ADR 0014), créée à la première lecture du jour.
+/// L'avancement n'est pas stocké : il se calcule à partir des sorties et combats du jour.
+model DailyMission {
+  playerId  String    @map("player_id") @db.Uuid
+  /// Jour UTC.
+  day       DateTime  @db.Date
+  slot      Int       @db.SmallInt
+  /// Identifiant du catalogue de `@runmon/game-core`.
+  missionId String    @map("mission_id")
+  rerolled  Boolean   @default(false)
+  claimedAt DateTime? @map("claimed_at") @db.Timestamptz(3)
+
+  player Player @relation(fields: [playerId], references: [userId], onDelete: Cascade)
+
+  @@id([playerId, day, slot])
+  @@map("daily_missions")
 }
 
 /// Essences d'un type (ADR 0013), gagnées en courant, dépensées pour évoluer.
@@ -260,6 +358,7 @@ model Drop {
 enum BattleMode {
   wild
   siege
+  duel
 
   @@map("battle_mode")
 }
@@ -292,6 +391,7 @@ model Battle {
   mode            BattleMode
   dropId          String?       @unique @map("drop_id") @db.Uuid
   siegeId         String?       @unique @map("siege_id") @db.Uuid
+  duelId          String?       @unique @map("duel_id") @db.Uuid
   /// Profil d'IA de l'adversaire, pour choisir ses actions aux tours suivants.
   opponentProfile AiProfile     @default(aggressive) @map("opponent_profile")
   status          BattleStatus  @default(active)
@@ -315,6 +415,7 @@ model Battle {
   owner User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   drop  Drop?  @relation(fields: [dropId], references: [id], onDelete: Cascade)
   siege Siege? @relation(fields: [siegeId], references: [id], onDelete: Cascade)
+  duel  Duel?  @relation(fields: [duelId], references: [id], onDelete: Cascade)
 
   @@index([ownerId, status])
   @@map("battles")

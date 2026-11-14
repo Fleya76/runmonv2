@@ -592,6 +592,26 @@
           },
           "essences": {
             "$ref": "#/components/schemas/Essences"
+          },
+          "foulees": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "homeXp": {
+            "type": "object",
+            "properties": {
+              "today": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "cap": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "today",
+              "cap"
+            ]
           }
         },
         "required": [
@@ -604,7 +624,9 @@
           "reserveMax",
           "streakWeeks",
           "totals",
-          "essences"
+          "essences",
+          "foulees",
+          "homeXp"
         ]
       },
       "Essences": {
@@ -934,6 +956,10 @@
           "essences": {
             "$ref": "#/components/schemas/Essences"
           },
+          "foulees": {
+            "type": "integer",
+            "minimum": 0
+          },
           "territory": {
             "$ref": "#/components/schemas/TerritoryOutcome"
           }
@@ -945,6 +971,7 @@
           "drops",
           "restBonus",
           "essences",
+          "foulees",
           "territory"
         ]
       },
@@ -1442,7 +1469,8 @@
             "type": "string",
             "enum": [
               "wild",
-              "siege"
+              "siege",
+              "duel"
             ]
           },
           "perspective": {
@@ -1460,6 +1488,13 @@
             "format": "uuid"
           },
           "siegeId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "duelId": {
             "type": [
               "string",
               "null"
@@ -1549,6 +1584,7 @@
           "perspective",
           "dropId",
           "siegeId",
+          "duelId",
           "status",
           "step",
           "turn",
@@ -2438,6 +2474,289 @@
         },
         "required": [
           "items"
+        ]
+      },
+      "LeagueProfile": {
+        "type": "object",
+        "properties": {
+          "rating": {
+            "type": "integer"
+          },
+          "division": {
+            "$ref": "#/components/schemas/LeagueDivision"
+          },
+          "wins": {
+            "type": "integer"
+          },
+          "losses": {
+            "type": "integer"
+          },
+          "rankedLeft": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "level": {
+            "type": "integer"
+          },
+          "defense": {
+            "type": "object",
+            "properties": {
+              "creatureIds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "aiProfile": {
+                "$ref": "#/components/schemas/AiProfile"
+              }
+            },
+            "required": [
+              "creatureIds",
+              "aiProfile"
+            ]
+          }
+        },
+        "required": [
+          "rating",
+          "division",
+          "wins",
+          "losses",
+          "rankedLeft",
+          "level",
+          "defense"
+        ]
+      },
+      "LeagueDivision": {
+        "type": "string",
+        "enum": [
+          "bronze",
+          "silver",
+          "gold",
+          "platinum",
+          "master"
+        ]
+      },
+      "UpdateLeagueDefenseRequest": {
+        "type": "object",
+        "properties": {
+          "creatureIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 1,
+            "maxItems": 3
+          },
+          "aiProfile": {
+            "$ref": "#/components/schemas/AiProfile"
+          }
+        },
+        "required": [
+          "creatureIds",
+          "aiProfile"
+        ]
+      },
+      "Duel": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "attacker",
+              "defender"
+            ]
+          },
+          "ranked": {
+            "type": "boolean"
+          },
+          "result": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "won",
+              "lost",
+              null
+            ]
+          },
+          "ratingDelta": {
+            "type": "integer"
+          },
+          "opponentName": {
+            "type": "string"
+          },
+          "opponentRating": {
+            "type": "integer"
+          },
+          "battleId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "ranked",
+          "result",
+          "ratingDelta",
+          "opponentName",
+          "opponentRating",
+          "battleId",
+          "createdAt"
+        ]
+      },
+      "StartDuelRequest": {
+        "type": "object",
+        "properties": {
+          "creatureIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 1,
+            "maxItems": 3
+          }
+        }
+      },
+      "DuelListResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Duel"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "MissionListResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Mission"
+            }
+          },
+          "rerollsLeft": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "items",
+          "rerollsLeft"
+        ]
+      },
+      "Mission": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "slot": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "missionId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "run",
+              "home"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "target": {
+            "type": "integer"
+          },
+          "progress": {
+            "type": "integer"
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "claimed": {
+            "type": "boolean"
+          },
+          "reward": {
+            "type": "object",
+            "properties": {
+              "foulees": {
+                "type": "integer"
+              },
+              "xp": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "foulees",
+              "xp"
+            ]
+          }
+        },
+        "required": [
+          "day",
+          "slot",
+          "missionId",
+          "kind",
+          "title",
+          "target",
+          "progress",
+          "completed",
+          "claimed",
+          "reward"
+        ]
+      },
+      "ClaimMissionResponse": {
+        "type": "object",
+        "properties": {
+          "mission": {
+            "$ref": "#/components/schemas/Mission"
+          },
+          "granted": {
+            "type": "object",
+            "properties": {
+              "foulees": {
+                "type": "integer"
+              },
+              "xp": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "foulees",
+              "xp"
+            ]
+          }
+        },
+        "required": [
+          "mission",
+          "granted"
         ]
       }
     },
@@ -4872,6 +5191,539 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Siege"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable ou non visible pour cet utilisateur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/league": {
+      "get": {
+        "operationId": "getLeagueProfile",
+        "tags": [
+          "league"
+        ],
+        "summary": "Mon classement et mon équipe de défense",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Profil de ligue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeagueProfile"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/league/defense": {
+      "put": {
+        "operationId": "updateLeagueDefense",
+        "tags": [
+          "league"
+        ],
+        "summary": "Choisir mon équipe de défense et son profil d’IA",
+        "description": "Une à trois créatures du joueur, sans doublon ; sinon 409 `LEAGUE_INVALID_TEAM`.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLeagueDefenseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Profil de ligue mis à jour.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeagueProfile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/league/duels": {
+      "post": {
+        "operationId": "startDuel",
+        "tags": [
+          "league"
+        ],
+        "summary": "Lancer un duel contre l’équipe de défense d’un autre joueur",
+        "description": "Jouable partout, sans sortie. L’adversaire est choisi par le serveur parmi les classements proches ; toutes les créatures sont ramenées au niveau de la ligue. Un duel déjà en cours est renvoyé tel quel. Le combat se joue avec `POST /battles/{id}/turns`. Aucun adversaire → 409 `LEAGUE_NO_OPPONENT` ; équipe invalide → 409 `LEAGUE_INVALID_TEAM`.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartDuelRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Duel engagé (ou déjà en cours).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Duel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listDuels",
+        "tags": [
+          "league"
+        ],
+        "summary": "Mes derniers duels, en attaque et en défense",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Duels.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuelListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/missions": {
+      "get": {
+        "operationId": "listMissions",
+        "tags": [
+          "missions"
+        ],
+        "summary": "Mes missions du jour",
+        "description": "Trois missions par jour (UTC) : une de course, deux jouables partout. Les missions de la veille terminées et non réclamées restent listées un jour de plus.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Missions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissionListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/missions/{day}/{slot}/claim": {
+      "post": {
+        "operationId": "claimMission",
+        "tags": [
+          "missions"
+        ],
+        "summary": "Réclamer la récompense d’une mission terminée",
+        "description": "Mission inconnue ou trop ancienne → 404 `MISSION_NOT_FOUND` ; non terminée → 409 `MISSION_NOT_COMPLETED` ; déjà réclamée → 409 `MISSION_ALREADY_CLAIMED`.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": true,
+            "name": "day",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 9
+            },
+            "required": false,
+            "name": "slot",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Récompense accordée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimMissionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable ou non visible pour cet utilisateur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/missions/{day}/{slot}/reroll": {
+      "post": {
+        "operationId": "rerollMission",
+        "tags": [
+          "missions"
+        ],
+        "summary": "Remplacer une mission du jour par une mission jouable partout",
+        "description": "Un remplacement par jour, sur une mission du jour non réclamée ; sinon 409 `MISSION_CANNOT_REROLL`.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": true,
+            "name": "day",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 9
+            },
+            "required": false,
+            "name": "slot",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Mission de remplacement.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Mission"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }

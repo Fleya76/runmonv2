@@ -11,7 +11,7 @@ import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
 import { describeApiError } from '@/shared/lib/form-errors';
 import { useBattle, usePlayTurn } from '../battle-queries';
-import { fighterName, isVictory, lastTurnLines, resultMessage } from '../battle-text';
+import { benchOf, fighterName, isVictory, lastTurnLines, resultMessage } from '../battle-text';
 import { type BattlePlayback, useBattlePlayback } from '../use-battle-playback';
 import { FighterPanel } from './fighter-panel';
 
@@ -50,15 +50,12 @@ function Actions({ battle }: { battle: Battle }) {
         ? describeApiError(play.error)
         : null;
 
+  const flee = FLEE_TEXTS[battle.mode];
   const confirmFlee = () =>
-    Alert.alert(
-      'Prendre la fuite ?',
-      'La créature sauvage partira : vous ne pourrez plus la capturer.',
-      [
-        { text: 'Rester', style: 'cancel' },
-        { text: 'Fuir', style: 'destructive', onPress: () => send({ kind: 'flee' }) },
-      ],
-    );
+    Alert.alert(flee.title, flee.message, [
+      { text: 'Rester', style: 'cancel' },
+      { text: flee.action, style: 'destructive', onPress: () => send({ kind: 'flee' }) },
+    ]);
 
   return (
     <View className="gap-3">
@@ -89,6 +86,13 @@ function Actions({ battle }: { battle: Battle }) {
           );
         })}
       </View>
+      <Bench
+        battle={battle}
+        title="Changer de créature (prend le tour)"
+        disabled={play.isPending}
+        pendingTo={pendingKind?.kind === 'switch' ? pendingKind.to : null}
+        onPick={(to) => send({ kind: 'switch', to })}
+      />
       {battle.mode === 'wild' ? (
         <Button
           variant="secondary"
@@ -110,9 +114,84 @@ function Actions({ battle }: { battle: Battle }) {
           <Text>Auto</Text>
         </Button>
         <Button variant="ghost" className="flex-1" disabled={play.isPending} onPress={confirmFlee}>
-          <Text>Fuir</Text>
+          <Text>{flee.action}</Text>
         </Button>
       </View>
+    </View>
+  );
+}
+
+const FLEE_TEXTS = {
+  wild: {
+    title: 'Prendre la fuite ?',
+    message: 'La créature sauvage partira : vous ne pourrez plus la capturer.',
+    action: 'Fuir',
+  },
+  siege: {
+    title: 'Abandonner le siège ?',
+    message: 'La zone restera à son défenseur.',
+    action: 'Abandonner',
+  },
+  duel: {
+    title: 'Abandonner le duel ?',
+    message: 'Il comptera comme une défaite.',
+    action: 'Abandonner',
+  },
+} as const;
+
+/** Boutons pour envoyer une autre créature de l'équipe ; rien si elle se bat seule. */
+function Bench({
+  battle,
+  title,
+  disabled,
+  pendingTo,
+  onPick,
+}: {
+  battle: Battle;
+  title: string;
+  disabled: boolean;
+  pendingTo: number | null;
+  onPick: (to: number) => void;
+}) {
+  const bench = benchOf(battle);
+  if (bench.length === 0) return null;
+  return (
+    <View className="gap-2">
+      <Text variant="muted">{title}</Text>
+      <View className="flex-row flex-wrap gap-2">
+        {bench.map((fighter) => (
+          <Button
+            key={fighter.index}
+            variant="outline"
+            disabled={disabled}
+            pending={pendingTo === fighter.index}
+            onPress={() => onPick(fighter.index)}
+          >
+            <Text>{`${speciesInfo(fighter.speciesId).name} · ${fighter.hp} PV`}</Text>
+          </Button>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** La créature du joueur est K.O. : il choisit qui la remplace. */
+function Replacement({ battle }: { battle: Battle }) {
+  const play = usePlayTurn(battle.id);
+  return (
+    <View className="gap-3">
+      {play.error ? <Banner tone="error" message={describeApiError(play.error)} /> : null}
+      <Bench
+        battle={battle}
+        title="Votre créature est K.O. : qui envoyez-vous ?"
+        disabled={play.isPending}
+        pendingTo={
+          play.isPending && play.variables.action.kind === 'switch'
+            ? play.variables.action.to
+            : null
+        }
+        onPick={(to) => play.mutate({ step: battle.step, action: { kind: 'switch', to } })}
+      />
     </View>
   );
 }
@@ -131,6 +210,11 @@ function Result({ battle }: { battle: Battle }) {
       {battle.mode === 'siege' ? (
         <Button onPress={() => router.navigate('/map')}>
           <Text>Voir la carte</Text>
+        </Button>
+      ) : null}
+      {battle.mode === 'duel' ? (
+        <Button onPress={() => router.navigate('/league')}>
+          <Text>Retour à la ligue</Text>
         </Button>
       ) : null}
       <Button variant="outline" onPress={() => router.dismissTo('/')}>
@@ -201,6 +285,7 @@ function BattleContent({ battle }: { battle: Battle }) {
       ) : (
         <>
           {active && battle.expecting === 'action' ? <Actions battle={battle} /> : null}
+          {active && battle.expecting === 'replace' ? <Replacement battle={battle} /> : null}
           {active ? null : <Result battle={battle} />}
         </>
       )}

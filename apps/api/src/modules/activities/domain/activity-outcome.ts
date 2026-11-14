@@ -14,6 +14,7 @@ import {
   type ElementType,
   type Essences,
   essencesForRun,
+  fouleesForRun,
   isLinearTrack,
   restBonusXp,
   restDays,
@@ -56,6 +57,7 @@ export interface ActivityOutcome {
   /** Bonus de repos ajouté à l'XP des créatures (pas à `creditedXp`, qui sert au plafond). */
   restBonus: { days: number; xp: number };
   essences: Essences;
+  foulees: number;
 }
 
 export function decideActivity(input: {
@@ -76,6 +78,7 @@ export function decideActivity(input: {
     dropSpeciesIds: [],
     restBonus: { days: 0, xp: 0 },
     essences: {},
+    foulees: 0,
   };
 
   if (summary.rejection) {
@@ -155,6 +158,7 @@ export function decideActivity(input: {
     dropSpeciesIds: drops.map((species) => species.id),
     restBonus: { days, xp: bonusXp },
     essences: essencesForRun(categories, creditedXp),
+    foulees: fouleesForRun(creditedXp),
   };
 }
 

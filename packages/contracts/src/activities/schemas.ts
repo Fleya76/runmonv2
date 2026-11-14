@@ -135,6 +135,8 @@ export const activityResultSchema = z
     restBonus: z.object({ days: z.number().int().min(0), xp: z.number().int().min(0) }),
     /** Essences gagnées, par type activé. */
     essences: essencesSchema,
+    /** Foulées gagnées : 10 par km crédité. */
+    foulees: z.number().int().min(0),
     /** Cellules capturées et sièges déclenchés (vide pour une sortie refusée). */
     territory: territoryOutcomeSchema,
   })

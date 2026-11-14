@@ -62,6 +62,7 @@ export function toActivityResultDto(activity: ActivityRecord): ActivityResult {
     drops,
     restBonus: rewards.restBonus,
     essences: rewards.essences,
+    foulees: rewards.foulees,
     territory: storedTerritory(activity),
   };
 }

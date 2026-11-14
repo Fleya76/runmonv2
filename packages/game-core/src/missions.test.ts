@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import {
+  dailyMissions,
+  EMPTY_DAY_STATS,
+  findMission,
+  missionProgress,
+  MISSIONS,
+  rerollMission,
+  utcDayIndex,
+} from './missions.js';
+
+const player = '0190f6c2-0000-7000-8000-000000000001';
+
+describe('dailyMissions', () => {
+  it('donne 3 missions distinctes : une de course, deux jouables partout', () => {
+    for (let day = 20_000; day < 20_060; day += 1) {
+      const missions = dailyMissions(player, day);
+      expect(missions.map((mission) => mission.kind)).toEqual(['run', 'home', 'home']);
+      expect(new Set(missions.map((mission) => mission.id)).size).toBe(3);
+    }
+  });
+
+  it('est stable pour un joueur et un jour, et varie d’un jour à l’autre', () => {
+    const ids = (day: number) => dailyMissions(player, day).map((mission) => mission.id);
+    expect(ids(20_000)).toEqual(ids(20_000));
+    const distinct = new Set(Array.from({ length: 30 }, (_, i) => ids(20_000 + i).join()));
+    expect(distinct.size).toBeGreaterThan(5);
+  });
+});
+
+describe('rerollMission', () => {
+  it('remplace par une mission jouable partout, absente du jour', () => {
+    const current = dailyMissions(player, 20_000).map((mission) => mission.id);
+    const next = rerollMission(player, 20_000, 0, current);
+    expect(next?.kind).toBe('home');
+    expect(current).not.toContain(next?.id);
+  });
+
+  it('renvoie null quand toutes les missions sont déjà là', () => {
+    const all = MISSIONS.map((mission) => mission.id);
+    expect(rerollMission(player, 20_000, 0, all)).toBeNull();
+  });
+});
+
+describe('missionProgress', () => {
+  it('suit la statistique du jour, bornée à la cible', () => {
+    const mission = findMission('move-3k');
+    if (!mission) throw new Error('mission absente');
+    expect(missionProgress(mission, EMPTY_DAY_STATS)).toBe(0);
+    expect(missionProgress(mission, { ...EMPTY_DAY_STATS, distanceM: 1_200 })).toBe(1_200);
+    expect(missionProgress(mission, { ...EMPTY_DAY_STATS, distanceM: 9_000 })).toBe(3_000);
+  });
+});
+
+describe('utcDayIndex', () => {
+  it('change à minuit UTC', () => {
+    expect(utcDayIndex(Date.UTC(2026, 10, 14, 23, 59))).toBe(utcDayIndex(Date.UTC(2026, 10, 14)));
+    expect(utcDayIndex(Date.UTC(2026, 10, 15))).toBe(utcDayIndex(Date.UTC(2026, 10, 14)) + 1);
+  });
+});

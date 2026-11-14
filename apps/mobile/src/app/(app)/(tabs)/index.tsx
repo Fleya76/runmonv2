@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth, useCurrentUser } from '@/features/auth';
 import { ActiveCreature } from '@/features/creatures';
 import { PendingDrops } from '@/features/drops';
+import { MissionList } from '@/features/missions';
 import { PlayerSummary, usePlayer } from '@/features/player';
 import { SiegesToPlay } from '@/features/territory';
 import { Button } from '@/shared/components/ui/button';
@@ -55,6 +56,7 @@ export default function HomeScreen() {
         <Text>Commencer une sortie</Text>
       </Button>
 
+      <MissionList />
       <PendingDrops />
       <SiegesToPlay />
 

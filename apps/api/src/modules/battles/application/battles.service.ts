@@ -69,6 +69,7 @@ export type BattleFinishedHandler = (
 export type NewBattle = Omit<BattleSetup, 'seed' | 'rulesVersion' | 'turns'> & {
   dropId?: string | null;
   siegeId?: string | null;
+  duelId?: string | null;
 };
 
 @Injectable()
@@ -174,7 +175,7 @@ export class BattlesService {
   async get(ownerId: string, battleId: string, now = new Date()): Promise<BattleView> {
     const record = await this.battles.findOwned(ownerId, battleId);
     if (!record) {
-      // Le défenseur d'un siège peut revoir le combat, une fois terminé seulement.
+      // Le défenseur d'un siège ou d'un duel peut revoir le combat, une fois terminé seulement.
       const defended = await this.battles.findDefended(ownerId, battleId);
       if (!defended) throw battleNotFound();
       return { ...view(defended), viewerSide: 'b' };

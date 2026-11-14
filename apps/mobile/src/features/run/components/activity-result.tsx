@@ -133,8 +133,11 @@ function ResultView({ result }: { result: ActivityResultDto }) {
                 </View>
               );
             })}
-            {gainedEssences.length > 0 ? (
-              <View accessibilityLabel="Essences gagnées" className="flex-row flex-wrap gap-2">
+            {gainedEssences.length > 0 || result.foulees > 0 ? (
+              <View accessibilityLabel="Ressources gagnées" className="flex-row flex-wrap gap-2">
+                {result.foulees > 0 ? (
+                  <Pill tone="primary" label={`+${formatNumber(result.foulees)} Foulées`} />
+                ) : null}
                 {gainedEssences.map((type) => (
                   <Pill
                     key={type}

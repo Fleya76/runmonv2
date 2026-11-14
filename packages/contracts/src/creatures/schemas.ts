@@ -167,6 +167,10 @@ export const playerSchema = z
       distanceM: z.number().int(),
     }),
     essences: essencesSchema,
+    /** Foulées : la monnaie du jeu. */
+    foulees: z.number().int().min(0),
+    /** XP gagnée sans courir aujourd'hui (jour UTC), et son plafond quotidien. */
+    homeXp: z.object({ today: z.number().int().min(0), cap: z.number().int() }),
   })
   .meta({ id: 'Player' });
 

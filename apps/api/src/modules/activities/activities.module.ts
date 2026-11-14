@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ENV, type Env } from '../../config/env.js';
 import { CreaturesModule } from '../creatures/index.js';
+import { EconomyModule } from '../economy/index.js';
 import { ActivitiesService } from './application/activities.service.js';
 import { DropsService } from './application/drops.service.js';
 import { ActivitiesRepository } from './infrastructure/activities.repository.js';
@@ -12,7 +13,7 @@ import {
 import { ActivitiesController, DropsController } from './presentation/activities.controller.js';
 
 @Module({
-  imports: [CreaturesModule],
+  imports: [CreaturesModule, EconomyModule],
   controllers: [ActivitiesController, DropsController],
   providers: [
     ActivitiesService,

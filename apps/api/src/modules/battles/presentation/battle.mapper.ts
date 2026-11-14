@@ -66,6 +66,7 @@ function ownerBattleDto({ record, run }: BattleView): Battle {
     perspective: 'owner',
     dropId: record.dropId,
     siegeId: record.siegeId,
+    duelId: record.duelId,
     status: record.status,
     step: record.step,
     turn: state.turn,

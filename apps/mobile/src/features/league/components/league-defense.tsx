@@ -1,0 +1,96 @@
+import type { AiProfileDto, LeagueProfile } from '@runmon/contracts';
+import { AI_PROFILE_LABELS, AI_PROFILES, RULES } from '@runmon/game-core';
+import { useState } from 'react';
+import { View } from 'react-native';
+import { speciesInfo, useCreatures } from '@/features/creatures';
+import { Banner } from '@/shared/components/banner';
+import { Choice } from '@/shared/components/choice';
+import { Button } from '@/shared/components/ui/button';
+import { Text } from '@/shared/components/ui/text';
+import { describeApiError } from '@/shared/lib/form-errors';
+import { useLeagueProfile, useUpdateLeagueDefense } from '../league-queries';
+import { toggleDefender } from '../league-text';
+
+const MAX = RULES.league.teamSize;
+
+function DefenseEditor({ profile, onDone }: { profile: LeagueProfile; onDone: () => void }) {
+  const creatures = useCreatures();
+  const update = useUpdateLeagueDefense();
+  const [selected, setSelected] = useState<string[]>(profile.defense.creatureIds);
+  const [aiProfile, setAiProfile] = useState<AiProfileDto>(profile.defense.aiProfile);
+
+  return (
+    <View className="gap-4">
+      <View accessibilityRole="list" accessibilityLabel="Créatures de défense" className="gap-2">
+        <Text className="font-medium">{`Créatures (${selected.length} / ${MAX})`}</Text>
+        {(creatures.data ?? []).map((creature) => {
+          const checked = selected.includes(creature.id);
+          return (
+            <Choice
+              key={creature.id}
+              role="checkbox"
+              label={speciesInfo(creature.speciesId).name}
+              detail={speciesInfo(creature.speciesId).typeLabel}
+              selected={checked}
+              disabled={!checked && selected.length >= MAX}
+              onPress={() => setSelected((current) => toggleDefender(current, creature.id))}
+            />
+          );
+        })}
+      </View>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Stratégie" className="gap-2">
+        <Text className="font-medium">Stratégie de l’IA</Text>
+        {AI_PROFILES.map((option) => (
+          <Choice
+            key={option}
+            label={AI_PROFILE_LABELS[option].name}
+            detail={AI_PROFILE_LABELS[option].description}
+            selected={aiProfile === option}
+            onPress={() => setAiProfile(option)}
+          />
+        ))}
+      </View>
+      {update.error ? <Banner tone="error" message={describeApiError(update.error)} /> : null}
+      <Button
+        disabled={selected.length === 0}
+        pending={update.isPending}
+        onPress={() => update.mutate({ creatureIds: selected, aiProfile }, { onSuccess: onDone })}
+      >
+        <Text>Enregistrer</Text>
+      </Button>
+      <Button variant="ghost" disabled={update.isPending} onPress={onDone}>
+        <Text>Annuler</Text>
+      </Button>
+    </View>
+  );
+}
+
+/** Équipe que les autres joueurs affrontent quand ils défient le joueur. */
+export function LeagueDefense() {
+  const { data: profile } = useLeagueProfile();
+  const creatures = useCreatures();
+  const [editing, setEditing] = useState(false);
+  if (!profile) return null;
+
+  const names = profile.defense.creatureIds
+    .map((id) => creatures.data?.find((creature) => creature.id === id))
+    .flatMap((creature) => (creature ? [speciesInfo(creature.speciesId).name] : []));
+
+  return (
+    <View className="bg-card border-border gap-3 rounded-xl border p-4">
+      <Text className="font-bold">Équipe de défense</Text>
+      <Text variant="muted">
+        {names.length > 0
+          ? `${names.join(', ')} · ${AI_PROFILE_LABELS[profile.defense.aiProfile].name}`
+          : 'Par défaut : les premières créatures de votre équipe.'}
+      </Text>
+      {editing ? (
+        <DefenseEditor profile={profile} onDone={() => setEditing(false)} />
+      ) : (
+        <Button variant="outline" onPress={() => setEditing(true)}>
+          <Text>Modifier la défense</Text>
+        </Button>
+      )}
+    </View>
+  );
+}

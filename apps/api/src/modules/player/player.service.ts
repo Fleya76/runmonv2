@@ -8,6 +8,7 @@ import {
   CreaturesRepository,
   PlayerAlreadyExistsError,
 } from '../creatures/index.js';
+import { EconomyService } from '../economy/index.js';
 
 /** Profil de joueur : agrège créatures et sorties, sans règle propre. */
 @Injectable()
@@ -15,16 +16,18 @@ export class PlayerService {
   constructor(
     private readonly creatures: CreaturesRepository,
     private readonly activities: ActivitiesRepository,
+    private readonly economy: EconomyService,
   ) {}
 
   async get(user: { id: string; displayName: string }): Promise<Player> {
     const now = Date.now();
-    const [onboarded, team, counts, summary, essences] = await Promise.all([
+    const [onboarded, team, counts, summary, essences, economy] = await Promise.all([
       this.creatures.playerExists(user.id),
       this.creatures.listOwned(user.id, 'team'),
       this.creatures.counts(user.id),
       this.activities.playerSummary(user.id, now - STREAK_LOOKBACK_MS),
       this.creatures.essences(user.id),
+      this.economy.summary(user.id, new Date(now)),
     ]);
     return {
       displayName: user.displayName,
@@ -37,6 +40,8 @@ export class PlayerService {
       streakWeeks: streakWeeks(summary.recentStarts, now),
       totals: { activities: summary.activities, distanceM: summary.distanceM },
       essences,
+      foulees: economy.foulees,
+      homeXp: economy.homeXp,
     };
   }
 
