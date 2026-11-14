@@ -40,6 +40,11 @@ import {
 export interface BattleView {
   record: BattleRecord;
   run: BattleRun;
+  /**
+   * Camp du joueur qui consulte : `b` pour le défenseur d'un siège, qui revoit le
+   * combat de l'attaquant (ADR 0013). Absent : le propriétaire, camp `a`.
+   */
+  viewerSide?: 'a' | 'b';
 }
 
 const battleNotFound = () => AppError.notFound(BattleErrorCode.NotFound, 'Combat introuvable.');
@@ -168,7 +173,12 @@ export class BattlesService {
   /** Un combat et son journal ; un combat abandonné est d'abord terminé en combat rapide. */
   async get(ownerId: string, battleId: string, now = new Date()): Promise<BattleView> {
     const record = await this.battles.findOwned(ownerId, battleId);
-    if (!record) throw battleNotFound();
+    if (!record) {
+      // Le défenseur d'un siège peut revoir le combat, une fois terminé seulement.
+      const defended = await this.battles.findDefended(ownerId, battleId);
+      if (!defended) throw battleNotFound();
+      return { ...view(defended), viewerSide: 'b' };
+    }
     if (record.status !== 'active' || !isExpired(record.expiresAt, now)) return view(record);
     return this.creatures.transaction(async (tx) => {
       await this.creatures.lockPlayer(tx, ownerId);

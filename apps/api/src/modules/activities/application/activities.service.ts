@@ -20,6 +20,7 @@ import {
   ActivitiesRepository,
   ActivityAlreadyRecordedError,
   type ActivityRecord,
+  type DropRecord,
 } from '../infrastructure/activities.repository.js';
 import { WeatherProvider } from '../infrastructure/weather.provider.js';
 
@@ -123,19 +124,28 @@ export class ActivitiesService {
           seed,
           rulesVersion: RULES_VERSION,
           gains: outcome.gains,
+          rewards: { restBonus: outcome.restBonus, essences: outcome.essences },
         });
-        const drop = outcome.dropSpeciesId
-          ? await this.activities.createDrop(tx, ownerId, activity.id, outcome.dropSpeciesId)
-          : null;
-        if (outcome.status !== 'accepted' || !this.acceptedRunHook) return { ...activity, drop };
+        await this.creatures.addEssences(tx, ownerId, outcome.essences);
+        const drops: DropRecord[] = [];
+        for (const speciesId of outcome.dropSpeciesIds) {
+          drops.push(await this.activities.createDrop(tx, ownerId, activity.id, speciesId));
+        }
+        if (outcome.status !== 'accepted' || !this.acceptedRunHook) return { ...activity, drops };
         const territory = await this.acceptedRunHook(tx, {
           ownerId,
           activityId: activity.id,
           points: request.points,
           now: new Date(),
         });
-        const result = await this.activities.saveTerritory(tx, activity, outcome.gains, territory);
-        return { ...activity, result, drop };
+        const result = await this.activities.saveTerritory(
+          tx,
+          activity,
+          outcome.gains,
+          { restBonus: outcome.restBonus, essences: outcome.essences },
+          territory,
+        );
+        return { ...activity, result, drops };
       });
     } catch (error) {
       if (error instanceof ActivityAlreadyRecordedError) {

@@ -168,6 +168,8 @@ describe('Territoires et sièges', () => {
     );
     expect(battle).toMatchObject({ mode: 'siege', siegeId: siege?.id, captureChance: 0 });
     expect(battle.sides.b.fighters[0]?.creatureId).toBe(starter.id);
+    // Le défenseur ne voit pas un combat en cours.
+    expect((await ada.get(`/api/v1/battles/${battle.id}`)).status).toBe(404);
     const capture = await eve
       .post(`/api/v1/battles/${battle.id}/turns`)
       .send({ step: 0, action: { kind: 'capture' } });
@@ -182,6 +184,20 @@ describe('Territoires et sièges', () => {
       ).body,
     );
     expect(['won', 'lost']).toContain(done.result);
+
+    // Rapport de défense : Ada revoit le combat terminé, de son côté (ADR 0013).
+    const seenByAda = battleSchema.parse(
+      (await ada.get(`/api/v1/battles/${battle.id}`).expect(200)).body,
+    );
+    expect(seenByAda.perspective).toBe('defender');
+    expect(seenByAda.sides.a.fighters[0]?.creatureId).toBe(starter.id);
+    expect(seenByAda.result).toBe(done.result === 'won' ? 'lost' : 'won');
+    expect(seenByAda.events).toHaveLength(done.events.length);
+    expect(seenByAda.expecting).toBeNull();
+    const defenderTurn = await ada
+      .post(`/api/v1/battles/${battle.id}/turns`)
+      .send({ step: 1, action: { kind: 'auto' } });
+    expect(defenderTurn.status).toBe(404);
 
     const after = siegeListResponseSchema
       .parse((await eve.get('/api/v1/sieges').expect(200)).body)

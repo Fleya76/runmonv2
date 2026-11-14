@@ -1,6 +1,7 @@
 import type { Creature } from '@runmon/contracts';
-import { STAT_KEYS, STAT_LABELS } from '@runmon/game-core';
+import { ELEMENT_LABELS, STAT_KEYS, STAT_LABELS } from '@runmon/game-core';
 import { View } from 'react-native';
+import { usePlayer } from '@/features/player';
 import { Banner } from '@/shared/components/banner';
 import { Pill } from '@/shared/components/pill';
 import { ProgressBar } from '@/shared/components/progress-bar';
@@ -94,12 +95,17 @@ function CreatureView({ creature }: { creature: Creature }) {
 
 function Evolution({ creature }: { creature: Creature }) {
   const evolve = useEvolveCreature(creature.id);
+  const player = usePlayer();
   const { evolution } = creature;
   if (!evolution.toSpeciesId || !evolution.condition) {
     return <Text variant="muted">Stade final : cette créature n’évolue plus.</Text>;
   }
   const next = speciesInfo(evolution.toSpeciesId).name;
   const levelReached = evolution.level !== null && creature.level >= evolution.level;
+  const cost = evolution.essenceCost;
+  const balance = cost ? (player.data?.essences[cost.type] ?? 0) : 0;
+  // Les Essences remplacent la condition de course, jamais le niveau (ADR 0013).
+  const canPay = Boolean(cost) && levelReached && !evolution.canEvolve;
 
   return (
     <Card>
@@ -115,10 +121,25 @@ function Evolution({ creature }: { creature: Creature }) {
         />
         {evolve.isError ? <Banner tone="error" message={describeApiError(evolve.error)} /> : null}
         {evolve.isSuccess ? <Banner tone="success" message={`${next} est né !`} /> : null}
+        {canPay && cost ? (
+          <View className="gap-2">
+            <Text variant="muted">
+              {`Ou dépensez ${cost.amount} Essences ${ELEMENT_LABELS[cost.type]} à la place de la condition de course (vous en avez ${balance}).`}
+            </Text>
+            <Button
+              variant="outline"
+              disabled={balance < cost.amount}
+              pending={evolve.isPending && evolve.variables.useEssences}
+              onPress={() => evolve.mutate({ useEssences: true })}
+            >
+              <Text>{`Évoluer pour ${cost.amount} Essences`}</Text>
+            </Button>
+          </View>
+        ) : null}
         <Button
           disabled={!evolution.canEvolve}
-          pending={evolve.isPending}
-          onPress={() => evolve.mutate(undefined)}
+          pending={evolve.isPending && !evolve.variables.useEssences}
+          onPress={() => evolve.mutate({ useEssences: false })}
         >
           <Text>{evolution.canEvolve ? 'Faire évoluer' : 'Pas encore prête'}</Text>
         </Button>

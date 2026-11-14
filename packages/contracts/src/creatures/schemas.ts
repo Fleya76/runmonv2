@@ -11,6 +11,8 @@ export const CreatureErrorCode = {
   /** Seule une créature de l'équipe peut être active. */
   NotInTeam: 'CREATURE_NOT_IN_TEAM',
   CannotEvolve: 'CREATURE_CANNOT_EVOLVE',
+  /** Évolution payée en Essences sans en avoir assez. */
+  NotEnoughEssences: 'CREATURE_NOT_ENOUGH_ESSENCES',
 } as const;
 
 export const PlayerErrorCode = {
@@ -22,6 +24,11 @@ export const PlayerErrorCode = {
 export const elementTypeSchema = z.enum(ELEMENT_TYPES).meta({ id: 'ElementType' });
 export const raritySchema = z.enum(RARITIES).meta({ id: 'Rarity' });
 export const statKeySchema = z.enum(STAT_KEYS).meta({ id: 'StatKey' });
+
+/** Essences par type (ADR 0013) ; un type absent vaut 0. */
+export const essencesSchema = z
+  .partialRecord(elementTypeSchema, z.number().int().min(0))
+  .meta({ id: 'Essences' });
 
 export const statsSchema = z
   .object({
@@ -110,6 +117,11 @@ export const creatureSchema = z
       condition: nullable(evolutionConditionSchema),
       /** Avancement de la condition de course, entre 0 et 1 ; `null` au stade final. */
       progress: z.number().min(0).max(1).nullable(),
+      /**
+       * Prix en Essences pour évoluer sans la condition de course (le niveau reste
+       * exigé) ; `null` au stade final.
+       */
+      essenceCost: z.object({ type: elementTypeSchema, amount: z.number().int() }).nullable(),
     }),
     capturedAt: z.iso.datetime(),
   })
@@ -130,6 +142,14 @@ export const moveCreatureRequestSchema = z
   .object({ location: creatureLocationSchema })
   .meta({ id: 'MoveCreatureRequest' });
 
+/** Corps facultatif de `evolve` : sans lui, seule la condition de course compte. */
+export const evolveCreatureRequestSchema = z
+  .object({
+    /** Payer en Essences si la condition de course n'est pas remplie. */
+    useEssences: z.boolean().default(false),
+  })
+  .meta({ id: 'EvolveCreatureRequest' });
+
 export const playerSchema = z
   .object({
     displayName: z.string(),
@@ -146,6 +166,7 @@ export const playerSchema = z
       activities: z.number().int(),
       distanceM: z.number().int(),
     }),
+    essences: essencesSchema,
   })
   .meta({ id: 'Player' });
 
@@ -161,5 +182,7 @@ export type Creature = z.infer<typeof creatureSchema>;
 export type CreatureListResponse = z.infer<typeof creatureListResponseSchema>;
 export type ListCreaturesQuery = z.output<typeof listCreaturesQuerySchema>;
 export type MoveCreatureRequest = z.infer<typeof moveCreatureRequestSchema>;
+export type EvolveCreatureRequest = z.input<typeof evolveCreatureRequestSchema>;
+export type EssencesDto = z.infer<typeof essencesSchema>;
 export type Player = z.infer<typeof playerSchema>;
 export type ChooseStarterRequest = z.infer<typeof chooseStarterRequestSchema>;

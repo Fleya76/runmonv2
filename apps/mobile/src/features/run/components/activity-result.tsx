@@ -1,4 +1,5 @@
 import type { ActivityResult as ActivityResultDto } from '@runmon/contracts';
+import { ELEMENT_LABELS, ELEMENT_TYPES } from '@runmon/game-core';
 import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { speciesInfo, typeLabel, useCreatures } from '@/features/creatures';
@@ -62,7 +63,8 @@ function Metric({ label, value }: { label: string; value: string }) {
 
 function ResultView({ result }: { result: ActivityResultDto }) {
   const router = useRouter();
-  const { activity, gains, drop } = result;
+  const { activity, gains, drops, restBonus, essences } = result;
+  const gainedEssences = ELEMENT_TYPES.filter((type) => (essences[type] ?? 0) > 0);
   const creatures = useCreatures().data ?? [];
   const speciesOf = (creatureId: string) =>
     creatures.find((creature) => creature.id === creatureId)?.speciesId;
@@ -101,6 +103,11 @@ function ResultView({ result }: { result: ActivityResultDto }) {
                 Plafond de 60 km par jour atteint : le surplus ne compte pas.
               </Text>
             ) : null}
+            {restBonus.xp > 0 ? (
+              <Text className="text-success font-medium">
+                {`Bonus de repos (${restBonus.days} ${restBonus.days > 1 ? 'jours' : 'jour'}) : +${formatNumber(restBonus.xp)} XP`}
+              </Text>
+            ) : null}
             <View className="flex-row flex-wrap gap-2">
               {activity.categories.map((type) => (
                 <Pill key={type} label={typeLabel(type)} />
@@ -126,13 +133,29 @@ function ResultView({ result }: { result: ActivityResultDto }) {
                 </View>
               );
             })}
+            {gainedEssences.length > 0 ? (
+              <View accessibilityLabel="Essences gagnées" className="flex-row flex-wrap gap-2">
+                {gainedEssences.map((type) => (
+                  <Pill
+                    key={type}
+                    tone="primary"
+                    label={`+${formatNumber(essences[type] ?? 0)} Essences ${ELEMENT_LABELS[type]}`}
+                  />
+                ))}
+              </View>
+            ) : null}
           </CardContent>
         </Card>
       ) : null}
 
       <TerritoryOutcomeCard outcome={result.territory} />
 
-      {drop ? <DropCard drop={drop} /> : null}
+      {drops.length > 1 ? (
+        <Text variant="large" role="heading">{`${drops.length} rencontres`}</Text>
+      ) : null}
+      {drops.map((drop) => (
+        <DropCard key={drop.id} drop={drop} />
+      ))}
 
       <Button variant="outline" onPress={() => router.dismissTo('/')}>
         <Text>Retour à l’accueil</Text>

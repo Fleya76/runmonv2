@@ -121,10 +121,20 @@ export const battleResultSchema = z
   .enum(['captured', 'escaped', 'lost', 'fled', 'won'])
   .meta({ id: 'BattleResult' });
 
+/**
+ * Combat, du point de vue de l'appelant : son camp est toujours `a`. Le défenseur
+ * d'un siège peut revoir le combat une fois terminé ; les camps et l'issue sont
+ * alors inversés pour lui.
+ */
 export const battleSchema = z
   .object({
     id: z.uuid(),
     mode: z.enum(['wild', 'siege']),
+    /**
+     * `owner` : le joueur qui a engagé le combat. `defender` : le défenseur d'un siège,
+     * en lecture seule ; camps et issue sont alors inversés pour lui.
+     */
+    perspective: z.enum(['owner', 'defender']),
     /** Rencontre à l'origine du combat (mode `wild`). */
     dropId: z.uuid().nullable(),
     /** Siège à l'origine du combat (mode `siege`). */

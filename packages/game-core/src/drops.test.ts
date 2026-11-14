@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { dropChance, eligibleSpecies, rollDrop, streakBonus } from './drops.js';
+import {
+  dropChance,
+  dropRolls,
+  eligibleSpecies,
+  rollDrop,
+  rollDrops,
+  streakBonus,
+} from './drops.js';
 import { createRng } from './rng.js';
 import { runContext } from './test-fixtures.js';
 
@@ -111,5 +118,42 @@ describe('rollDrop', () => {
 
   it('ne donne rien sous 1 km', () => {
     expect(rollDrop(runContext({ distanceM: 800 }), createRng(1), { streakWeeks: 10 })).toBeNull();
+  });
+});
+
+describe('rollDrops (ADR 0013)', () => {
+  it('tire une rencontre par tranche de 5 km, 3 au plus', () => {
+    expect(dropRolls(4_999)).toBe(1);
+    expect(dropRolls(5_000)).toBe(2);
+    expect(dropRolls(10_000)).toBe(3);
+    expect(dropRolls(42_000)).toBe(3);
+  });
+
+  it('garde le premier tirage de rollDrop pour une même graine', () => {
+    const context = runContext({ distanceM: 12_000 });
+    for (let seed = 0; seed < 50; seed += 1) {
+      const single = rollDrop(context, createRng(seed), { streakWeeks: 0 });
+      const all = rollDrops(context, createRng(seed), { streakWeeks: 0 });
+      if (single) expect(all[0]?.id).toBe(single.id);
+      expect(all.length).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('donne en moyenne plus de rencontres aux sorties longues', () => {
+    const average = (distanceM: number) => {
+      const rng = createRng(7);
+      let total = 0;
+      for (let i = 0; i < 5_000; i += 1) {
+        total += rollDrops(runContext({ distanceM }), rng, { streakWeeks: 0 }).length;
+      }
+      return total / 5_000;
+    };
+    // 4 km : un tirage à 46 %. 12 km : 78 % + deux tirages à 50 %.
+    expect(average(4_000)).toBeCloseTo(0.46, 1);
+    expect(average(12_000)).toBeCloseTo(1.78, 1);
+  });
+
+  it('ne donne rien sous 1 km', () => {
+    expect(rollDrops(runContext({ distanceM: 800 }), createRng(1), { streakWeeks: 0 })).toEqual([]);
   });
 });

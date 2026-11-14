@@ -1,7 +1,9 @@
-import type { Battle, BattleFighterDto } from '@runmon/contracts';
+import type { Battle, BattleFighterDto, BattleResultDto } from '@runmon/contracts';
 import {
+  type BattleEvent,
   captureChance,
   type FighterState,
+  otherSide,
   type SideState,
   WILD_CREATURE_ID,
 } from '@runmon/game-core';
@@ -26,12 +28,42 @@ function toTeamDto(side: SideState) {
   return { active: side.active, fighters: side.fighters.map(toFighterDto) };
 }
 
-export function toBattleDto({ record, run }: BattleView): Battle {
+/** Le même évènement, vu de l'autre camp. */
+function flipEvent(event: BattleEvent): BattleEvent {
+  if (event.kind === 'end') {
+    return { ...event, winner: event.winner ? otherSide(event.winner) : null };
+  }
+  return { ...event, side: otherSide(event.side) };
+}
+
+function flipResult(result: BattleResultDto | null): BattleResultDto | null {
+  if (result === 'won') return 'lost';
+  if (result === 'lost') return 'won';
+  return result;
+}
+
+export function toBattleDto(battleView: BattleView): Battle {
+  const dto = ownerBattleDto(battleView);
+  if (battleView.viewerSide !== 'b') return dto;
+  // Défenseur : son camp devient `a`, et l'issue est la sienne.
+  return {
+    ...dto,
+    perspective: 'defender',
+    expecting: null,
+    captureChance: 0,
+    sides: { a: dto.sides.b, b: dto.sides.a },
+    result: flipResult(dto.result),
+    events: battleView.run.events.map(flipEvent),
+  };
+}
+
+function ownerBattleDto({ record, run }: BattleView): Battle {
   const { state } = run;
   const active = record.status === 'active';
   return {
     id: record.id,
     mode: record.mode,
+    perspective: 'owner',
     dropId: record.dropId,
     siegeId: record.siegeId,
     status: record.status,

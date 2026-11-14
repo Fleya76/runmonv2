@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import {
   creatureGainSchema,
   type CreatureGainDto,
+  type EssencesDto,
+  essencesSchema,
   type TerritoryOutcome,
   territoryOutcomeSchema,
 } from '@runmon/contracts';
@@ -20,10 +22,12 @@ import type { ActivityHistory } from '../domain/activity-outcome.js';
 
 /** Un drop, avec l'identifiant du combat engagé contre la créature s'il y en a un. */
 export type DropRecord = Drop & { battle: { id: string } | null };
-export type ActivityRecord = Activity & { drop: DropRecord | null };
+export type ActivityRecord = Activity & { drops: DropRecord[] };
 
 const dropInclude = { battle: { select: { id: true } } } satisfies Prisma.DropInclude;
-const activityInclude = { drop: { include: dropInclude } } satisfies Prisma.ActivityInclude;
+const activityInclude = {
+  drops: { include: dropInclude, orderBy: { id: 'asc' } },
+} satisfies Prisma.ActivityInclude;
 
 /** Drops encore à traiter : à affronter, ou capturés et à placer. */
 export const OPEN_DROP_STATUSES: DropStatus[] = ['pending', 'captured'];
@@ -42,6 +46,29 @@ const storedResultSchema = z.object({ gains: z.array(creatureGainSchema) });
 export function storedGains(record: Activity): CreatureGainDto[] {
   const parsed = storedResultSchema.safeParse(record.result);
   return parsed.success ? parsed.data.gains : [];
+}
+
+/** Bonus de repos et Essences d'une sortie (absents des sorties en règles v1). */
+export interface RunRewards {
+  restBonus: { days: number; xp: number };
+  essences: EssencesDto;
+}
+
+const NO_REWARDS: RunRewards = { restBonus: { days: 0, xp: 0 }, essences: {} };
+const storedRewardsSchema = z.object({
+  rewards: z.object({
+    restBonus: z.object({ days: z.number().int(), xp: z.number().int() }),
+    essences: essencesSchema,
+  }),
+});
+
+export function storedRewards(record: Activity): RunRewards {
+  const parsed = storedRewardsSchema.safeParse(record.result);
+  return parsed.success ? parsed.data.rewards : NO_REWARDS;
+}
+
+function rewardsJson(rewards: RunRewards) {
+  return { restBonus: { ...rewards.restBonus }, essences: { ...rewards.essences } };
 }
 
 export const EMPTY_TERRITORY: TerritoryOutcome = {
@@ -80,6 +107,7 @@ export interface NewActivity {
   seed: number;
   rulesVersion: number;
   gains: CreatureGainDto[];
+  rewards: RunRewards;
 }
 
 /** Accès aux sorties et aux drops, toujours filtré par propriétaire. */
@@ -174,7 +202,7 @@ export class ActivitiesRepository {
     ownerId: string,
     data: NewActivity,
   ): Promise<Activity> {
-    const { gains, weather, seed, ...columns } = data;
+    const { gains, rewards, weather, seed, ...columns } = data;
     try {
       return await tx.activity.create({
         data: {
@@ -184,6 +212,7 @@ export class ActivitiesRepository {
           seed: BigInt(seed),
           result: {
             gains: gains.map((gain) => ({ ...gain, trainingPoints: { ...gain.trainingPoints } })),
+            rewards: rewardsJson(rewards),
           },
         },
       });
@@ -225,10 +254,12 @@ export class ActivitiesRepository {
     tx: Prisma.TransactionClient,
     activity: Activity,
     gains: CreatureGainDto[],
+    rewards: RunRewards,
     territory: TerritoryOutcome,
   ): Promise<Prisma.JsonValue> {
     const result = {
       gains: gains.map((gain) => ({ ...gain, trainingPoints: { ...gain.trainingPoints } })),
+      rewards: rewardsJson(rewards),
       territory: {
         ...territory,
         sieges: territory.sieges.map((siege) => ({ ...siege, center: { ...siege.center } })),

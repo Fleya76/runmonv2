@@ -54,8 +54,14 @@ export function useMoveCreature(creatureId: string) {
   );
 }
 
+/** `useEssences` : payer la condition de course en Essences si elle n'est pas remplie. */
 export function useEvolveCreature(creatureId: string) {
-  return useCreatureAction(() =>
-    unwrap(api.POST('/api/v1/creatures/{creatureId}/evolve', { params: { path: { creatureId } } })),
+  return useCreatureAction((input: { useEssences: boolean }) =>
+    unwrap(
+      api.POST('/api/v1/creatures/{creatureId}/evolve', {
+        params: { path: { creatureId } },
+        body: { useEssences: input.useEssences },
+      }),
+    ),
   );
 }

@@ -12,8 +12,12 @@ import {
   createRng,
   DUPLICATE_OVERLAP_RATIO,
   type ElementType,
+  type Essences,
+  essencesForRun,
   isLinearTrack,
-  rollDrop,
+  restBonusXp,
+  restDays,
+  rollDrops,
   type RunContext,
   runCategories,
   streakWeeks,
@@ -47,7 +51,11 @@ export interface ActivityOutcome {
   /** Nouveaux états à enregistrer (vide si rien ne change). */
   updatedCreatures: TeamMember[];
   gains: (CreatureGain & { creatureId: string })[];
-  dropSpeciesId: string | null;
+  /** Rencontres tirées, dans l'ordre (3 au plus). */
+  dropSpeciesIds: string[];
+  /** Bonus de repos ajouté à l'XP des créatures (pas à `creditedXp`, qui sert au plafond). */
+  restBonus: { days: number; xp: number };
+  essences: Essences;
 }
 
 export function decideActivity(input: {
@@ -65,7 +73,9 @@ export function decideActivity(input: {
     categories: [],
     updatedCreatures: [],
     gains: [],
-    dropSpeciesId: null,
+    dropSpeciesIds: [],
+    restBonus: { days: 0, xp: 0 },
+    essences: {},
   };
 
   if (summary.rejection) {
@@ -113,15 +123,22 @@ export function decideActivity(input: {
 
   const runsLast7Days =
     history.recentStarts.filter((start) => start > summary.startedAt - 7 * DAY_MS).length + 1;
+  const previousStart = history.recentStarts.reduce<number | null>(
+    (latest, start) =>
+      start < summary.startedAt && (latest === null || start > latest) ? start : latest,
+    null,
+  );
+  const days = restDays(previousStart, summary.startedAt);
+  const bonusXp = restBonusXp(creditedXp, days);
   const applied = applyRunToTeam({
     active,
     others: input.team.others,
-    creditedXp,
+    creditedXp: creditedXp + bonusXp,
     context,
     runsLast7Days,
   });
 
-  const drop = rollDrop(context, createRng(input.seed), {
+  const drops = rollDrops(context, createRng(input.seed), {
     streakWeeks: streakWeeks([...history.recentStarts, summary.startedAt], summary.startedAt),
   });
 
@@ -135,7 +152,9 @@ export function decideActivity(input: {
       { creatureId: active.id, ...applied.activeGain },
       ...applied.others.map((o) => ({ creatureId: o.creature.id, ...o.gain })),
     ],
-    dropSpeciesId: drop?.id ?? null,
+    dropSpeciesIds: drops.map((species) => species.id),
+    restBonus: { days, xp: bonusXp },
+    essences: essencesForRun(categories, creditedXp),
   };
 }
 

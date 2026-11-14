@@ -1,6 +1,6 @@
 import type { Battle, BattleFighterDto } from '@runmon/contracts';
 import { describe, expect, it } from 'vitest';
-import { describeEvent, fighterName, lastTurnLines } from './battle-text';
+import { describeEvent, fighterName, lastTurnLines, resultMessage } from './battle-text';
 
 function fighter(speciesId: string): BattleFighterDto {
   return {
@@ -20,6 +20,7 @@ function fighter(speciesId: string): BattleFighterDto {
 const battle: Battle = {
   id: '0190f6c2-0000-7000-8000-000000000001',
   mode: 'wild',
+  perspective: 'owner',
   dropId: null,
   siegeId: null,
   status: 'active',
@@ -80,5 +81,29 @@ describe('journal du combat', () => {
       'Flamorce est trempé.',
       'Gouttard sauvage se libère (62 % de chances).',
     ]);
+  });
+});
+
+describe('siège revu par le défenseur', () => {
+  const defended: Battle = {
+    ...battle,
+    mode: 'siege',
+    perspective: 'defender',
+    status: 'finished',
+    expecting: null,
+    captureChance: 0,
+  };
+
+  it('appelle l’adversaire « assaillant »', () => {
+    expect(fighterName(defended, 'b', 0)).toBe('Gouttard (assaillant)');
+  });
+
+  it('annonce l’issue du point de vue du défenseur', () => {
+    expect(resultMessage({ ...defended, result: 'won' }, 'Gouttard')).toBe(
+      'Défense réussie : la zone est protégée pendant 6 h.',
+    );
+    expect(resultMessage({ ...defended, result: 'lost' }, 'Gouttard')).toBe(
+      'Gouttard a pris les cellules traversées.',
+    );
   });
 });

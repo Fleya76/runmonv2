@@ -3,6 +3,7 @@ import {
   type Creature,
   creatureIdParamsSchema,
   type CreatureListResponse,
+  evolveCreatureRequestSchema,
   type ListCreaturesQuery,
   listCreaturesQuerySchema,
   type MoveCreatureRequest,
@@ -16,6 +17,10 @@ import { CreaturesService } from '../application/creatures.service.js';
 import { toCreatureDto, toSpeciesDto } from './creature.mapper.js';
 
 const creatureId = new ZodValidationPipe(creatureIdParamsSchema);
+// Corps facultatif : sans corps, l'évolution se fait par la condition de course seule.
+const evolveBody = new ZodValidationPipe(
+  evolveCreatureRequestSchema.default({ useEssences: false }),
+);
 
 @Controller({ path: 'species', version: '1' })
 export class SpeciesController {
@@ -69,7 +74,10 @@ export class CreaturesController {
   async evolve(
     @CurrentUser() user: AuthenticatedUser,
     @Param(creatureId) params: { creatureId: string },
+    @Body(evolveBody) body: { useEssences: boolean },
   ): Promise<Creature> {
-    return toCreatureDto(await this.creatures.evolve(user.id, params.creatureId));
+    return toCreatureDto(
+      await this.creatures.evolve(user.id, params.creatureId, { useEssences: body.useEssences }),
+    );
   }
 }

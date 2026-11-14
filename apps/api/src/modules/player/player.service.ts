@@ -19,11 +19,12 @@ export class PlayerService {
 
   async get(user: { id: string; displayName: string }): Promise<Player> {
     const now = Date.now();
-    const [onboarded, team, counts, summary] = await Promise.all([
+    const [onboarded, team, counts, summary, essences] = await Promise.all([
       this.creatures.playerExists(user.id),
       this.creatures.listOwned(user.id, 'team'),
       this.creatures.counts(user.id),
       this.activities.playerSummary(user.id, now - STREAK_LOOKBACK_MS),
+      this.creatures.essences(user.id),
     ]);
     return {
       displayName: user.displayName,
@@ -35,6 +36,7 @@ export class PlayerService {
       reserveMax: RULES.reserve.max,
       streakWeeks: streakWeeks(summary.recentStarts, now),
       totals: { activities: summary.activities, distanceM: summary.distanceM },
+      essences,
     };
   }
 

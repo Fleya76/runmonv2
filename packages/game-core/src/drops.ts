@@ -68,3 +68,30 @@ export function rollDrop(
   if (!rng.chance(dropChance(context.distanceM, options.streakWeeks))) return null;
   return rng.weighted(eligibleSpecies(context), (s) => RARITY_DROP_WEIGHT[s.rarity]) ?? null;
 }
+
+/** Nombre de tirages de rencontre d'une sortie : un, plus un par tranche complète de 5 km. */
+export function dropRolls(distanceM: number): number {
+  const { extraRollEveryM, maxPerRun } = RULES.drop;
+  return Math.min(maxPerRun, 1 + Math.floor(distanceM / extraRollEveryM));
+}
+
+/**
+ * Rencontres d'une sortie (ADR 0013). Le premier tirage est celui de `rollDrop` ;
+ * chaque tirage supplémentaire a la chance d'une sortie de 5 km. Même graine,
+ * mêmes rencontres.
+ */
+export function rollDrops(
+  context: RunContext,
+  rng: Rng,
+  options: { streakWeeks: number },
+): SpeciesDefinition[] {
+  const first = rollDrop(context, rng, options);
+  const drops = first ? [first] : [];
+  const extraChance = dropChance(RULES.drop.extraRollEveryM, options.streakWeeks);
+  for (let roll = 1; roll < dropRolls(context.distanceM); roll += 1) {
+    if (!rng.chance(extraChance)) continue;
+    const species = rng.weighted(eligibleSpecies(context), (s) => RARITY_DROP_WEIGHT[s.rarity]);
+    if (species) drops.push(species);
+  }
+  return drops;
+}

@@ -4,7 +4,7 @@
  * stockée avec chaque activité et chaque combat pour pouvoir rejouer ou
  * expliquer un résultat passé avec les règles de l'époque.
  */
-export const RULES_VERSION = 1;
+export const RULES_VERSION = 2;
 
 export const RULES = {
   /** Niveau maximal d'une créature (specs 3.2). */
@@ -51,6 +51,33 @@ export const RULES = {
     /** +2 % par semaine de streak, plafonné à +20 % (specs 6.4). */
     streakBonusPerWeek: 0.02,
     maxStreakBonus: 0.2,
+    /**
+     * Une rencontre par tranche de 5 km, 3 au plus (ADR 0013) : une sortie longue
+     * vaut plus qu'une courte. Les tirages supplémentaires ont la chance d'une sortie de 5 km.
+     */
+    extraRollEveryM: 5_000,
+    maxPerRun: 3,
+  },
+
+  /**
+   * Essences (ADR 0013) : ressource de type gagnée en courant, qui peut remplacer
+   * la condition de sortie d'une évolution (pour qu'un climat ou un lieu ne bloque
+   * jamais une ligne). Comptées sur la distance créditée, donc plafonnées comme l'XP.
+   */
+  essences: {
+    /** Par km crédité, pour chaque type activé par la sortie. */
+    perKmPerCategory: 5,
+    /** Coût d'une évolution sans sa condition de sortie : × le stade de départ (40, puis 80). */
+    evolutionCostPerStage: 40,
+  },
+
+  /**
+   * Bonus de repos (ADR 0013) : chaque jour sans sortie avant celle-ci ajoute de l'XP,
+   * pour valoriser la récupération plutôt que l'excès.
+   */
+  restBonus: {
+    perDay: 0.15,
+    maxDays: 2,
   },
 
   /** Combat (specs 4). */

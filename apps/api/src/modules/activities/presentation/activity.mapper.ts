@@ -11,6 +11,7 @@ import {
   type ActivityRecord,
   type DropRecord,
   storedGains,
+  storedRewards,
   storedTerritory,
 } from '../infrastructure/activities.repository.js';
 
@@ -52,10 +53,15 @@ export function toDropDto(drop: DropRecord): Drop {
 }
 
 export function toActivityResultDto(activity: ActivityRecord): ActivityResult {
+  const drops = activity.drops.map(toDropDto);
+  const rewards = storedRewards(activity);
   return {
     activity: toActivityDto(activity),
     gains: storedGains(activity),
-    drop: activity.drop ? toDropDto(activity.drop) : null,
+    drop: drops[0] ?? null,
+    drops,
+    restBonus: rewards.restBonus,
+    essences: rewards.essences,
     territory: storedTerritory(activity),
   };
 }

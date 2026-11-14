@@ -73,7 +73,7 @@ export function SiegeCard({ siege: snapshot }: { siege: Siege }) {
           <Text>{siege.battleId ? 'Reprendre le siège' : 'Jouer le siège'}</Text>
         </Button>
       ) : null}
-      {!playable && siege.role === 'attacker' && siege.battleId ? (
+      {siege.status !== 'pending' && siege.battleId ? (
         <Button variant="outline" onPress={() => siege.battleId && openBattle(siege.battleId)}>
           <Text>Revoir le combat</Text>
         </Button>

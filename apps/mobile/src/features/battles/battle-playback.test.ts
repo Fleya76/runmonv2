@@ -21,6 +21,7 @@ function battleWith(a: BattleFighterDto, b: BattleFighterDto, events: Battle['ev
   return {
     id: '0190f6c2-0000-7000-8000-000000000001',
     mode: 'wild',
+    perspective: 'owner',
     dropId: null,
     siegeId: null,
     status: 'active',

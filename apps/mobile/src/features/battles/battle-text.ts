@@ -19,6 +19,7 @@ export function fighterName(battle: Battle, side: BattleSide, index: number): st
   const fighter = battle.sides[side].fighters[index];
   const name = fighter ? (findSpecies(fighter.speciesId)?.name ?? fighter.speciesId) : '?';
   if (side === 'a') return name;
+  if (battle.perspective === 'defender') return `${name} (assaillant)`;
   return battle.mode === 'siege' ? `${name} (défenseur)` : `${name} sauvage`;
 }
 
@@ -106,10 +107,24 @@ const SIEGE_RESULTS = {
   escaped: () => 'Siège terminé.',
 } as const;
 
+/** Le défenseur revoit le siège : l'issue est la sienne (camps inversés par l'API). */
+const DEFENSE_RESULTS = {
+  won: () => 'Défense réussie : la zone est protégée pendant 6 h.',
+  lost: (name: string) => `${name} a pris les cellules traversées.`,
+  fled: () => 'L’assaillant a abandonné : la zone reste à vous.',
+  captured: () => 'Siège terminé.',
+  escaped: () => 'Siège terminé.',
+} as const;
+
 /** Phrase de fin de combat, selon le mode et l'issue ; `null` tant qu'il continue. */
 export function resultMessage(battle: Battle, opponentName: string): string | null {
   if (!battle.result) return null;
-  const messages = battle.mode === 'siege' ? SIEGE_RESULTS : WILD_RESULTS;
+  const messages =
+    battle.perspective === 'defender'
+      ? DEFENSE_RESULTS
+      : battle.mode === 'siege'
+        ? SIEGE_RESULTS
+        : WILD_RESULTS;
   return messages[battle.result](opponentName);
 }
 

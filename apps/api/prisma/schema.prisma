@@ -104,9 +104,24 @@ model Player {
   userId    String   @id @map("user_id") @db.Uuid
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  essences PlayerEssence[]
 
   @@map("players")
+}
+
+/// Essences d'un type (ADR 0013), gagnées en courant, dépensées pour évoluer.
+/// CHECK (migration) : `amount` positif ou nul, `type` parmi les types de créatures.
+model PlayerEssence {
+  playerId String @map("player_id") @db.Uuid
+  /// Type de créature (`ElementType` de game-core).
+  type     String
+  amount   Int    @default(0)
+
+  player Player @relation(fields: [playerId], references: [userId], onDelete: Cascade)
+
+  @@id([playerId, type])
+  @@map("player_essences")
 }
 
 enum CreatureLocation {
@@ -200,7 +215,8 @@ model Activity {
   createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
 
   owner  User    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  drop   Drop?
+  /// Jusqu'à 3 rencontres par sortie depuis les règles v2 (ADR 0013).
+  drops  Drop[]
   sieges Siege[]
 
   @@unique([ownerId, source, externalId])
@@ -224,7 +240,7 @@ enum DropStatus {
 model Drop {
   id         String     @id @default(uuid(7)) @db.Uuid
   ownerId    String     @map("owner_id") @db.Uuid
-  activityId String     @unique @map("activity_id") @db.Uuid
+  activityId String     @map("activity_id") @db.Uuid
   speciesId  String     @map("species_id")
   status     DropStatus @default(pending)
   creatureId String?    @unique @map("creature_id") @db.Uuid
@@ -237,6 +253,7 @@ model Drop {
   battle   Battle?
 
   @@index([ownerId, status, id(sort: Desc)])
+  @@index([activityId])
   @@map("drops")
 }
 

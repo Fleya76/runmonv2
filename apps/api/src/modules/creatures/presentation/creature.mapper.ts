@@ -2,6 +2,7 @@ import type { Creature, Species } from '@runmon/contracts';
 import {
   checkEvolution,
   creatureStats,
+  evolutionEssenceCost,
   evolutionProgress,
   getSpecies,
   levelProgress,
@@ -33,6 +34,7 @@ export function toCreatureDto(record: CreatureRecord): Creature {
       level: species.evolveLevel,
       condition: species.evolveCondition,
       progress: evolutionProgress(state),
+      essenceCost: evolutionEssenceCost(state.speciesId),
     },
     capturedAt: record.createdAt.toISOString(),
   };

@@ -1,4 +1,5 @@
 import { addRunToMetrics, type RunContext, type RunMetrics } from './activity/run-context.js';
+import { evolutionEssenceCost } from './essences.js';
 import { RULES } from './rules.js';
 import { getSpecies, type SpeciesDefinition } from './species.js';
 import { addTrainingPoints, computeStats, type Stats, ZERO_STATS } from './stats.js';
@@ -88,24 +89,38 @@ export function applyRunToTeam<T extends CreatureState>(input: {
 }
 
 export type EvolutionCheck =
-  | { ok: true; to: SpeciesDefinition }
+  | {
+      ok: true;
+      to: SpeciesDefinition;
+      /** Essences à dépenser : 0 quand la condition de course est remplie. */
+      essenceCost: number;
+    }
   | {
       ok: false;
-      reason: 'FINAL_STAGE' | 'LEVEL_TOO_LOW' | 'CONDITION_NOT_MET';
+      reason: 'FINAL_STAGE' | 'LEVEL_TOO_LOW' | 'CONDITION_NOT_MET' | 'NOT_ENOUGH_ESSENCES';
     };
 
-/** Évolution possible si le niveau ET la condition de course du type sont atteints (specs 3.4). */
-export function checkEvolution(creature: CreatureState): EvolutionCheck {
+/**
+ * Évolution possible si le niveau est atteint ET la condition de course du type
+ * remplie (specs 3.4), ou, à défaut, si le joueur paie en Essences du type
+ * (`payment`, ADR 0013). La condition remplie ne coûte jamais rien.
+ */
+export function checkEvolution(
+  creature: CreatureState,
+  payment?: { essences: number },
+): EvolutionCheck {
   const species = getSpecies(creature.speciesId);
-  if (!species.evolvesTo || species.evolveLevel === null || !species.evolveCondition) {
+  const cost = evolutionEssenceCost(creature.speciesId);
+  if (!species.evolvesTo || species.evolveLevel === null || !species.evolveCondition || !cost) {
     return { ok: false, reason: 'FINAL_STAGE' };
   }
   if (creatureLevel(creature) < species.evolveLevel) return { ok: false, reason: 'LEVEL_TOO_LOW' };
+  const to = getSpecies(species.evolvesTo);
   const condition = species.evolveCondition;
-  if (creature.metrics[condition.metric] < condition.min) {
-    return { ok: false, reason: 'CONDITION_NOT_MET' };
-  }
-  return { ok: true, to: getSpecies(species.evolvesTo) };
+  if (creature.metrics[condition.metric] >= condition.min) return { ok: true, to, essenceCost: 0 };
+  if (!payment) return { ok: false, reason: 'CONDITION_NOT_MET' };
+  if (payment.essences < cost.amount) return { ok: false, reason: 'NOT_ENOUGH_ESSENCES' };
+  return { ok: true, to, essenceCost: cost.amount };
 }
 
 /** Progression vers la condition d'évolution, entre 0 et 1 (pour l'affichage). */

@@ -5,6 +5,7 @@ import {
   creatureIdParamsSchema,
   creatureListResponseSchema,
   creatureSchema,
+  evolveCreatureRequestSchema,
   listCreaturesQuerySchema,
   moveCreatureRequestSchema,
   playerSchema,
@@ -133,9 +134,14 @@ export function registerCreaturePaths(registry: OpenAPIRegistry): void {
     summary: 'Faire évoluer une créature',
     description:
       `${ownership} Niveau ou condition de course non atteints, ou stade final → ` +
-      '409 `CREATURE_CANNOT_EVOLVE`.',
+      '409 `CREATURE_CANNOT_EVOLVE`. Avec `useEssences`, la condition de course peut être ' +
+      'payée en Essences du type (le niveau reste exigé) ; solde insuffisant → ' +
+      '409 `CREATURE_NOT_ENOUGH_ESSENCES`. Sans corps : condition de course seule.',
     security,
-    request: { params: creatureIdParamsSchema },
+    request: {
+      params: creatureIdParamsSchema,
+      body: { content: json(evolveCreatureRequestSchema), required: false },
+    },
     responses: {
       200: { description: 'Créature évoluée.', content: json(creatureSchema) },
       ...errorResponses(400, 401, 404, 409),

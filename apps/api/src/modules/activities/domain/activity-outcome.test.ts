@@ -22,10 +22,12 @@ const summary: TrackSummary = {
   inaccuratePoints: 0,
   rejection: null,
 };
+const DAY_MS = 24 * 3600 * 1000;
+// Une sortie la veille : pas de bonus de repos, sauf dans les tests qui le visent.
 const history: ActivityHistory = {
   creditedSameDayM: 0,
   overlapping: [],
-  recentStarts: [],
+  recentStarts: [start - DAY_MS],
   usualPaceSPerKm: null,
 };
 const member = (id: string, speciesId = 'flamorce'): TeamMember => ({
@@ -70,7 +72,8 @@ describe('decideActivity', () => {
       statusReason: 'MOSTLY_TOO_FAST',
       creditedXp: 0,
       gains: [],
-      dropSpeciesId: null,
+      dropSpeciesIds: [],
+      essences: {},
     });
   });
 
@@ -105,20 +108,46 @@ describe('decideActivity', () => {
       status: 'accepted',
       creditedXp: 0,
       gains: [],
-      dropSpeciesId: null,
+      dropSpeciesIds: [],
+      essences: {},
     });
   });
 
-  it('tire la même rencontre pour la même graine', () => {
+  it('ajoute 15 % d’XP par jour de repos, 2 au plus, sans toucher au plafond', () => {
+    const rested = decideActivity({
+      ...base,
+      history: { ...history, recentStarts: [start - 3 * DAY_MS] },
+    });
+    expect(rested.creditedXp).toBe(5_000);
+    expect(rested.restBonus).toEqual({ days: 2, xp: 1_500 });
+    expect(rested.gains[0]).toMatchObject({ creatureId: 'a', xp: 6_500 });
+
+    const oneDay = decideActivity({
+      ...base,
+      history: { ...history, recentStarts: [start - 3 * DAY_MS, start - 2 * DAY_MS] },
+    });
+    expect(oneDay.restBonus).toEqual({ days: 1, xp: 750 });
+    expect(decideActivity(base).restBonus).toEqual({ days: 0, xp: 0 });
+  });
+
+  it('donne 5 Essences par km crédité pour chaque type activé', () => {
+    expect(decideActivity(base).essences).toEqual({ normal: 25 });
+    const night = decideActivity({ ...base, localHour: 22 });
+    expect(night.essences).toEqual({ dark: 25 });
+  });
+
+  it('tire les mêmes rencontres pour la même graine, jusqu’à 2 pour 5 km', () => {
     const drops = Array.from(
-      { length: 30 },
-      (_, seed) => decideActivity({ ...base, seed }).dropSpeciesId,
+      { length: 40 },
+      (_, seed) => decideActivity({ ...base, seed }).dropSpeciesIds,
     );
     expect(drops).toEqual(
-      Array.from({ length: 30 }, (_, seed) => decideActivity({ ...base, seed }).dropSpeciesId),
+      Array.from({ length: 40 }, (_, seed) => decideActivity({ ...base, seed }).dropSpeciesIds),
     );
-    expect(drops.some((id) => id === 'piaflet')).toBe(true);
-    expect(drops.some((id) => id === null)).toBe(true);
+    expect(drops.some((ids) => ids.includes('piaflet'))).toBe(true);
+    expect(drops.some((ids) => ids.length === 0)).toBe(true);
+    expect(drops.some((ids) => ids.length === 2)).toBe(true);
+    expect(drops.every((ids) => ids.length <= 2)).toBe(true);
   });
 });
 

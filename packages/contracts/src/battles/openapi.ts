@@ -31,7 +31,9 @@ export function registerBattlePaths(registry: OpenAPIRegistry): void {
     summary: 'Un combat et son journal',
     description:
       'Un combat resté sans action au-delà de `expiresAt` est terminé en combat rapide. ' +
-      'Le combat d’un autre joueur répond 404 `BATTLE_NOT_FOUND`.',
+      'Le défenseur d’un siège peut revoir le combat une fois terminé (`perspective: defender`, ' +
+      'camps et issue inversés). Tout autre combat d’un autre joueur répond 404 ' +
+      '`BATTLE_NOT_FOUND`.',
     security,
     request: { params: battleIdParamsSchema },
     responses: {

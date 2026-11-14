@@ -7,6 +7,8 @@ export * from './battle/index.js';
 export * from './creature.js';
 export * from './drops.js';
 export * from './elements.js';
+export * from './essences.js';
+export * from './rest.js';
 export * from './rng.js';
 export * from './rules.js';
 export * from './species.js';

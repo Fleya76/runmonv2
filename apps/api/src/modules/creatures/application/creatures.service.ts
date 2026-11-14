@@ -5,7 +5,7 @@ import {
   type ListCreaturesQuery,
   PlayerErrorCode,
 } from '@runmon/contracts';
-import { checkEvolution } from '@runmon/game-core';
+import { checkEvolution, evolutionEssenceCost } from '@runmon/game-core';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { AppError } from '../../../common/errors/app-error.js';
 import { decideActivate, decideMove, type TeamDecision } from '../domain/team.js';
@@ -73,17 +73,45 @@ export class CreaturesService {
     });
   }
 
-  evolve(ownerId: string, id: string): Promise<CreatureRecord> {
+  /**
+   * Fait évoluer une créature. Avec `useEssences`, une condition de course non
+   * remplie peut être payée en Essences du type (ADR 0013) ; le niveau reste exigé.
+   */
+  evolve(
+    ownerId: string,
+    id: string,
+    options: { useEssences: boolean } = { useEssences: false },
+  ): Promise<CreatureRecord> {
     return this.mutate(ownerId, id, async (tx, creature) => {
       const state = toCreatureState(creature);
-      const check = checkEvolution(state);
+      const cost = evolutionEssenceCost(state.speciesId);
+      const payment =
+        options.useEssences && cost
+          ? { essences: (await this.repository.essences(ownerId, tx))[cost.type] ?? 0 }
+          : undefined;
+      const check = checkEvolution(state, payment);
       if (!check.ok) {
+        if (check.reason === 'NOT_ENOUGH_ESSENCES') {
+          throw AppError.conflict(
+            CreatureErrorCode.NotEnoughEssences,
+            `Il faut ${cost?.amount ?? 0} Essences pour évoluer sans la condition de course.`,
+          );
+        }
         const reasons = {
           FINAL_STAGE: 'Cette créature est à son stade final.',
           LEVEL_TOO_LOW: 'Niveau insuffisant pour évoluer.',
           CONDITION_NOT_MET: 'La condition de course de l’évolution n’est pas remplie.',
         } as const;
         throw AppError.conflict(CreatureErrorCode.CannotEvolve, reasons[check.reason]);
+      }
+      if (check.essenceCost > 0 && cost) {
+        // Sous le verrou du joueur, le solde lu plus haut ne peut pas avoir changé.
+        if (!(await this.repository.spendEssences(tx, ownerId, cost.type, check.essenceCost))) {
+          throw AppError.conflict(
+            CreatureErrorCode.NotEnoughEssences,
+            `Il faut ${check.essenceCost} Essences pour évoluer sans la condition de course.`,
+          );
+        }
       }
       // L'évolution conserve XP, niveau, PE et compteurs de course (specs 3.4).
       await this.repository.saveState(tx, ownerId, { ...state, speciesId: check.to.id });

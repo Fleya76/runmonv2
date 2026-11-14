@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { nullable } from '../common/nullable.js';
-import { creatureSchema, elementTypeSchema, statsSchema } from '../creatures/schemas.js';
+import {
+  creatureSchema,
+  elementTypeSchema,
+  essencesSchema,
+  statsSchema,
+} from '../creatures/schemas.js';
 import { territoryOutcomeSchema } from '../territories/schemas.js';
 
 export const ActivityErrorCode = {
@@ -119,7 +124,17 @@ export const activityResultSchema = z
   .object({
     activity: activitySchema,
     gains: z.array(creatureGainSchema),
+    /** Première rencontre de la sortie (`drops[0]`), gardée pour les anciennes versions. */
     drop: nullable(dropSchema),
+    /** Toutes les rencontres de la sortie : une par tranche de 5 km, 3 au plus. */
+    drops: z.array(dropSchema),
+    /**
+     * Bonus de repos : XP ajoutée aux gains (déjà incluse dans `gains`) pour les jours
+     * sans sortie qui précèdent. `creditedXp` de la sortie reste la distance créditée.
+     */
+    restBonus: z.object({ days: z.number().int().min(0), xp: z.number().int().min(0) }),
+    /** Essences gagnées, par type activé. */
+    essences: essencesSchema,
     /** Cellules capturées et sièges déclenchés (vide pour une sortie refusée). */
     territory: territoryOutcomeSchema,
   })

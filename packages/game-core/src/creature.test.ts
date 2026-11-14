@@ -99,7 +99,35 @@ describe('checkEvolution (specs 3.4)', () => {
 
   it('autorise l’évolution au niveau requis avec la condition de course', () => {
     const check = checkEvolution(ready);
-    expect(check).toMatchObject({ ok: true, to: { id: 'rainefoulee' } });
+    expect(check).toMatchObject({ ok: true, to: { id: 'rainefoulee' }, essenceCost: 0 });
+  });
+
+  it('remplace la condition de course par des Essences du type (ADR 0013)', () => {
+    const dry = { ...ready, metrics: EMPTY_RUN_METRICS };
+    expect(checkEvolution(dry, { essences: 39 })).toEqual({
+      ok: false,
+      reason: 'NOT_ENOUGH_ESSENCES',
+    });
+    expect(checkEvolution(dry, { essences: 40 })).toMatchObject({
+      ok: true,
+      to: { id: 'rainefoulee' },
+      essenceCost: 40,
+    });
+    // Condition remplie : rien à payer, même si le joueur propose des Essences.
+    expect(checkEvolution(ready, { essences: 500 })).toMatchObject({ ok: true, essenceCost: 0 });
+    // Les Essences ne remplacent jamais le niveau.
+    expect(checkEvolution({ ...dry, xp: totalXpForLevel(15) }, { essences: 500 })).toEqual({
+      ok: false,
+      reason: 'LEVEL_TOO_LOW',
+    });
+  });
+
+  it('double le coût en Essences pour la deuxième évolution', () => {
+    const second = creature({ speciesId: 'rainefoulee', xp: totalXpForLevel(36) });
+    expect(checkEvolution(second, { essences: 79 })).toMatchObject({
+      reason: 'NOT_ENOUGH_ESSENCES',
+    });
+    expect(checkEvolution(second, { essences: 80 })).toMatchObject({ ok: true, essenceCost: 80 });
   });
 
   it('refuse sous le niveau requis', () => {

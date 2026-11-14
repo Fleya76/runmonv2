@@ -94,6 +94,13 @@ export class BattlesRepository {
     return db.battle.findFirst({ where: { id, ownerId } });
   }
 
+  /** Combat de siège terminé contre une zone de `defenderId` (lecture seule). */
+  findDefended(defenderId: string, id: string, db: Db = this.prisma) {
+    return db.battle.findFirst({
+      where: { id, mode: 'siege', status: 'finished', siege: { defenderId } },
+    });
+  }
+
   findByDrop(ownerId: string, dropId: string, db: Db = this.prisma) {
     return db.battle.findFirst({ where: { dropId, ownerId } });
   }

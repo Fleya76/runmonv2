@@ -589,6 +589,9 @@
               "activities",
               "distanceM"
             ]
+          },
+          "essences": {
+            "$ref": "#/components/schemas/Essences"
           }
         },
         "required": [
@@ -600,8 +603,54 @@
           "teamMax",
           "reserveMax",
           "streakWeeks",
-          "totals"
+          "totals",
+          "essences"
         ]
+      },
+      "Essences": {
+        "type": "object",
+        "properties": {
+          "water": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "fire": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "plant": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "electric": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "earth": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "wind": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "dark": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "endurance": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "social": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "normal": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
       },
       "Creature": {
         "type": "object",
@@ -679,6 +728,24 @@
                 ],
                 "minimum": 0,
                 "maximum": 1
+              },
+              "essenceCost": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "type": {
+                    "$ref": "#/components/schemas/ElementType"
+                  },
+                  "amount": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "type",
+                  "amount"
+                ]
               }
             },
             "required": [
@@ -686,7 +753,8 @@
               "toSpeciesId",
               "level",
               "condition",
-              "progress"
+              "progress",
+              "essenceCost"
             ]
           },
           "capturedAt": {
@@ -809,6 +877,15 @@
           "location"
         ]
       },
+      "EvolveCreatureRequest": {
+        "type": "object",
+        "properties": {
+          "useEssences": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
       "ActivityResult": {
         "type": "object",
         "properties": {
@@ -831,6 +908,32 @@
               }
             ]
           },
+          "drops": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Drop"
+            }
+          },
+          "restBonus": {
+            "type": "object",
+            "properties": {
+              "days": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "xp": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "days",
+              "xp"
+            ]
+          },
+          "essences": {
+            "$ref": "#/components/schemas/Essences"
+          },
           "territory": {
             "$ref": "#/components/schemas/TerritoryOutcome"
           }
@@ -839,6 +942,9 @@
           "activity",
           "gains",
           "drop",
+          "drops",
+          "restBonus",
+          "essences",
           "territory"
         ]
       },
@@ -1339,6 +1445,13 @@
               "siege"
             ]
           },
+          "perspective": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "defender"
+            ]
+          },
           "dropId": {
             "type": [
               "string",
@@ -1433,6 +1546,7 @@
         "required": [
           "id",
           "mode",
+          "perspective",
           "dropId",
           "siegeId",
           "status",
@@ -3687,7 +3801,7 @@
           "creatures"
         ],
         "summary": "Faire évoluer une créature",
-        "description": "Une créature appartenant à un autre joueur répond 404 `CREATURE_NOT_FOUND`, comme une créature inexistante. Niveau ou condition de course non atteints, ou stade final → 409 `CREATURE_CANNOT_EVOLVE`.",
+        "description": "Une créature appartenant à un autre joueur répond 404 `CREATURE_NOT_FOUND`, comme une créature inexistante. Niveau ou condition de course non atteints, ou stade final → 409 `CREATURE_CANNOT_EVOLVE`. Avec `useEssences`, la condition de course peut être payée en Essences du type (le niveau reste exigé) ; solde insuffisant → 409 `CREATURE_NOT_ENOUGH_ESSENCES`. Sans corps : condition de course seule.",
         "security": [
           {
             "sessionCookie": []
@@ -3707,6 +3821,16 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvolveCreatureRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Créature évoluée.",
@@ -4247,7 +4371,7 @@
           "battles"
         ],
         "summary": "Un combat et son journal",
-        "description": "Un combat resté sans action au-delà de `expiresAt` est terminé en combat rapide. Le combat d’un autre joueur répond 404 `BATTLE_NOT_FOUND`.",
+        "description": "Un combat resté sans action au-delà de `expiresAt` est terminé en combat rapide. Le défenseur d’un siège peut revoir le combat une fois terminé (`perspective: defender`, camps et issue inversés). Tout autre combat d’un autre joueur répond 404 `BATTLE_NOT_FOUND`.",
         "security": [
           {
             "sessionCookie": []

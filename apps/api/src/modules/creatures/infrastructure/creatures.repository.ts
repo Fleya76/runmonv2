@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { runMetricsSchema } from '@runmon/contracts';
 import {
   type CreatureState,
+  ELEMENT_TYPES,
+  type ElementType,
   EMPTY_RUN_METRICS,
+  type Essences,
   levelForXp,
   type RunMetrics,
 } from '@runmon/game-core';
@@ -85,6 +88,47 @@ export class CreaturesRepository {
       }
       throw error;
     }
+  }
+
+  /** Solde d'Essences du joueur, par type (ADR 0013). */
+  async essences(ownerId: string, db: Db = this.prisma): Promise<Essences> {
+    const rows = await db.playerEssence.findMany({ where: { playerId: ownerId } });
+    const essences: Essences = {};
+    for (const row of rows) {
+      const type = ELEMENT_TYPES.find((known) => known === row.type);
+      if (type && row.amount > 0) essences[type] = row.amount;
+    }
+    return essences;
+  }
+
+  /** Crédite des Essences ; à appeler sous le verrou du joueur. */
+  async addEssences(tx: Prisma.TransactionClient, ownerId: string, gained: Essences) {
+    for (const type of ELEMENT_TYPES) {
+      const amount = gained[type] ?? 0;
+      if (amount <= 0) continue;
+      await tx.playerEssence.upsert({
+        where: { playerId_type: { playerId: ownerId, type } },
+        create: { playerId: ownerId, type, amount },
+        update: { amount: { increment: amount } },
+      });
+    }
+  }
+
+  /**
+   * Dépense des Essences d'un type ; `false` si le solde ne suffit pas. Le CHECK
+   * `amount >= 0` garantit qu'aucune dépense ne crée de dette, même concurrente.
+   */
+  async spendEssences(
+    tx: Prisma.TransactionClient,
+    ownerId: string,
+    type: ElementType,
+    amount: number,
+  ): Promise<boolean> {
+    const { count } = await tx.playerEssence.updateMany({
+      where: { playerId: ownerId, type, amount: { gte: amount } },
+      data: { amount: { decrement: amount } },
+    });
+    return count === 1;
   }
 
   /** Équipe d'abord (active en tête), puis réserve, de la plus ancienne à la plus récente. */

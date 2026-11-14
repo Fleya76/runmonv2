@@ -131,12 +131,15 @@ describe('Jeu : starter, sorties, créatures, rencontres', () => {
       expect(result.activity.distanceM).toBeLessThan(5_050);
       expect(result.activity.creditedXp).toBe(result.activity.distanceM);
       expect(result.activity.polyline.length).toBeGreaterThan(10);
+      // Première sortie : bonus de repos maximal (2 jours, +30 %), en plus de la distance.
+      const bonus = Math.floor(result.activity.creditedXp * 0.3);
+      expect(result.restBonus).toEqual({ days: 2, xp: bonus });
       expect(result.gains).toEqual([
-        expect.objectContaining({ creatureId: starter.id, xp: result.activity.creditedXp }),
+        expect.objectContaining({ creatureId: starter.id, xp: result.activity.creditedXp + bonus }),
       ]);
 
       const updated = await creature(ada, starter.id);
-      expect(updated.xp).toBe(result.activity.creditedXp);
+      expect(updated.xp).toBe(result.activity.creditedXp + bonus);
       expect(updated.level).toBeGreaterThan(1);
       expect(updated.metrics.runs).toBe(1);
     });
@@ -154,7 +157,9 @@ describe('Jeu : starter, sorties, créatures, rencontres', () => {
       const third = await run(ada, points, clientId);
       expect(second.activity.id).toBe(first.activity.id);
       expect(third).toEqual(first);
-      expect((await creature(ada, starter.id)).xp).toBe(first.activity.creditedXp);
+      expect((await creature(ada, starter.id)).xp).toBe(
+        first.activity.creditedXp + first.restBonus.xp,
+      );
     });
 
     it('refuse une sortie en voiture sans rien créditer', async () => {
@@ -200,9 +205,32 @@ describe('Jeu : starter, sorties, créatures, rencontres', () => {
         data: { ownerId: ada.user.id, speciesId: 'piaflet', location: 'team' },
       });
       const result = await run(ada, track({ km: 4, start: morning(1) }));
-      const credited = result.activity.creditedXp;
+      const credited = result.activity.creditedXp + result.restBonus.xp;
       expect((await creature(ada, starter.id)).xp).toBe(credited);
       expect((await creature(ada, benched.id)).xp).toBe(Math.floor(credited * 0.25));
+    });
+
+    it('donne le bonus de repos selon les jours sans sortie', async () => {
+      const ada = await signUp(app);
+      await onboard(ada);
+      await run(ada, track({ km: 2, start: morning(5) }));
+      const nextDay = await run(ada, track({ km: 2, start: morning(4) }));
+      expect(nextDay.restBonus).toEqual({ days: 0, xp: 0 });
+      const afterRest = await run(ada, track({ km: 2, start: morning(2) }));
+      expect(afterRest.restBonus).toEqual({
+        days: 1,
+        xp: Math.floor(afterRest.activity.creditedXp * 0.15),
+      });
+    });
+
+    it('crédite des Essences par type activé, visibles sur le profil', async () => {
+      const ada = await signUp(app);
+      await onboard(ada);
+      const first = await run(ada, track({ km: 4.2, start: morning(2) }));
+      expect(first.essences).toEqual({ normal: 20 });
+      await run(ada, track({ km: 3.5, start: morning(1) }));
+      const player = playerSchema.parse((await ada.get('/api/v1/player').expect(200)).body);
+      expect(player.essences).toEqual({ normal: 35 });
     });
 
     it('liste les sorties de la plus récente à la plus ancienne, avec pagination', async () => {
@@ -238,6 +266,24 @@ describe('Jeu : starter, sorties, créatures, rencontres', () => {
         .get(PrismaService)
         .drop.update({ where: { id: dropId }, data: { status: 'captured' } });
     }
+
+    it('tire jusqu’à 3 rencontres sur une longue sortie', async () => {
+      const ada = await signUp(app);
+      await onboard(ada);
+      let most = 0;
+      for (let daysAgo = 1; daysAgo <= 8 && most < 2; daysAgo += 1) {
+        const result = await run(ada, track({ km: 12, start: morning(daysAgo) }));
+        expect(result.drops.length).toBeLessThanOrEqual(3);
+        expect(result.drop?.id ?? null).toBe(result.drops[0]?.id ?? null);
+        most = Math.max(most, result.drops.length);
+      }
+      // 12 km : trois tirages ; deux rencontres au moins arrivent vite.
+      expect(most).toBeGreaterThanOrEqual(2);
+      const pending = dropListResponseSchema.parse(
+        (await ada.get('/api/v1/drops').expect(200)).body,
+      );
+      expect(pending.items.length).toBeGreaterThanOrEqual(2);
+    });
 
     it('refuse de garder une créature qui n’a pas été capturée', async () => {
       const ada = await signUp(app);
@@ -521,6 +567,49 @@ describe('Jeu : starter, sorties, créatures, rencontres', () => {
       );
       expect(evolved).toMatchObject({ speciesId: 'castorrent', xp: 110_000, isActive: true });
       expect(evolved.stats.def).toBeGreaterThan(starter.stats.def);
+    });
+
+    it('fait évoluer sans la condition de course en payant des Essences', async () => {
+      const ada = await signUp(app);
+      const starter = await onboard(ada);
+      const prisma = app.get(PrismaService);
+      await prisma.creature.update({
+        where: { id: starter.id },
+        data: { xp: 110_000, level: 16 },
+      });
+      expect((await creature(ada, starter.id)).evolution).toMatchObject({
+        canEvolve: false,
+        essenceCost: { type: 'water', amount: 40 },
+      });
+
+      // Sans corps : la condition de course seule compte.
+      const plain = await ada.post(`/api/v1/creatures/${starter.id}/evolve`);
+      expect(errorCode(plain.body)).toBe('CREATURE_CANNOT_EVOLVE');
+
+      await prisma.playerEssence.create({
+        data: { playerId: ada.user.id, type: 'water', amount: 39 },
+      });
+      const short = await ada
+        .post(`/api/v1/creatures/${starter.id}/evolve`)
+        .send({ useEssences: true });
+      expect(short.status).toBe(409);
+      expect(errorCode(short.body)).toBe('CREATURE_NOT_ENOUGH_ESSENCES');
+
+      await prisma.playerEssence.update({
+        where: { playerId_type: { playerId: ada.user.id, type: 'water' } },
+        data: { amount: 45 },
+      });
+      const evolved = creatureSchema.parse(
+        (
+          await ada
+            .post(`/api/v1/creatures/${starter.id}/evolve`)
+            .send({ useEssences: true })
+            .expect(200)
+        ).body,
+      );
+      expect(evolved.speciesId).toBe('castorrent');
+      const player = playerSchema.parse((await ada.get('/api/v1/player').expect(200)).body);
+      expect(player.essences).toEqual({ water: 5 });
     });
   });
 
