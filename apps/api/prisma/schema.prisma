@@ -264,6 +264,7 @@ enum ActivitySource {
   app
   strava
   garmin
+  gpx
 
   @@map("activity_source")
 }

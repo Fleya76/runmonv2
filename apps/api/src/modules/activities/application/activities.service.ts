@@ -7,7 +7,13 @@ import {
   type TrackPointDto,
   type ListActivitiesQuery,
 } from '@runmon/contracts';
-import { cleanTrack, encodePolyline, RULES_VERSION, summarizeTrack } from '@runmon/game-core';
+import {
+  cleanTrack,
+  encodePolyline,
+  RULES,
+  RULES_VERSION,
+  summarizeTrack,
+} from '@runmon/game-core';
 import { AppError } from '../../../common/errors/app-error.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { CreaturesRepository, playerNotOnboarded, toCreatureState } from '../../creatures/index.js';
@@ -59,13 +65,27 @@ export class ActivitiesService {
     private readonly economy: EconomyService,
   ) {}
 
-  async submit(ownerId: string, request: CreateActivityRequest): Promise<ActivityRecord> {
+  async submit(
+    ownerId: string,
+    request: CreateActivityRequest,
+    now = new Date(),
+  ): Promise<ActivityRecord> {
+    const source = request.source ?? 'app';
     // Idempotence : une sortie déjà reçue renvoie son résultat d'origine.
-    const existing = await this.activities.findByExternalId(ownerId, 'app', request.clientId);
+    const existing = await this.activities.findByExternalId(ownerId, source, request.clientId);
     if (existing) return existing;
     if (!(await this.creatures.playerExists(ownerId))) throw playerNotOnboarded();
 
     const summary = summarizeTrack(request.points);
+    if (source === 'gpx' && !summary.rejection) {
+      const oldest = now.getTime() - RULES.import.maxAgeDays * 24 * 3600 * 1000;
+      if (summary.startedAt < oldest || summary.endedAt > now.getTime()) {
+        throw AppError.conflict(
+          ActivityErrorCode.ImportOutOfRange,
+          `Seules les traces des ${RULES.import.maxAgeDays} derniers jours peuvent être importées.`,
+        );
+      }
+    }
     const { kept } = cleanTrack(request.points);
     const start = kept[0];
     // Appel réseau hors transaction : le verrou du joueur n'est pas tenu pendant l'attente.
@@ -113,7 +133,7 @@ export class ActivitiesService {
           await this.creatures.saveState(tx, ownerId, creature);
         }
         const activity = await this.activities.create(tx, ownerId, {
-          source: 'app',
+          source,
           externalId: request.clientId,
           kind: request.kind,
           status: outcome.status,
@@ -139,12 +159,15 @@ export class ActivitiesService {
         for (const speciesId of outcome.dropSpeciesIds) {
           drops.push(await this.activities.createDrop(tx, ownerId, activity.id, speciesId));
         }
-        if (outcome.status !== 'accepted' || !this.acceptedRunHook) return { ...activity, drops };
+        // Une trace importée ne touche pas à la carte (ADR 0015).
+        if (outcome.status !== 'accepted' || !this.acceptedRunHook || source !== 'app') {
+          return { ...activity, drops };
+        }
         const territory = await this.acceptedRunHook(tx, {
           ownerId,
           activityId: activity.id,
           points: request.points,
-          now: new Date(),
+          now,
         });
         const result = await this.activities.saveTerritory(
           tx,
@@ -157,7 +180,7 @@ export class ActivitiesService {
       });
     } catch (error) {
       if (error instanceof ActivityAlreadyRecordedError) {
-        const recorded = await this.activities.findByExternalId(ownerId, 'app', request.clientId);
+        const recorded = await this.activities.findByExternalId(ownerId, source, request.clientId);
         if (recorded) return recorded;
       }
       throw error;

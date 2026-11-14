@@ -233,6 +233,37 @@ describe('Jeu : starter, sorties, créatures, rencontres', () => {
       expect(player.essences).toEqual({ normal: 35 });
     });
 
+    it('importe une trace GPX : XP et ressources, mais aucun territoire', async () => {
+      const ada = await signUp(app);
+      const starter = await onboard(ada);
+      const points = track({ km: 5, start: morning(2) });
+      const clientId = randomUUID();
+      const send = () =>
+        ada.post('/api/v1/activities').send({ clientId, kind: 'run', source: 'gpx', points });
+      const imported = activityResultSchema.parse((await send().expect(200)).body);
+      expect(imported.activity).toMatchObject({ status: 'accepted', source: 'gpx' });
+      expect(imported.activity.creditedXp).toBeGreaterThan(4_900);
+      expect(imported.foulees).toBe(Math.floor(imported.activity.creditedXp / 1000) * 10);
+      expect(imported.territory).toEqual({
+        capturedCells: 0,
+        refreshedCells: 0,
+        takenCells: 0,
+        sieges: [],
+      });
+      expect((await creature(ada, starter.id)).xp).toBeGreaterThan(4_900);
+      // Réimporter le même fichier ne compte qu'une fois.
+      expect(activityResultSchema.parse((await send().expect(200)).body)).toEqual(imported);
+
+      const old = await ada.post('/api/v1/activities').send({
+        clientId: randomUUID(),
+        kind: 'run',
+        source: 'gpx',
+        points: track({ km: 5, start: morning(45) }),
+      });
+      expect(old.status).toBe(409);
+      expect(errorCode(old.body)).toBe('ACTIVITY_IMPORT_OUT_OF_RANGE');
+    });
+
     it('liste les sorties de la plus récente à la plus ancienne, avec pagination', async () => {
       const ada = await signUp(app);
       await onboard(ada);

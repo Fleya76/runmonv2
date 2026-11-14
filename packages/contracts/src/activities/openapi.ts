@@ -18,13 +18,15 @@ export function registerActivityPaths(registry: OpenAPIRegistry): void {
     path: '/api/v1/activities',
     operationId: 'createActivity',
     tags: ['activities'],
-    summary: 'Envoyer une sortie enregistrée par le GPS de l’application',
+    summary: 'Envoyer une sortie (GPS de l’application, ou trace GPX importée)',
     description:
       'Le serveur valide le tracé (vitesse, sauts GPS), calcule la distance, la météo, ' +
       'l’XP et les points d’entraînement, puis tire une éventuelle rencontre. ' +
       'Idempotent par `clientId` : renvoyer la même sortie redonne le même résultat. ' +
       'Starter non choisi → 409 `PLAYER_NOT_ONBOARDED`. Un tracé refusé est enregistré ' +
-      'avec le statut `rejected` et ne rapporte rien.',
+      'avec le statut `rejected` et ne rapporte rien. Avec `source: gpx`, la trace compte ' +
+      'pour l’XP, les ressources et les rencontres, mais ne capture aucun territoire ; ' +
+      'plus ancienne que 30 jours ou datée dans le futur → 409 `ACTIVITY_IMPORT_OUT_OF_RANGE`.',
     security,
     request: { body: { content: json(createActivityRequestSchema) } },
     responses: {

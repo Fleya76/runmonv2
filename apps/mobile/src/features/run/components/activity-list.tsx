@@ -6,6 +6,7 @@ import { Text } from '@/shared/components/ui/text';
 import { formatDateTime, formatDistance, formatNumber } from '@/shared/lib/format';
 import { useColors } from '@/shared/lib/theme';
 import { useActivityList } from '../run-queries';
+import { GpxImport } from './gpx-import';
 
 const STATUS_LABELS = { accepted: null, rejected: 'Refusée', duplicate: 'Doublon' } as const;
 
@@ -34,6 +35,7 @@ export function ActivityList() {
       onEndReached={() => {
         if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
       }}
+      ListHeaderComponent={<GpxImport />}
       ListEmptyComponent={
         isPending || error ? (
           <QueryState

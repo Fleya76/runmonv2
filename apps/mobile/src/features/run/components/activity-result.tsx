@@ -112,6 +112,7 @@ function ResultView({ result }: { result: ActivityResultDto }) {
               {activity.categories.map((type) => (
                 <Pill key={type} label={typeLabel(type)} />
               ))}
+              {activity.source === 'gpx' ? <Pill label="Trace importée" /> : null}
               {activity.weather ? (
                 <Pill
                   label={`${WEATHER_LABELS[activity.weather.condition]} · ${Math.round(activity.weather.temperatureC)} °C`}

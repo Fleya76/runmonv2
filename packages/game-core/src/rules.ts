@@ -28,6 +28,16 @@ export const RULES = {
   team: { max: 5 },
   reserve: { max: 30 },
 
+  /**
+   * Import d'une trace enregistrée ailleurs (GPX, ADR 0015). Elle compte pour l'XP,
+   * les ressources et les rencontres, jamais pour la carte : un fichier se fabrique,
+   * et la carte engage d'autres joueurs.
+   */
+  import: {
+    /** Une trace plus ancienne n'est plus acceptée. */
+    maxAgeDays: 30,
+  },
+
   track: {
     /** Au-delà, un segment n'a pas été parcouru à pied (specs 5.5). */
     maxSpeedKmh: 25,

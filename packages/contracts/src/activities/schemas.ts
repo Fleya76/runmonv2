@@ -10,6 +10,8 @@ import { territoryOutcomeSchema } from '../territories/schemas.js';
 
 export const ActivityErrorCode = {
   NotFound: 'ACTIVITY_NOT_FOUND',
+  /** Trace importée trop ancienne, ou datée dans le futur. */
+  ImportOutOfRange: 'ACTIVITY_IMPORT_OUT_OF_RANGE',
 } as const;
 
 export const DropErrorCode = {
@@ -25,7 +27,7 @@ export const ACTIVITIES_PAGE_MAX = 100;
 
 export const activityKindSchema = z.enum(['run', 'walk']).meta({ id: 'ActivityKind' });
 export const activitySourceSchema = z
-  .enum(['app', 'strava', 'garmin'])
+  .enum(['app', 'strava', 'garmin', 'gpx'])
   .meta({ id: 'ActivitySource' });
 export const activityStatusSchema = z
   .enum(['accepted', 'rejected', 'duplicate'])
@@ -51,6 +53,11 @@ export const createActivityRequestSchema = z
     clientId: z.uuid(),
     kind: activityKindSchema,
     points: z.array(trackPointSchema).min(2).max(ACTIVITY_MAX_POINTS),
+    /**
+     * `app` (défaut) : enregistrée par le GPS de l'application. `gpx` : trace importée
+     * d'un fichier ; elle ne capture pas de territoire.
+     */
+    source: z.enum(['app', 'gpx']).default('app'),
   })
   .meta({ id: 'CreateActivityRequest' });
 
@@ -170,7 +177,7 @@ export const claimDropResponseSchema = z
 
 export type ActivityKind = z.infer<typeof activityKindSchema>;
 export type TrackPointDto = z.infer<typeof trackPointSchema>;
-export type CreateActivityRequest = z.infer<typeof createActivityRequestSchema>;
+export type CreateActivityRequest = z.input<typeof createActivityRequestSchema>;
 export type Activity = z.infer<typeof activitySchema>;
 export type CreatureGainDto = z.infer<typeof creatureGainSchema>;
 export type Drop = z.infer<typeof dropSchema>;
