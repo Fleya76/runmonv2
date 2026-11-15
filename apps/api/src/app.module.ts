@@ -16,6 +16,7 @@ import { LeagueModule } from './modules/league/index.js';
 import { MissionsModule } from './modules/missions/index.js';
 import { PlayerModule } from './modules/player/index.js';
 import { ProjectsModule } from './modules/projects/index.js';
+import { SeasonsModule } from './modules/seasons/index.js';
 import { TerritoriesModule } from './modules/territories/index.js';
 
 @Module({
@@ -38,6 +39,7 @@ import { TerritoriesModule } from './modules/territories/index.js';
     LeagueModule,
     MissionsModule,
     CrewsModule,
+    SeasonsModule,
     PlayerModule,
   ],
 })

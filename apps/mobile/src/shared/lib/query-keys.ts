@@ -24,6 +24,7 @@ export const gameKeys = {
   league: ['league'] as const,
   leagueProfile: () => [...gameKeys.league, 'profile'] as const,
   duels: () => [...gameKeys.league, 'duels'] as const,
+  season: ['season'] as const,
   crew: ['crew'] as const,
   myCrew: () => [...gameKeys.crew, 'mine'] as const,
   crewList: (search: string) => [...gameKeys.crew, 'list', search] as const,

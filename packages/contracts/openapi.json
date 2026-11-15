@@ -3155,6 +3155,86 @@
         "required": [
           "crew"
         ]
+      },
+      "Season": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "legendary": {
+            "type": "object",
+            "properties": {
+              "speciesId": {
+                "type": "string"
+              },
+              "points": {
+                "type": "integer"
+              },
+              "target": {
+                "type": "integer"
+              },
+              "done": {
+                "type": "boolean"
+              },
+              "claimed": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "speciesId",
+              "points",
+              "target",
+              "done",
+              "claimed"
+            ]
+          },
+          "lastSeason": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "index": {
+                "type": "integer"
+              },
+              "rating": {
+                "type": "integer"
+              },
+              "division": {
+                "$ref": "#/components/schemas/LeagueDivision"
+              },
+              "foulees": {
+                "type": "integer"
+              },
+              "claimed": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "index",
+              "rating",
+              "division",
+              "foulees",
+              "claimed"
+            ]
+          }
+        },
+        "required": [
+          "index",
+          "startsAt",
+          "endsAt",
+          "legendary",
+          "lastSeason"
+        ]
       }
     },
     "parameters": {}
@@ -6760,6 +6840,185 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CrewRaid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/season": {
+      "get": {
+        "operationId": "getSeason",
+        "tags": [
+          "season"
+        ],
+        "summary": "La saison en cours, la quête du légendaire et la récompense de la saison passée",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saison.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Season"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/season/legendary/claim": {
+      "post": {
+        "operationId": "claimSeasonLegendary",
+        "tags": [
+          "season"
+        ],
+        "summary": "Recevoir le légendaire de la saison",
+        "description": "Quête non terminée → 409 `SEASON_LEGENDARY_NOT_READY` ; déjà reçu → 409 `SEASON_LEGENDARY_ALREADY_CLAIMED` ; ni place en équipe ni en réserve → 409 `CREATURE_RESERVE_FULL`.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Le légendaire, ajouté aux créatures.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Creature"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/season/reward/claim": {
+      "post": {
+        "operationId": "claimSeasonReward",
+        "tags": [
+          "season"
+        ],
+        "summary": "Prendre la récompense de ma saison de ligue précédente",
+        "description": "Des Foulées selon la division atteinte. Aucune saison à récompenser → 409 `SEASON_NO_REWARD`. Déjà prise : renvoyée telle quelle, sans nouveau crédit.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saison, récompense prise.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Season"
                 }
               }
             }

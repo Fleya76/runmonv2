@@ -11,5 +11,7 @@ import { LeagueHooks } from './presentation/league-hooks.js';
   imports: [BattlesModule, CreaturesModule, EconomyModule],
   controllers: [LeagueController],
   providers: [LeagueService, LeagueRepository, LeagueHooks],
+  // Les saisons lisent le classement (remise à plat, récompense de fin de saison).
+  exports: [LeagueRepository],
 })
 export class LeagueModule {}

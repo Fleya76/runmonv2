@@ -127,6 +127,16 @@ export const RULES = {
     defenseWinFoulees: 5,
   },
 
+  /** Saisons de ligue et légendaire de saison (ADR 0020). */
+  season: {
+    weeks: 8,
+    /** Part de l'écart au classement de départ gardée d'une saison à l'autre. */
+    ratingKept: 0.5,
+    /** Foulées de fin de saison, par division atteinte. */
+    rewards: { bronze: 100, silver: 250, gold: 500, platinum: 800, master: 1_200 },
+    legendary: { perKm: 1, perWin: 2, target: 150 },
+  },
+
   /** Équipes de joueurs et raid hebdomadaire (ADR 0019). */
   crew: {
     maxMembers: 30,

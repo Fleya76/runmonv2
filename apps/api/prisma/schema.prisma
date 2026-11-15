@@ -112,12 +112,13 @@ model Player {
   /// CHECK (migration) : jamais négatif.
   foulees Int @default(0)
 
-  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   essences      PlayerEssence[]
   ledger        LedgerEntry[]
   league        LeagueProfile?
   dailyMissions DailyMission[]
   crewMember    CrewMember?
+  legendaries   LegendaryClaim[]
 
   @@map("players")
 }
@@ -184,6 +185,12 @@ model LeagueProfile {
   wins               Int       @default(0)
   losses             Int       @default(0)
   aiProfile          AiProfile @default(aggressive) @map("ai_profile")
+  /// Saison du classement (ADR 0020). Valeur par défaut calculée par la base : la saison en
+  /// cours, soit le nombre de blocs de 8 semaines depuis le lundi 5 janvier 1970.
+  season             Int       @default(dbgenerated("floor(((date_part('epoch'::text, now()) - (345600)::double precision) / (4838400)::double precision))"))
+  /// Classement et numéro de la dernière saison terminée, pour sa récompense.
+  lastSeason         Int?      @map("last_season")
+  lastSeasonRating   Int?      @map("last_season_rating")
   /// Vide : les premières créatures de l'équipe défendent.
   defenseCreatureIds String[]  @default([]) @map("defense_creature_ids") @db.Uuid
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -225,6 +232,19 @@ model Duel {
   @@index([attackerId, createdAt(sort: Desc)])
   @@index([defenderId, createdAt(sort: Desc)])
   @@map("duels")
+}
+
+/// Légendaire de saison reçu par un joueur (ADR 0020) : un par saison, une seule fois.
+model LegendaryClaim {
+  playerId   String   @map("player_id") @db.Uuid
+  season     Int
+  creatureId String?  @map("creature_id") @db.Uuid
+  claimedAt  DateTime @default(now()) @map("claimed_at") @db.Timestamptz(3)
+
+  player Player @relation(fields: [playerId], references: [userId], onDelete: Cascade)
+
+  @@id([playerId, season])
+  @@map("legendary_claims")
 }
 
 /// Mission quotidienne d'un joueur (ADR 0014), créée à la première lecture du jour.

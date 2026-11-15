@@ -35,6 +35,8 @@ export function usePlayTurn(battleId: string) {
             // Un duel change le classement, les Foulées, l'XP du jour et les missions.
             gameKeys.league,
             gameKeys.missions,
+            gameKeys.season,
+            gameKeys.crew,
             gameKeys.player,
           ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
         );

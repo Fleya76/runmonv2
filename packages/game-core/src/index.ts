@@ -19,6 +19,7 @@ export * from './rest.js';
 export * from './rng.js';
 export * from './roles.js';
 export * from './rules.js';
+export * from './season.js';
 export * from './species.js';
 export * from './stats.js';
 export * from './streak.js';

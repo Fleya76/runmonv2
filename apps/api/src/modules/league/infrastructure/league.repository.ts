@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { RULES } from '@runmon/game-core';
+import { RULES, seasonIndex } from '@runmon/game-core';
 import { PrismaService } from '../../../common/database/prisma.service.js';
 import type { AiProfile, DuelResult, Prisma } from '../../../generated/prisma/client.js';
 
@@ -21,13 +21,29 @@ const RECENT_DUELS = 30;
 export class LeagueRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Profil du joueur, créé au premier accès. */
-  ensureProfile(playerId: string, db: Db = this.prisma) {
-    return db.leagueProfile.upsert({
-      where: { playerId },
-      create: { playerId },
-      update: {},
-    });
+  /**
+   * Profil du joueur, créé au premier accès, et remis à plat si une nouvelle saison
+   * a commencé depuis sa dernière lecture (ADR 0020) : pas de tâche planifiée.
+   */
+  async ensureProfile(playerId: string, db: Db = this.prisma, now = new Date()) {
+    await db.leagueProfile.upsert({ where: { playerId }, create: { playerId }, update: {} });
+    const season = seasonIndex(now.getTime());
+    const start = RULES.league.startRating;
+    // Une seule instruction, conditionnée à la saison : sans effet si elle est déjà à jour.
+    await db.$executeRaw`
+      UPDATE league_profiles
+      SET last_season = season,
+          last_season_rating = rating,
+          rating = GREATEST(
+            0,
+            round(${start}::numeric + (rating - ${start}::numeric) * ${RULES.season.ratingKept}::numeric)
+          )::int,
+          wins = 0,
+          losses = 0,
+          season = ${season}::int,
+          updated_at = now()
+      WHERE player_id = ${playerId}::uuid AND season < ${season}::int`;
+    return db.leagueProfile.findUniqueOrThrow({ where: { playerId } });
   }
 
   updateDefense(

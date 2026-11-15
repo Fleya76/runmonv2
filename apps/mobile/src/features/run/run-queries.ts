@@ -29,6 +29,10 @@ export function useSubmitActivity() {
           gameKeys.player,
           gameKeys.drops,
           gameKeys.territory,
+          // Une sortie fait avancer les missions, le boss d'équipe et la quête de saison.
+          gameKeys.missions,
+          gameKeys.crew,
+          gameKeys.season,
         ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
       );
     },

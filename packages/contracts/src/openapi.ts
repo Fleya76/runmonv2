@@ -8,6 +8,7 @@ import { registerHealthPaths } from './health/openapi.js';
 import { registerLeaguePaths } from './league/openapi.js';
 import { registerMissionPaths } from './missions/openapi.js';
 import { registerProjectPaths } from './projects/openapi.js';
+import { registerSeasonPaths } from './seasons/openapi.js';
 import { registerTerritoryPaths } from './territories/openapi.js';
 
 export type OpenApiDocument = ReturnType<OpenApiGeneratorV31['generateDocument']>;
@@ -30,6 +31,7 @@ export function buildOpenApiDocument(): OpenApiDocument {
   registerLeaguePaths(registry);
   registerMissionPaths(registry);
   registerCrewPaths(registry);
+  registerSeasonPaths(registry);
 
   const config: DocumentConfig = {
     openapi: '3.1.0',
