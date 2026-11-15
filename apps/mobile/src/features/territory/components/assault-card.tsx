@@ -33,7 +33,9 @@ export function AssaultCard({ cell, onClose }: { cell: TerritoryCell; onClose: (
 
   return (
     <View className="bg-card border-border gap-3 rounded-xl border p-4">
-      <Text className="font-bold">Zone rivale</Text>
+      <Text className="font-bold">
+        {cell.crewTag ? `Zone rivale · équipe [${cell.crewTag}]` : 'Zone rivale'}
+      </Text>
       <ProgressBar value={cell.garrison / 100} label={`Garnison : ${cell.garrison} sur 100`} />
       <Text variant="muted">{`Garnison ${cell.garrison} / 100`}</Text>
       {start.error ? <Banner tone="error" message={describeApiError(start.error)} /> : null}

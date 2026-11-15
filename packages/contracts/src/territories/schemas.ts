@@ -42,6 +42,13 @@ export const territoryCellSchema = z
     zoneId: z.uuid().nullable(),
     /** Zone protégée : pas de siège possible pour l'instant. */
     shielded: z.boolean(),
+    /**
+     * Cellule d'un membre de l'équipe du joueur : ni siège ni assaut entre alliés.
+     * `owner` reste `rival` pour les versions de l'app qui ne connaissent pas les équipes.
+     */
+    ally: z.boolean(),
+    /** Sigle de l'équipe du propriétaire, s'il en a une. Le joueur lui-même reste anonyme. */
+    crewTag: z.string().nullable(),
     /** La zone a un défenseur (sinon elle se prend sans combat). */
     defended: z.boolean(),
     /** Garnison actuelle de la zone, de 0 à 100 ; à 0, elle se prend en la traversant. */

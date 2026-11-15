@@ -2433,6 +2433,15 @@
           "shielded": {
             "type": "boolean"
           },
+          "ally": {
+            "type": "boolean"
+          },
+          "crewTag": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "defended": {
             "type": "boolean"
           },
@@ -2447,6 +2456,8 @@
           "owner",
           "zoneId",
           "shielded",
+          "ally",
+          "crewTag",
           "defended",
           "garrison"
         ]
@@ -2947,6 +2958,202 @@
         "required": [
           "mission",
           "granted"
+        ]
+      },
+      "CrewListResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CrewSummary"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "CrewSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tag": {
+            "type": "string"
+          },
+          "memberCount": {
+            "type": "integer"
+          },
+          "maxMembers": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "tag",
+          "memberCount",
+          "maxMembers"
+        ]
+      },
+      "Crew": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tag": {
+            "type": "string"
+          },
+          "memberCount": {
+            "type": "integer"
+          },
+          "maxMembers": {
+            "type": "integer"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CrewMember"
+            }
+          },
+          "raid": {
+            "$ref": "#/components/schemas/CrewRaid"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "tag",
+          "memberCount",
+          "maxMembers",
+          "members",
+          "raid"
+        ]
+      },
+      "CrewMember": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "member"
+            ]
+          },
+          "raidPoints": {
+            "type": "integer"
+          },
+          "isMe": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "displayName",
+          "role",
+          "raidPoints",
+          "isMe"
+        ]
+      },
+      "CrewRaid": {
+        "type": "object",
+        "properties": {
+          "weekStart": {
+            "type": "string",
+            "format": "date"
+          },
+          "bossType": {
+            "$ref": "#/components/schemas/ElementType"
+          },
+          "hp": {
+            "type": "integer"
+          },
+          "damage": {
+            "type": "integer"
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "claimed": {
+            "type": "boolean"
+          },
+          "reward": {
+            "type": "object",
+            "properties": {
+              "foulees": {
+                "type": "integer"
+              },
+              "essences": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "foulees",
+              "essences"
+            ]
+          }
+        },
+        "required": [
+          "weekStart",
+          "bossType",
+          "hp",
+          "damage",
+          "done",
+          "claimed",
+          "reward"
+        ]
+      },
+      "CreateCrewRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 24,
+            "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N} '’-]*$/u"
+          },
+          "tag": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{2,4}$"
+          }
+        },
+        "required": [
+          "name",
+          "tag"
+        ]
+      },
+      "MyCrewResponse": {
+        "type": "object",
+        "properties": {
+          "crew": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Crew"
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "crew"
         ]
       }
     },
@@ -6169,6 +6376,396 @@
           },
           "404": {
             "description": "Ressource introuvable ou non visible pour cet utilisateur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/crews": {
+      "get": {
+        "operationId": "listCrews",
+        "tags": [
+          "crews"
+        ],
+        "summary": "Équipes à rejoindre",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 24
+            },
+            "required": false,
+            "name": "search",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Équipes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrewListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createCrew",
+        "tags": [
+          "crews"
+        ],
+        "summary": "Créer une équipe",
+        "description": "Le créateur en devient le responsable. Déjà dans une équipe → 409 `CREW_ALREADY_MEMBER` ; nom déjà pris (sans tenir compte de la casse) → 409 `CREW_NAME_TAKEN`.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCrewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Équipe créée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Crew"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/crews/mine": {
+      "get": {
+        "operationId": "getMyCrew",
+        "tags": [
+          "crews"
+        ],
+        "summary": "Mon équipe, ses membres et le boss de la semaine",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Mon équipe, ou `null`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyCrewResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/crews/{crewId}/join": {
+      "post": {
+        "operationId": "joinCrew",
+        "tags": [
+          "crews"
+        ],
+        "summary": "Rejoindre une équipe",
+        "description": "Équipe inconnue → 404 `CREW_NOT_FOUND` ; complète (30 membres) → 409 `CREW_FULL` ; déjà dans une équipe → 409 `CREW_ALREADY_MEMBER`.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "crewId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Équipe rejointe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Crew"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable ou non visible pour cet utilisateur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/crews/leave": {
+      "post": {
+        "operationId": "leaveCrew",
+        "tags": [
+          "crews"
+        ],
+        "summary": "Quitter mon équipe",
+        "description": "Si le responsable part, le membre le plus ancien le remplace ; une équipe vide est supprimée. Sans équipe → 409 `CREW_NOT_MEMBER`.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Équipe quittée."
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/crews/raid/claim": {
+      "post": {
+        "operationId": "claimCrewRaid",
+        "tags": [
+          "crews"
+        ],
+        "summary": "Prendre ma récompense du boss de la semaine",
+        "description": "Une fois par semaine et par joueur, quand le boss est vaincu ; sinon 409 `CREW_RAID_NOT_DONE`. Déjà prise : renvoyée telle quelle, sans nouveau crédit.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "État du raid après la récompense.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrewRaid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
             "content": {
               "application/json": {
                 "schema": {

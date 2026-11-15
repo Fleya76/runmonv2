@@ -1,0 +1,107 @@
+import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
+import { errorResponses, json, sessionSecurity as security } from '../common/openapi.js';
+import {
+  createCrewRequestSchema,
+  crewIdParamsSchema,
+  crewListResponseSchema,
+  crewRaidSchema,
+  crewSchema,
+  listCrewsQuerySchema,
+  myCrewResponseSchema,
+} from './schemas.js';
+
+export function registerCrewPaths(registry: OpenAPIRegistry): void {
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/crews',
+    operationId: 'listCrews',
+    tags: ['crews'],
+    summary: 'Équipes à rejoindre',
+    security,
+    request: { query: listCrewsQuerySchema },
+    responses: {
+      200: { description: 'Équipes.', content: json(crewListResponseSchema) },
+      ...errorResponses(400, 401),
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/api/v1/crews',
+    operationId: 'createCrew',
+    tags: ['crews'],
+    summary: 'Créer une équipe',
+    description:
+      'Le créateur en devient le responsable. Déjà dans une équipe → 409 ' +
+      '`CREW_ALREADY_MEMBER` ; nom déjà pris (sans tenir compte de la casse) → 409 ' +
+      '`CREW_NAME_TAKEN`.',
+    security,
+    request: { body: { content: json(createCrewRequestSchema) } },
+    responses: {
+      201: { description: 'Équipe créée.', content: json(crewSchema) },
+      ...errorResponses(400, 401, 409),
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/crews/mine',
+    operationId: 'getMyCrew',
+    tags: ['crews'],
+    summary: 'Mon équipe, ses membres et le boss de la semaine',
+    security,
+    responses: {
+      200: { description: 'Mon équipe, ou `null`.', content: json(myCrewResponseSchema) },
+      ...errorResponses(401),
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/api/v1/crews/{crewId}/join',
+    operationId: 'joinCrew',
+    tags: ['crews'],
+    summary: 'Rejoindre une équipe',
+    description:
+      'Équipe inconnue → 404 `CREW_NOT_FOUND` ; complète (30 membres) → 409 `CREW_FULL` ; ' +
+      'déjà dans une équipe → 409 `CREW_ALREADY_MEMBER`.',
+    security,
+    request: { params: crewIdParamsSchema },
+    responses: {
+      200: { description: 'Équipe rejointe.', content: json(crewSchema) },
+      ...errorResponses(401, 404, 409),
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/api/v1/crews/leave',
+    operationId: 'leaveCrew',
+    tags: ['crews'],
+    summary: 'Quitter mon équipe',
+    description:
+      'Si le responsable part, le membre le plus ancien le remplace ; une équipe vide est ' +
+      'supprimée. Sans équipe → 409 `CREW_NOT_MEMBER`.',
+    security,
+    responses: {
+      204: { description: 'Équipe quittée.' },
+      ...errorResponses(401, 409),
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/api/v1/crews/raid/claim',
+    operationId: 'claimCrewRaid',
+    tags: ['crews'],
+    summary: 'Prendre ma récompense du boss de la semaine',
+    description:
+      'Une fois par semaine et par joueur, quand le boss est vaincu ; sinon 409 ' +
+      '`CREW_RAID_NOT_DONE`. Déjà prise : renvoyée telle quelle, sans nouveau crédit.',
+    security,
+    responses: {
+      200: { description: 'État du raid après la récompense.', content: json(crewRaidSchema) },
+      ...errorResponses(401, 409),
+    },
+  });
+}

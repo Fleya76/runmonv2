@@ -61,6 +61,8 @@ export function planRun(input: {
   zones: ReadonlyMap<string, ZoneState>;
   /** Zones déjà assiégées par ce coureur dans les dernières 24 h. */
   recentSiegeZoneIds: ReadonlySet<string>;
+  /** Membres de l'équipe du coureur (ADR 0019) : on ne s'attaque pas entre alliés. */
+  allyIds?: ReadonlySet<string>;
   now: Date;
 }): RunPlan {
   const plan: RunPlan = { claim: [], refresh: [], take: [], sieges: [] };
@@ -70,6 +72,7 @@ export function planRun(input: {
     const cell = input.cells.get(h3);
     if (!cell || !isActive(cell, input.now)) plan.claim.push(h3);
     else if (cell.ownerId === input.runnerId) plan.refresh.push(h3);
+    else if (input.allyIds?.has(cell.ownerId)) continue;
     else if (cell.zoneId)
       enemyByZone.set(cell.zoneId, [...(enemyByZone.get(cell.zoneId) ?? []), h3]);
   }

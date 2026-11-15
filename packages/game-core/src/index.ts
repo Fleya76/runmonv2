@@ -7,6 +7,7 @@ export * from './activity/run-context.js';
 export * from './activity/track.js';
 export * from './battle/index.js';
 export * from './creature.js';
+export * from './crew.js';
 export * from './drops.js';
 export * from './economy.js';
 export * from './elements.js';

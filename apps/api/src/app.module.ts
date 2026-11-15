@@ -8,6 +8,7 @@ import { ActivitiesModule } from './modules/activities/index.js';
 import { AuthModule } from './modules/auth/index.js';
 import { BattlesModule } from './modules/battles/index.js';
 import { CreaturesModule } from './modules/creatures/index.js';
+import { CrewsModule } from './modules/crews/index.js';
 import { DocsModule } from './modules/docs/index.js';
 import { EconomyModule } from './modules/economy/index.js';
 import { HealthModule } from './modules/health/index.js';
@@ -36,6 +37,7 @@ import { TerritoriesModule } from './modules/territories/index.js';
     EconomyModule,
     LeagueModule,
     MissionsModule,
+    CrewsModule,
     PlayerModule,
   ],
 })

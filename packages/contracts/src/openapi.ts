@@ -3,6 +3,7 @@ import { registerActivityPaths } from './activities/openapi.js';
 import { registerAuthPaths } from './auth/openapi.js';
 import { registerBattlePaths } from './battles/openapi.js';
 import { registerCreaturePaths } from './creatures/openapi.js';
+import { registerCrewPaths } from './crews/openapi.js';
 import { registerHealthPaths } from './health/openapi.js';
 import { registerLeaguePaths } from './league/openapi.js';
 import { registerMissionPaths } from './missions/openapi.js';
@@ -28,6 +29,7 @@ export function buildOpenApiDocument(): OpenApiDocument {
   registerTerritoryPaths(registry);
   registerLeaguePaths(registry);
   registerMissionPaths(registry);
+  registerCrewPaths(registry);
 
   const config: DocumentConfig = {
     openapi: '3.1.0',

@@ -32,6 +32,7 @@ export default function AppLayout() {
         <Stack.Screen name="creature/[creatureId]" options={{ title: 'Créature' }} />
         <Stack.Screen name="battle/[battleId]" options={{ title: 'Combat' }} />
         <Stack.Screen name="zones" options={{ title: 'Mes zones' }} />
+        <Stack.Screen name="crew" options={{ title: 'Mon équipe' }} />
       </Stack.Protected>
       <Stack.Protected guard={!player.onboarded} redirectTo="/">
         <Stack.Screen name="onboarding" options={{ headerShown: false }} />

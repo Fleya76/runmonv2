@@ -37,7 +37,9 @@ function TerritoryMapView({ start }: { start: MapRegion }) {
   const [selectedH3, setSelectedH3] = useState<string | null>(null);
   // La cellule choisie, dans son état le plus récent (garnison, bouclier).
   const selected: TerritoryCell | null =
-    cells.data?.items.find((cell) => cell.h3 === selectedH3 && cell.owner === 'rival') ?? null;
+    cells.data?.items.find(
+      (cell) => cell.h3 === selectedH3 && cell.owner === 'rival' && !cell.ally,
+    ) ?? null;
 
   const notice = !box
     ? 'Zoomez pour voir les territoires.'
@@ -59,7 +61,12 @@ function TerritoryMapView({ start }: { start: MapRegion }) {
           accessibilityLabel="Carte des territoires"
         >
           {cells.data?.items.map((cell) => {
-            const color = cell.owner === 'mine' ? colors.primary : colors.destructive;
+            const color =
+              cell.owner === 'mine'
+                ? colors.primary
+                : cell.ally
+                  ? colors.success
+                  : colors.destructive;
             return (
               <Polygon
                 key={cell.h3}
@@ -70,7 +77,7 @@ function TerritoryMapView({ start }: { start: MapRegion }) {
                 fillColor={withAlpha(color, cell.shielded ? FILL_ALPHA.shielded : FILL_ALPHA.open)}
                 strokeColor={color}
                 strokeWidth={cell.h3 === selectedH3 ? 3 : 1}
-                tappable={cell.owner === 'rival'}
+                tappable={cell.owner === 'rival' && !cell.ally}
                 onPress={() => setSelectedH3(cell.h3)}
               />
             );
@@ -117,6 +124,10 @@ export function MapLegend() {
       <View className="flex-row items-center gap-2">
         <View className="bg-destructive h-3 w-3 rounded-sm" />
         <Text variant="muted">Zones rivales</Text>
+      </View>
+      <View className="flex-row items-center gap-2">
+        <View className="bg-success h-3 w-3 rounded-sm" />
+        <Text variant="muted">Zones alliées</Text>
       </View>
       <Text variant="muted">Teinte pâle : protégée par un bouclier</Text>
       <Text variant="muted">Touchez une zone rivale pour l’attaquer à distance</Text>

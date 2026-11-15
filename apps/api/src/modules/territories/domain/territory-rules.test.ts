@@ -116,6 +116,19 @@ describe('planRun (specs 5.2)', () => {
     expect(plan(new Map([['z1', zone('z1', { garrison: 10 })]])).sieges).toHaveLength(1);
   });
 
+  it('ne touche pas aux cellules d’un allié (ADR 0019)', () => {
+    const allied = planRun({
+      runnerId: 'ada',
+      crossed: crossedEnemy,
+      cells: new Map(crossedEnemy.map((h3) => [h3, cell(h3, 'eve', 'z1')])),
+      zones: new Map([['z1', zone('z1')]]),
+      recentSiegeZoneIds: new Set(),
+      allyIds: new Set(['ada', 'eve']),
+      now,
+    });
+    expect(allied).toEqual({ claim: [], refresh: [], take: [], sieges: [] });
+  });
+
   it('respecte le bouclier et la limite d’un siège par 24 h', () => {
     const shielded = zone('z1', { shieldUntil: new Date(now.getTime() + 3_600_000) });
     expect(plan(new Map([['z1', shielded]])).sieges).toEqual([]);

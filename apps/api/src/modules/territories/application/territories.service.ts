@@ -23,6 +23,7 @@ import { AppError } from '../../../common/errors/app-error.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { type BattleRecord, BattlesService } from '../../battles/index.js';
 import { CreaturesRepository, playerNotOnboarded, toCreatureState } from '../../creatures/index.js';
+import { CrewsRepository } from '../../crews/index.js';
 import { EconomyService, utcDayStart } from '../../economy/index.js';
 import { crossedCells } from '../domain/cells.js';
 import { decayCutoff, hoursFrom, planRun, regroupZones } from '../domain/territory-rules.js';
@@ -60,6 +61,7 @@ export class TerritoriesService {
     private readonly creatures: CreaturesRepository,
     private readonly battles: BattlesService,
     private readonly economy: EconomyService,
+    private readonly crews: CrewsRepository,
   ) {}
 
   // --- Sortie ----------------------------------------------------------------
@@ -106,7 +108,16 @@ export class TerritoriesService {
       enemyZoneIds,
       hoursFrom(now, -T.siegeCooldownH),
     );
-    const plan = planRun({ runnerId, crossed, cells, zones, recentSiegeZoneIds: recent, now });
+    const allyIds = new Set(await this.crews.crewmateIds(runnerId, tx));
+    const plan = planRun({
+      runnerId,
+      crossed,
+      cells,
+      zones,
+      recentSiegeZoneIds: recent,
+      allyIds,
+      now,
+    });
 
     const taken = plan.take.flatMap((take) => take.cells);
     await this.territories.claimCells(tx, runnerId, [...plan.claim, ...taken], now);
@@ -355,12 +366,16 @@ export class TerritoriesService {
       [...new Set(shown.flatMap((row) => (row.zoneId ? [row.zoneId] : [])))],
       now,
     );
+    const allies = new Set(await this.crews.crewmateIds(viewerId));
+    const tags = await this.crews.tagsOf([...new Set(shown.map((row) => row.ownerId))]);
     return {
       cells: shown.map((row) => ({
         h3: row.h3,
         mine: row.ownerId === viewerId,
         zoneId: row.zoneId,
         shielded: row.zone?.shieldUntil ? row.zone.shieldUntil.getTime() > now.getTime() : false,
+        ally: row.ownerId !== viewerId && allies.has(row.ownerId),
+        crewTag: tags.get(row.ownerId) ?? null,
         defended: Boolean(row.zone?.defenderCreatureId),
         garrison: (row.zoneId ? garrisons.get(row.zoneId)?.current : undefined) ?? G.max,
       })),
@@ -399,6 +414,10 @@ export class TerritoriesService {
 
       const zone = await this.territories.findRivalZone(tx, attackerId, zoneId, decayCutoff(now));
       if (!zone) throw zoneNotFound();
+      // On n'attaque pas la zone d'un membre de son équipe.
+      if ((await this.crews.crewmateIds(attackerId, tx)).includes(zone.ownerId)) {
+        throw zoneNotFound();
+      }
       const refuse = (code: string, message: string) => AppError.conflict(code, message);
       if (zone.shieldUntil && zone.shieldUntil.getTime() > now.getTime()) {
         throw refuse(TerritoryErrorCode.ZoneShielded, 'Cette zone est protégée par un bouclier.');

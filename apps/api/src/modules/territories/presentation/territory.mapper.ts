@@ -12,6 +12,8 @@ export function toCellDto(cell: {
   mine: boolean;
   zoneId: string | null;
   shielded: boolean;
+  ally: boolean;
+  crewTag: string | null;
   defended: boolean;
   garrison: number;
 }): TerritoryCell {
@@ -21,6 +23,8 @@ export function toCellDto(cell: {
     owner: cell.mine ? 'mine' : 'rival',
     zoneId: cell.zoneId,
     shielded: cell.shielded,
+    ally: cell.ally,
+    crewTag: cell.crewTag,
     defended: cell.defended,
     garrison: cell.garrison,
   };

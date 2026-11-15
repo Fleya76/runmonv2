@@ -117,8 +117,43 @@ model Player {
   ledger        LedgerEntry[]
   league        LeagueProfile?
   dailyMissions DailyMission[]
+  crewMember    CrewMember?
 
   @@map("players")
+}
+
+enum CrewRole {
+  owner
+  member
+
+  @@map("crew_role")
+}
+
+/// Équipe de joueurs (ADR 0019). Index unique sur `lower(name)` ajouté en SQL (migration).
+model Crew {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String
+  /// Sigle de 2 à 4 caractères, affiché sur la carte.
+  tag       String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  members CrewMember[]
+
+  @@map("crews")
+}
+
+/// Appartenance à une équipe : un joueur n'en a qu'une (`player_id` unique).
+model CrewMember {
+  crewId   String   @map("crew_id") @db.Uuid
+  playerId String   @unique @map("player_id") @db.Uuid
+  role     CrewRole @default(member)
+  joinedAt DateTime @default(now()) @map("joined_at") @db.Timestamptz(3)
+
+  crew   Crew   @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  player Player @relation(fields: [playerId], references: [userId], onDelete: Cascade)
+
+  @@id([crewId, playerId])
+  @@map("crew_members")
 }
 
 /// Registre des gains et dépenses (ADR 0014). `key` rend chaque mouvement idempotent :

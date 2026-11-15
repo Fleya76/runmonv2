@@ -127,6 +127,20 @@ export const RULES = {
     defenseWinFoulees: 5,
   },
 
+  /** Équipes de joueurs et raid hebdomadaire (ADR 0019). */
+  crew: {
+    maxMembers: 30,
+    raid: {
+      hpPerMember: 50,
+      minHp: 100,
+      /** Dégâts au boss par km couru dans la semaine. */
+      perKm: 10,
+      /** Dégâts par duel ou assaut gagné dans la semaine. */
+      perWin: 5,
+      reward: { foulees: 150, essences: 20 },
+    },
+  },
+
   /** Missions quotidiennes (ADR 0014). */
   missions: {
     perDay: 3,
