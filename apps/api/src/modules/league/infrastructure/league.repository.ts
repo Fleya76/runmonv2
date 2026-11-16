@@ -58,9 +58,12 @@ export class LeagueRepository {
     });
   }
 
-  /** Duels lancés par le joueur depuis `since` (quota quotidien de duels classés). */
+  /**
+   * Duels classés lancés par le joueur depuis `since` (quota quotidien). Les défis
+   * amicaux et les duels hors quota n'entament pas le quota.
+   */
   countAttacksSince(attackerId: string, since: Date, db: Db = this.prisma): Promise<number> {
-    return db.duel.count({ where: { attackerId, createdAt: { gte: since } } });
+    return db.duel.count({ where: { attackerId, ranked: true, createdAt: { gte: since } } });
   }
 
   /**

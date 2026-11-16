@@ -11,6 +11,7 @@ import { formatDistance, formatDuration, formatPace } from '@/shared/lib/format'
 import { cn } from '@/shared/lib/utils';
 import { useSubmitActivity } from '../run-queries';
 import { liveStats } from '../run-session';
+import { useRunCues } from '../use-run-cues';
 import { useRunTracker } from '../use-run-tracker';
 
 const KINDS: { value: ActivityKind; label: string }[] = [
@@ -37,6 +38,8 @@ export function RunRecorder() {
   const { status, session } = tracker;
   const stats = session ? liveStats(session, tracker.now) : null;
   const running = status.kind === 'running';
+  const [voice, setVoice] = useState(true);
+  useRunCues(running && stats ? stats.distanceM : null, stats?.elapsedS ?? 0, voice);
 
   const send = () => {
     if (!session) return;
@@ -158,9 +161,19 @@ export function RunRecorder() {
       ) : null}
 
       {running ? (
-        <Button size="lg" variant="destructive" onPress={confirmStop}>
-          <Text>Terminer</Text>
-        </Button>
+        <>
+          <Button
+            variant="outline"
+            accessibilityRole="switch"
+            accessibilityState={{ checked: voice }}
+            onPress={() => setVoice((value) => !value)}
+          >
+            <Text>{voice ? 'Annonces vocales : activées' : 'Annonces vocales : coupées'}</Text>
+          </Button>
+          <Button size="lg" variant="destructive" onPress={confirmStop}>
+            <Text>Terminer</Text>
+          </Button>
+        </>
       ) : null}
 
       {status.kind === 'stopped' && stats ? (

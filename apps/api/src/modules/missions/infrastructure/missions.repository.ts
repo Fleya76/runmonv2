@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { DayStats } from '@runmon/game-core';
+import type { DayStats, WeekStats } from '@runmon/game-core';
 import { PrismaService } from '../../../common/database/prisma.service.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 
@@ -96,6 +96,35 @@ export class MissionsRepository {
       battlesWon,
       duelsPlayed,
       duelsWon,
+    };
+  }
+
+  /** Ce que le joueur a fait depuis `since` (début de la semaine). */
+  async weekStats(playerId: string, since: Date, db: Db = this.prisma): Promise<WeekStats> {
+    const [runs, duelsWon, battlesWon] = await Promise.all([
+      db.activity.aggregate({
+        where: { ownerId: playerId, status: 'accepted', startedAt: { gte: since } },
+        _sum: { distanceM: true },
+        _count: { _all: true },
+      }),
+      // Classés seulement : les duels hors quota et les défis amicaux sont illimités.
+      db.duel.count({
+        where: { attackerId: playerId, ranked: true, result: 'won', resolvedAt: { gte: since } },
+      }),
+      db.battle.count({
+        where: {
+          ownerId: playerId,
+          status: 'finished',
+          finishedAt: { gte: since },
+          result: { in: ['won', 'captured', 'escaped'] },
+        },
+      }),
+    ]);
+    return {
+      distanceM: runs._sum.distanceM ?? 0,
+      runs: runs._count._all,
+      duelsWon,
+      battlesWon,
     };
   }
 }

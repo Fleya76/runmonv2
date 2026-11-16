@@ -5,6 +5,8 @@ import {
   missionListResponseSchema,
   missionParamsSchema,
   missionSchema,
+  weeklyMissionsSchema,
+  weeklySlotParamsSchema,
 } from './schemas.js';
 
 export function registerMissionPaths(registry: OpenAPIRegistry): void {
@@ -55,6 +57,39 @@ export function registerMissionPaths(registry: OpenAPIRegistry): void {
     responses: {
       200: { description: 'Mission de remplacement.', content: json(missionSchema) },
       ...errorResponses(400, 401, 404, 409),
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/api/v1/missions/weekly/{slot}/claim',
+    operationId: 'claimWeeklyMission',
+    tags: ['missions'],
+    summary: 'Réclamer une mission de la semaine terminée',
+    description:
+      'Mission inconnue → 404 `MISSION_NOT_FOUND` ; non terminée → 409 `MISSION_NOT_COMPLETED` ; ' +
+      'déjà réclamée → 409 `MISSION_ALREADY_CLAIMED`.',
+    security,
+    request: { params: weeklySlotParamsSchema },
+    responses: {
+      200: { description: 'Missions de la semaine.', content: json(weeklyMissionsSchema) },
+      ...errorResponses(400, 401, 404, 409),
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/api/v1/missions/weekly/chest/claim',
+    operationId: 'claimWeeklyChest',
+    tags: ['missions'],
+    summary: 'Ouvrir le coffre de la semaine',
+    description:
+      'À partir de 3 missions de la semaine terminées ; sinon 409 `MISSION_NOT_COMPLETED`. ' +
+      'Déjà ouvert → 409 `MISSION_ALREADY_CLAIMED`.',
+    security,
+    responses: {
+      200: { description: 'Missions de la semaine.', content: json(weeklyMissionsSchema) },
+      ...errorResponses(401, 409),
     },
   });
 }

@@ -5,6 +5,7 @@ import {
   battleSchema,
   claimMissionResponseSchema,
   creatureSchema,
+  crewSchema,
   duelListResponseSchema,
   duelSchema,
   leagueProfileSchema,
@@ -256,6 +257,50 @@ describe('Jouer partout : Foulées, ligue de duels et missions', () => {
         .expect(200);
     });
 
+    it('défie un membre de son équipe, hors classement et sans récompense', async () => {
+      const { ada, eve, rating } = await rivals();
+      const stranger = await player('Zoé');
+      const refuse = async (opponentId: string) => {
+        const res = await ada.client.post('/api/v1/league/duels').send({ opponentId });
+        expect(res.status).toBe(409);
+        expect(errorCode(res.body)).toBe('LEAGUE_INVALID_OPPONENT');
+      };
+      // Sans équipe commune, pas de défi ; on ne se défie pas soi-même.
+      await refuse(eve.client.user.id);
+      await refuse(ada.client.user.id);
+
+      const crew = crewSchema.parse(
+        (
+          await ada.client
+            .post('/api/v1/crews')
+            .send({ name: `Défi ${rating}`, tag: 'DF' })
+            .expect(201)
+        ).body,
+      );
+      await eve.client.post(`/api/v1/crews/${crew.id}/join`).expect(200);
+      await refuse(stranger.client.user.id);
+
+      const duel = duelSchema.parse(
+        (
+          await ada.client
+            .post('/api/v1/league/duels')
+            .send({ opponentId: eve.client.user.id })
+            .expect(200)
+        ).body,
+      );
+      expect(duel).toMatchObject({ ranked: false, opponentName: 'Eve' });
+      await ada.client
+        .post(`/api/v1/battles/${duel.battleId}/turns`)
+        .send({ step: 0, action: { kind: 'auto' } })
+        .expect(200);
+
+      const league = leagueProfileSchema.parse(
+        (await ada.client.get('/api/v1/league').expect(200)).body,
+      );
+      expect(league).toMatchObject({ rating, wins: 0, losses: 0 });
+      expect(await profileOf(ada.client)).toMatchObject({ foulees: 0, homeXp: { today: 0 } });
+    });
+
     it('ne classe plus au-delà de 5 duels par jour, et plafonne l’XP du jour', async () => {
       const { ada } = await rivals();
       for (let played = 0; played < 5; played += 1) {
@@ -347,6 +392,68 @@ describe('Jouer partout : Foulées, ligue de duels et missions', () => {
       expect(twice.status).toBe(409);
       expect(errorCode(twice.body)).toBe('MISSION_ALREADY_CLAIMED');
       expect((await profileOf(ada.client)).foulees).toBe(after.foulees);
+    });
+
+    it('propose 4 missions de la semaine et un coffre à partir de 3 terminées', async () => {
+      const { ada } = await rivals();
+      const { weekly } = await missionsOf(ada.client);
+      expect(weekly.items.map((mission) => mission.kind)).toEqual(['run', 'home', 'home', 'home']);
+      expect(weekly.chest).toMatchObject({ needed: 3, completed: 0, ready: false, claimed: false });
+
+      const early = await ada.client.post('/api/v1/missions/weekly/1/claim');
+      expect(early.status).toBe(409);
+      expect(errorCode(early.body)).toBe('MISSION_NOT_COMPLETED');
+      const chestEarly = await ada.client.post('/api/v1/missions/weekly/chest/claim');
+      expect(errorCode(chestEarly.body)).toBe('MISSION_NOT_COMPLETED');
+      expect((await ada.client.post('/api/v1/missions/weekly/7/claim')).status).toBe(404);
+
+      // 12 duels gagnés dans la semaine, posés pour le test : les trois missions sans sortie.
+      const eveId = (await prisma.duel.findFirst({ where: { attackerId: ada.client.user.id } }))
+        ?.defenderId;
+      const other = eveId ?? (await player('Bob')).client.user.id;
+      const now = new Date();
+      await prisma.duel.createMany({
+        data: Array.from({ length: 12 }, () => ({
+          attackerId: ada.client.user.id,
+          defenderId: other,
+          ranked: true,
+          result: 'won' as const,
+          attackerRating: 1_000,
+          defenderRating: 1_000,
+          resolvedAt: now,
+        })),
+      });
+      await prisma.battle.createMany({
+        data: Array.from({ length: 12 }, () => ({
+          ownerId: ada.client.user.id,
+          mode: 'duel' as const,
+          status: 'finished' as const,
+          result: 'won' as const,
+          seed: 1,
+          rulesVersion: 4,
+          teams: {},
+          finishedAt: now,
+        })),
+      });
+
+      const ready = (await missionsOf(ada.client)).weekly;
+      const done = ready.items.filter((mission) => mission.completed);
+      expect(done.map((mission) => mission.kind)).toEqual(['home', 'home', 'home']);
+      expect(ready.chest).toMatchObject({ completed: 3, ready: true });
+
+      const first = done[0];
+      if (!first) throw new Error('mission attendue');
+      const before = (await profileOf(ada.client)).foulees;
+      await ada.client.post(`/api/v1/missions/weekly/${first.slot}/claim`).expect(200);
+      expect((await profileOf(ada.client)).foulees).toBe(before + first.foulees);
+      const twice = await ada.client.post(`/api/v1/missions/weekly/${first.slot}/claim`);
+      expect(errorCode(twice.body)).toBe('MISSION_ALREADY_CLAIMED');
+
+      await ada.client.post('/api/v1/missions/weekly/chest/claim').expect(200);
+      expect((await profileOf(ada.client)).foulees).toBe(before + first.foulees + 150);
+      const chestTwice = await ada.client.post('/api/v1/missions/weekly/chest/claim');
+      expect(errorCode(chestTwice.body)).toBe('MISSION_ALREADY_CLAIMED');
+      expect((await missionsOf(ada.client)).weekly.chest.claimed).toBe(true);
     });
 
     it('répond 404 pour une mission trop ancienne ou inconnue', async () => {

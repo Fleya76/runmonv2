@@ -7,6 +7,9 @@ import {
   MISSIONS,
   rerollMission,
   utcDayIndex,
+  WEEKLY_MISSIONS,
+  weeklyMissions,
+  weeklyProgress,
 } from './missions.js';
 
 const player = '0190f6c2-0000-7000-8000-000000000001';
@@ -56,5 +59,24 @@ describe('utcDayIndex', () => {
   it('change à minuit UTC', () => {
     expect(utcDayIndex(Date.UTC(2026, 10, 14, 23, 59))).toBe(utcDayIndex(Date.UTC(2026, 10, 14)));
     expect(utcDayIndex(Date.UTC(2026, 10, 15))).toBe(utcDayIndex(Date.UTC(2026, 10, 14)) + 1);
+  });
+});
+
+describe('missions de la semaine (ADR 0021)', () => {
+  it('donne 4 missions distinctes : une de course, trois jouables partout', () => {
+    for (let week = 2_960; week < 3_000; week += 1) {
+      const missions = weeklyMissions(player, week);
+      expect(missions.map((mission) => mission.kind)).toEqual(['run', 'home', 'home', 'home']);
+      expect(new Set(missions.map((mission) => mission.id)).size).toBe(4);
+    }
+    expect(weeklyMissions(player, 2_960)).toEqual(weeklyMissions(player, 2_960));
+  });
+
+  it('suit la statistique de la semaine, bornée à la cible', () => {
+    const mission = WEEKLY_MISSIONS.find((item) => item.id === 'week-duels-5');
+    if (!mission) throw new Error('mission absente');
+    const stats = { distanceM: 0, runs: 0, duelsWon: 7, battlesWon: 9 };
+    expect(weeklyProgress(mission, stats)).toBe(5);
+    expect(weeklyProgress(mission, { ...stats, duelsWon: 2 })).toBe(2);
   });
 });

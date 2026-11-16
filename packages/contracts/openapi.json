@@ -2832,6 +2832,10 @@
             },
             "minItems": 1,
             "maxItems": 3
+          },
+          "opponentId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -2861,11 +2865,15 @@
           "rerollsLeft": {
             "type": "integer",
             "minimum": 0
+          },
+          "weekly": {
+            "$ref": "#/components/schemas/WeeklyMissions"
           }
         },
         "required": [
           "items",
-          "rerollsLeft"
+          "rerollsLeft",
+          "weekly"
         ]
       },
       "Mission": {
@@ -2931,6 +2939,101 @@
           "completed",
           "claimed",
           "reward"
+        ]
+      },
+      "WeeklyMissions": {
+        "type": "object",
+        "properties": {
+          "weekStart": {
+            "type": "string",
+            "format": "date"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeeklyMission"
+            }
+          },
+          "chest": {
+            "type": "object",
+            "properties": {
+              "needed": {
+                "type": "integer"
+              },
+              "completed": {
+                "type": "integer"
+              },
+              "ready": {
+                "type": "boolean"
+              },
+              "claimed": {
+                "type": "boolean"
+              },
+              "foulees": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "needed",
+              "completed",
+              "ready",
+              "claimed",
+              "foulees"
+            ]
+          }
+        },
+        "required": [
+          "weekStart",
+          "items",
+          "chest"
+        ]
+      },
+      "WeeklyMission": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "missionId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "run",
+              "home"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "target": {
+            "type": "integer"
+          },
+          "progress": {
+            "type": "integer"
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "claimed": {
+            "type": "boolean"
+          },
+          "foulees": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slot",
+          "missionId",
+          "kind",
+          "title",
+          "target",
+          "progress",
+          "completed",
+          "claimed",
+          "foulees"
         ]
       },
       "ClaimMissionResponse": {
@@ -3044,6 +3147,10 @@
       "CrewMember": {
         "type": "object",
         "properties": {
+          "playerId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "displayName": {
             "type": "string"
           },
@@ -3062,6 +3169,7 @@
           }
         },
         "required": [
+          "playerId",
           "displayName",
           "role",
           "raidPoints",
@@ -6099,7 +6207,7 @@
           "league"
         ],
         "summary": "Lancer un duel contre l’équipe de défense d’un autre joueur",
-        "description": "Jouable partout, sans sortie. L’adversaire est choisi par le serveur parmi les classements proches ; toutes les créatures sont ramenées au niveau de la ligue. Un duel déjà en cours est renvoyé tel quel. Le combat se joue avec `POST /battles/{id}/turns`. Aucun adversaire → 409 `LEAGUE_NO_OPPONENT` ; équipe invalide → 409 `LEAGUE_INVALID_TEAM`.",
+        "description": "Jouable partout, sans sortie. L’adversaire est choisi par le serveur parmi les classements proches ; toutes les créatures sont ramenées au niveau de la ligue. Un duel déjà en cours est renvoyé tel quel. Le combat se joue avec `POST /battles/{id}/turns`. Aucun adversaire → 409 `LEAGUE_NO_OPPONENT` ; équipe invalide → 409 `LEAGUE_INVALID_TEAM`. Avec `opponentId`, défi amical contre un membre de son équipe : hors classement et sans récompense ; autre joueur → 409 `LEAGUE_INVALID_OPPONENT`.",
         "security": [
           {
             "sessionCookie": []
@@ -6456,6 +6564,161 @@
           },
           "404": {
             "description": "Ressource introuvable ou non visible pour cet utilisateur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/missions/weekly/{slot}/claim": {
+      "post": {
+        "operationId": "claimWeeklyMission",
+        "tags": [
+          "missions"
+        ],
+        "summary": "Réclamer une mission de la semaine terminée",
+        "description": "Mission inconnue → 404 `MISSION_NOT_FOUND` ; non terminée → 409 `MISSION_NOT_COMPLETED` ; déjà réclamée → 409 `MISSION_ALREADY_CLAIMED`.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 9
+            },
+            "required": false,
+            "name": "slot",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Missions de la semaine.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyMissions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable ou non visible pour cet utilisateur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/missions/weekly/chest/claim": {
+      "post": {
+        "operationId": "claimWeeklyChest",
+        "tags": [
+          "missions"
+        ],
+        "summary": "Ouvrir le coffre de la semaine",
+        "description": "À partir de 3 missions de la semaine terminées ; sinon 409 `MISSION_NOT_COMPLETED`. Déjà ouvert → 409 `MISSION_ALREADY_CLAIMED`.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Missions de la semaine.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyMissions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
             "content": {
               "application/json": {
                 "schema": {

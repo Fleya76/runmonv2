@@ -98,10 +98,22 @@ describe('Saisons : remise à plat du classement, récompense et légendaire', (
     expect(early.status).toBe(409);
     expect(errorCode(early.body)).toBe('SEASON_LEGENDARY_NOT_READY');
 
-    // 75 duels gagnés dans la saison, posés pour le test : 150 points, sans courir.
+    // 75 duels classés gagnés dans la saison, posés pour le test : 150 points, sans courir.
     const now = new Date();
     await prisma.duel.createMany({
       data: Array.from({ length: 75 }, () => ({
+        attackerId: ada.user.id,
+        defenderId: eve.user.id,
+        ranked: true,
+        result: 'won' as const,
+        attackerRating: 1_000,
+        defenderRating: 1_000,
+        resolvedAt: now,
+      })),
+    });
+    // Les duels hors classement, illimités, ne comptent pas.
+    await prisma.duel.createMany({
+      data: Array.from({ length: 20 }, () => ({
         attackerId: ada.user.id,
         defenderId: eve.user.id,
         ranked: false,

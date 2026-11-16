@@ -16,6 +16,7 @@ import {
   playerNotOnboarded,
   toCreatureState,
 } from '../../creatures/index.js';
+import { CrewsRepository } from '../../crews/index.js';
 import { EconomyService, utcDayStart } from '../../economy/index.js';
 import { type DuelRecord, LeagueRepository } from '../infrastructure/league.repository.js';
 
@@ -47,6 +48,7 @@ export class LeagueService {
     private readonly creatures: CreaturesRepository,
     private readonly battles: BattlesService,
     private readonly economy: EconomyService,
+    private readonly crews: CrewsRepository,
   ) {}
 
   async profile(playerId: string, now = new Date()): Promise<LeagueProfileView> {
@@ -131,7 +133,20 @@ export class LeagueService {
 
       const today = utcDayStart(now);
       const me = await this.league.ensureProfile(attackerId, tx);
-      const opponent = await this.league.pickOpponent(tx, attackerId, me.rating, today);
+      // Défi amical : un membre de son équipe, désigné. Sinon, un adversaire de ligue.
+      const challenged = request.opponentId;
+      if (challenged) {
+        const crewmates = await this.crews.crewmateIds(attackerId, tx);
+        if (challenged === attackerId || !crewmates.includes(challenged)) {
+          throw AppError.conflict(
+            LeagueErrorCode.InvalidOpponent,
+            'Vous ne pouvez défier qu’un autre membre de votre équipe.',
+          );
+        }
+      }
+      const opponent = challenged
+        ? { playerId: challenged }
+        : await this.league.pickOpponent(tx, attackerId, me.rating, today);
       if (!opponent) {
         throw AppError.conflict(
           LeagueErrorCode.NoOpponent,
@@ -152,7 +167,8 @@ export class LeagueService {
       const duel = await this.league.createDuel(tx, {
         attackerId,
         defenderId: opponent.playerId,
-        ranked: attacks < L.rankedPerDay,
+        // Un défi amical ne compte ni pour le classement ni pour les récompenses.
+        ranked: !challenged && attacks < L.rankedPerDay,
         attackerRating: me.rating,
         defenderRating: opponentProfile.rating,
       });

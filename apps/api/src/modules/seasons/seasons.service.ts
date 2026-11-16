@@ -62,7 +62,10 @@ export class SeasonsService {
         where: { ownerId: playerId, status: 'accepted', startedAt: { gte: since } },
         _sum: { distanceM: true },
       }),
-      db.duel.count({ where: { attackerId: playerId, result: 'won', resolvedAt: { gte: since } } }),
+      // Classés seulement : les duels hors quota et les défis amicaux sont illimités.
+      db.duel.count({
+        where: { attackerId: playerId, ranked: true, result: 'won', resolvedAt: { gte: since } },
+      }),
       db.assault.count({
         where: { attackerId: playerId, result: 'won', resolvedAt: { gte: since } },
       }),

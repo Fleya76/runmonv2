@@ -36,3 +36,27 @@ export function useRerollMission() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: gameKeys.missions }),
   });
 }
+
+/** Les missions de la semaine ne donnent que des Foulées : missions et profil à recharger. */
+function useWeeklyClaim<TInput>(mutationFn: (input: TInput) => Promise<unknown>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: () =>
+      Promise.all(
+        [gameKeys.missions, gameKeys.player].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      ),
+  });
+}
+
+export function useClaimWeeklyMission() {
+  return useWeeklyClaim((slot: number) =>
+    unwrap(api.POST('/api/v1/missions/weekly/{slot}/claim', { params: { path: { slot } } })),
+  );
+}
+
+export function useClaimWeeklyChest() {
+  return useWeeklyClaim(() => unwrap(api.POST('/api/v1/missions/weekly/chest/claim')));
+}

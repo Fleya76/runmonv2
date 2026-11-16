@@ -175,3 +175,110 @@ export function rerollMission(
 export function missionProgress(mission: MissionDefinition, stats: DayStats): number {
   return Math.min(mission.target, Math.max(0, stats[mission.metric]));
 }
+
+/** Ce qu'un joueur a fait depuis le début de la semaine (lundi UTC). */
+export interface WeekStats {
+  distanceM: number;
+  /** Sorties acceptées. */
+  runs: number;
+  duelsWon: number;
+  battlesWon: number;
+}
+
+export const EMPTY_WEEK_STATS: WeekStats = { distanceM: 0, runs: 0, duelsWon: 0, battlesWon: 0 };
+
+export interface WeeklyMissionDefinition {
+  id: string;
+  kind: 'run' | 'home';
+  metric: keyof WeekStats;
+  target: number;
+  title: string;
+  foulees: number;
+}
+
+/** Catalogue des missions de la semaine (ADR 0021) : des Foulées, pas d'XP. */
+export const WEEKLY_MISSIONS: readonly WeeklyMissionDefinition[] = [
+  {
+    id: 'week-move-10k',
+    kind: 'run',
+    metric: 'distanceM',
+    target: 10_000,
+    title: 'Parcourez 10 km dans la semaine',
+    foulees: 80,
+  },
+  {
+    id: 'week-move-20k',
+    kind: 'run',
+    metric: 'distanceM',
+    target: 20_000,
+    title: 'Parcourez 20 km dans la semaine',
+    foulees: 150,
+  },
+  {
+    id: 'week-runs-3',
+    kind: 'run',
+    metric: 'runs',
+    target: 3,
+    title: 'Faites 3 sorties dans la semaine',
+    foulees: 100,
+  },
+  {
+    id: 'week-duels-5',
+    kind: 'home',
+    metric: 'duelsWon',
+    target: 5,
+    title: 'Gagnez 5 duels de ligue',
+    foulees: 80,
+  },
+  {
+    id: 'week-duels-10',
+    kind: 'home',
+    metric: 'duelsWon',
+    target: 10,
+    title: 'Gagnez 10 duels de ligue',
+    foulees: 150,
+  },
+  {
+    id: 'week-battles-5',
+    kind: 'home',
+    metric: 'battlesWon',
+    target: 5,
+    title: 'Gagnez 5 combats, quels qu’ils soient',
+    foulees: 60,
+  },
+  {
+    id: 'week-battles-12',
+    kind: 'home',
+    metric: 'battlesWon',
+    target: 12,
+    title: 'Gagnez 12 combats, quels qu’ils soient',
+    foulees: 120,
+  },
+];
+
+/**
+ * Missions de la semaine d'un joueur : une de course, trois jouables partout,
+ * toutes distinctes. Le coffre s'ouvre à 3 missions sur 4 : il reste accessible
+ * sans sortir.
+ */
+export function weeklyMissions(playerId: string, week: number): WeeklyMissionDefinition[] {
+  const rng = createRng(seedFor(`${playerId}:week`, week));
+  const run = pick(
+    WEEKLY_MISSIONS.filter((mission) => mission.kind === 'run'),
+    rng.next(),
+  );
+  const chosen: WeeklyMissionDefinition[] = run ? [run] : [];
+  while (chosen.length < RULES.missions.weekly.perWeek) {
+    const pool = WEEKLY_MISSIONS.filter(
+      (mission) => mission.kind === 'home' && !chosen.includes(mission),
+    );
+    const next = pick(pool, rng.next());
+    if (!next) break;
+    chosen.push(next);
+  }
+  return chosen;
+}
+
+export function weeklyProgress(mission: WeeklyMissionDefinition, stats: WeekStats): number {
+  return Math.min(mission.target, Math.max(0, stats[mission.metric]));
+}

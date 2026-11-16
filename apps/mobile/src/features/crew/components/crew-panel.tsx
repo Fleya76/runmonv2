@@ -1,5 +1,7 @@
 import type { Crew } from '@runmon/contracts';
+import { useRouter } from 'expo-router';
 import { Alert, View } from 'react-native';
+import { useStartDuel } from '@/features/league';
 import { Banner } from '@/shared/components/banner';
 import { Pill } from '@/shared/components/pill';
 import { ProgressBar } from '@/shared/components/progress-bar';
@@ -34,14 +36,31 @@ function Raid({ crew }: { crew: Crew }) {
 }
 
 function Members({ crew }: { crew: Crew }) {
+  const router = useRouter();
+  const challenge = useStartDuel();
+  const defy = (opponentId: string) =>
+    challenge.mutate(
+      { opponentId },
+      {
+        onSuccess: (duel) => {
+          if (duel.battleId) {
+            router.push({ pathname: '/battle/[battleId]', params: { battleId: duel.battleId } });
+          }
+        },
+      },
+    );
   return (
     <View className="gap-2">
       <Text variant="large" role="heading">
         Membres
       </Text>
-      {crew.members.map((member, index) => (
+      <Text variant="muted">
+        Un défi vous oppose à l’équipe de défense d’un membre : pour le plaisir, hors classement.
+      </Text>
+      {challenge.error ? <Banner tone="error" message={describeApiError(challenge.error)} /> : null}
+      {crew.members.map((member) => (
         <View
-          key={`${member.displayName}-${index}`}
+          key={member.playerId}
           className="bg-card border-border flex-row items-center justify-between gap-3 rounded-lg border p-3"
         >
           <View className="flex-1 flex-row flex-wrap items-center gap-2">
@@ -50,6 +69,16 @@ function Members({ crew }: { crew: Crew }) {
             {member.role === 'owner' ? <Pill label="Responsable" /> : null}
           </View>
           <Text variant="muted">{`${member.raidPoints} pts`}</Text>
+          {member.isMe ? null : (
+            <Button
+              variant="outline"
+              disabled={challenge.isPending}
+              pending={challenge.isPending && challenge.variables.opponentId === member.playerId}
+              onPress={() => defy(member.playerId)}
+            >
+              <Text>Défier</Text>
+            </Button>
+          )}
         </View>
       ))}
     </View>

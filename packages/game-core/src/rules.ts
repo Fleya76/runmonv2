@@ -158,6 +158,8 @@ export const RULES = {
     rerollsPerDay: 1,
     /** Une mission reste réclamable ce nombre de jours (aujourd'hui compris). */
     keepDays: 2,
+    /** Missions de la semaine (ADR 0021) : 4 par semaine, coffre à partir de 3 terminées. */
+    weekly: { perWeek: 4, chestNeeds: 3, chestFoulees: 150 },
   },
 
   /**

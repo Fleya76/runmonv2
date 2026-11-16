@@ -37,6 +37,7 @@ function toCrewDto({ crew, points, raid }: CrewView, viewerId: string): Crew {
     memberCount: crew.members.length,
     maxMembers: MAX,
     members: crew.members.map((member) => ({
+      playerId: member.playerId,
       displayName: member.player.user.displayName,
       role: member.role,
       raidPoints: points.get(member.playerId) ?? 0,

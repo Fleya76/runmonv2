@@ -45,6 +45,8 @@ export const crewSummarySchema = z
 
 export const crewMemberSchema = z
   .object({
+    /** Identifiant du joueur, pour le défier en duel amical. */
+    playerId: z.uuid(),
     displayName: z.string(),
     role: z.enum(['owner', 'member']),
     /** Dégâts au boss de la semaine. */

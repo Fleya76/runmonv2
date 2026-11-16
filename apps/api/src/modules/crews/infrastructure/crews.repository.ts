@@ -137,7 +137,8 @@ export class CrewsRepository {
       }),
       this.prisma.duel.groupBy({
         by: ['attackerId'],
-        where: { attackerId: { in: ids }, result: 'won', resolvedAt: { gte: since } },
+        // Classés seulement : les duels hors quota et les défis amicaux sont illimités.
+        where: { attackerId: { in: ids }, ranked: true, result: 'won', resolvedAt: { gte: since } },
         _count: { _all: true },
       }),
       this.prisma.assault.groupBy({

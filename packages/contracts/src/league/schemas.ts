@@ -7,6 +7,8 @@ export const LeagueErrorCode = {
   NoOpponent: 'LEAGUE_NO_OPPONENT',
   /** Équipe vide, en double, ou créature qui n'est pas au joueur. */
   InvalidTeam: 'LEAGUE_INVALID_TEAM',
+  /** Un défi ne vise qu'un autre membre de son équipe. */
+  InvalidOpponent: 'LEAGUE_INVALID_OPPONENT',
 } as const;
 
 export const leagueDivisionSchema = z.enum(LEAGUE_DIVISION_IDS).meta({ id: 'LeagueDivision' });
@@ -42,6 +44,11 @@ export const startDuelRequestSchema = z
   .object({
     /** Créatures engagées, dans l'ordre ; par défaut, les premières de l'équipe. */
     creatureIds: teamIdsSchema.optional(),
+    /**
+     * Défi amical : un membre de son équipe, dont on affronte l'équipe de défense. Hors
+     * classement, sans récompense. Absent : le serveur choisit un adversaire de ligue.
+     */
+    opponentId: z.uuid().optional(),
   })
   .meta({ id: 'StartDuelRequest' });
 

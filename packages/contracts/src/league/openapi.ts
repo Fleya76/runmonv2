@@ -47,7 +47,9 @@ export function registerLeaguePaths(registry: OpenAPIRegistry): void {
       'Jouable partout, sans sortie. L’adversaire est choisi par le serveur parmi les ' +
       'classements proches ; toutes les créatures sont ramenées au niveau de la ligue. Un duel ' +
       'déjà en cours est renvoyé tel quel. Le combat se joue avec `POST /battles/{id}/turns`. ' +
-      'Aucun adversaire → 409 `LEAGUE_NO_OPPONENT` ; équipe invalide → 409 `LEAGUE_INVALID_TEAM`.',
+      'Aucun adversaire → 409 `LEAGUE_NO_OPPONENT` ; équipe invalide → 409 `LEAGUE_INVALID_TEAM`. ' +
+      'Avec `opponentId`, défi amical contre un membre de son équipe : hors classement et sans ' +
+      'récompense ; autre joueur → 409 `LEAGUE_INVALID_OPPONENT`.',
     security,
     request: { body: { content: json(startDuelRequestSchema), required: false } },
     responses: {

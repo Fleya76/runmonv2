@@ -7,6 +7,7 @@ import { Text } from '@/shared/components/ui/text';
 import { describeApiError } from '@/shared/lib/form-errors';
 import { missionProgressText, missionRewardText } from '../mission-text';
 import { useClaimMission, useMissions, useRerollMission } from '../missions-queries';
+import { WeeklyMissions } from './weekly-missions';
 
 function MissionCard({
   mission,
@@ -71,6 +72,7 @@ export function MissionList() {
           canReroll={data.rerollsLeft > 0 && mission.day === today}
         />
       ))}
+      <WeeklyMissions weekly={data.weekly} />
     </View>
   );
 }

@@ -83,7 +83,7 @@ describe('Équipes : création, raid de la semaine et alliés sur la carte', () 
     const crew = await createCrew(ada, name, 'lf1');
     expect(crew).toMatchObject({ name, tag: 'LF1', memberCount: 1, maxMembers: 30 });
     expect(crew.members).toEqual([
-      { displayName: 'Ada', role: 'owner', raidPoints: 0, isMe: true },
+      { playerId: ada.user.id, displayName: 'Ada', role: 'owner', raidPoints: 0, isMe: true },
     ]);
 
     // Même nom à la casse près, ou seconde équipe : refusés.

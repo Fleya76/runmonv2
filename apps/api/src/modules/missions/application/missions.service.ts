@@ -9,6 +9,10 @@ import {
   rerollMission,
   RULES,
   utcDayIndex,
+  weekIndex,
+  type WeeklyMissionDefinition,
+  weeklyMissions,
+  weeklyProgress,
 } from '@runmon/game-core';
 import { AppError } from '../../../common/errors/app-error.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
@@ -17,7 +21,25 @@ import { EconomyService } from '../../economy/index.js';
 import { MissionsRepository } from '../infrastructure/missions.repository.js';
 
 const DAY_MS = 24 * 3600 * 1000;
+const WEEK_MS = 7 * DAY_MS;
+/** Le 5 janvier 1970 était un lundi : origine des semaines (voir `weekIndex`). */
+const MONDAY_EPOCH_MS = 4 * DAY_MS;
 const M = RULES.missions;
+const W = M.weekly;
+
+const weeklyKey = (week: number, slot: number | 'chest') => `weekly:${week}:${slot}`;
+
+export interface WeeklyView {
+  weekStart: Date;
+  items: {
+    slot: number;
+    definition: WeeklyMissionDefinition;
+    progress: number;
+    completed: boolean;
+    claimed: boolean;
+  }[];
+  chest: { needed: number; completed: number; ready: boolean; claimed: boolean; foulees: number };
+}
 
 const notFound = () => AppError.notFound(MissionErrorCode.NotFound, 'Mission introuvable.');
 
@@ -114,7 +136,104 @@ export class MissionsService {
       (view) => view.day.getTime() !== today.getTime() && view.completed && !view.claimed,
     );
     const used = todays.filter((view) => view.rerolled).length;
-    return { items: [...todays, ...earlier], rerollsLeft: Math.max(0, M.rerollsPerDay - used) };
+    return {
+      items: [...todays, ...earlier],
+      rerollsLeft: Math.max(0, M.rerollsPerDay - used),
+      weekly: await this.weekly(playerId, now),
+    };
+  }
+
+  /**
+   * Missions de la semaine (ADR 0021). Rien n'est stocké : les missions se
+   * déduisent du joueur et de la semaine, l'avancement de ce qu'il a fait, et
+   * « réclamé » de la présence d'un mouvement dans le registre.
+   */
+  async weekly(playerId: string, now: Date, db?: Prisma.TransactionClient): Promise<WeeklyView> {
+    const week = weekIndex(now.getTime());
+    const weekStart = new Date(MONDAY_EPOCH_MS + week * WEEK_MS);
+    const stats = await this.missions.weekStats(playerId, weekStart, db);
+    const items = [];
+    for (const [slot, definition] of weeklyMissions(playerId, week).entries()) {
+      const progress = weeklyProgress(definition, stats);
+      items.push({
+        slot,
+        definition,
+        progress,
+        completed: progress >= definition.target,
+        claimed: await this.economy.hasEntry(playerId, weeklyKey(week, slot)),
+      });
+    }
+    const completed = items.filter((item) => item.completed).length;
+    return {
+      weekStart,
+      items,
+      chest: {
+        needed: W.chestNeeds,
+        completed,
+        ready: completed >= W.chestNeeds,
+        claimed: await this.economy.hasEntry(playerId, weeklyKey(week, 'chest')),
+        foulees: W.chestFoulees,
+      },
+    };
+  }
+
+  /** Réclame une mission de la semaine terminée, une seule fois (clé du registre). */
+  claimWeekly(playerId: string, slot: number, now = new Date()): Promise<WeeklyView> {
+    const week = weekIndex(now.getTime());
+    return this.creatures.transaction(async (tx) => {
+      if (!(await this.creatures.lockPlayer(tx, playerId))) throw notFound();
+      const view = await this.weekly(playerId, now, tx);
+      const item = view.items.find((candidate) => candidate.slot === slot);
+      if (!item) throw notFound();
+      if (item.claimed) {
+        throw AppError.conflict(MissionErrorCode.AlreadyClaimed, 'Récompense déjà réclamée.');
+      }
+      if (!item.completed) {
+        throw AppError.conflict(
+          MissionErrorCode.NotCompleted,
+          'Cette mission n’est pas encore terminée.',
+        );
+      }
+      await this.economy.creditFoulees(
+        tx,
+        playerId,
+        item.definition.foulees,
+        'weekly-mission',
+        weeklyKey(week, slot),
+      );
+      return {
+        ...view,
+        items: view.items.map((other) =>
+          other.slot === slot ? { ...other, claimed: true } : other,
+        ),
+      };
+    });
+  }
+
+  /** Ouvre le coffre de la semaine, à partir de 3 missions terminées. */
+  claimChest(playerId: string, now = new Date()): Promise<WeeklyView> {
+    const week = weekIndex(now.getTime());
+    return this.creatures.transaction(async (tx) => {
+      if (!(await this.creatures.lockPlayer(tx, playerId))) throw notFound();
+      const view = await this.weekly(playerId, now, tx);
+      if (view.chest.claimed) {
+        throw AppError.conflict(MissionErrorCode.AlreadyClaimed, 'Coffre déjà ouvert.');
+      }
+      if (!view.chest.ready) {
+        throw AppError.conflict(
+          MissionErrorCode.NotCompleted,
+          `Terminez ${W.chestNeeds} missions de la semaine pour ouvrir le coffre.`,
+        );
+      }
+      await this.economy.creditFoulees(
+        tx,
+        playerId,
+        W.chestFoulees,
+        'weekly-chest',
+        weeklyKey(week, 'chest'),
+      );
+      return { ...view, chest: { ...view.chest, claimed: true } };
+    });
   }
 
   /** Réclame la récompense d'une mission terminée, une seule fois. */

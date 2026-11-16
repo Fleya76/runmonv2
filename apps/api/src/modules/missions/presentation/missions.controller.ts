@@ -5,10 +5,16 @@ import {
   type MissionListResponse,
   type MissionParams,
   missionParamsSchema,
+  type WeeklyMissions,
+  weeklySlotParamsSchema,
 } from '@runmon/contracts';
 import { ZodValidationPipe } from '../../../common/validation/zod-validation.pipe.js';
 import { type AuthenticatedUser, CurrentUser } from '../../auth/index.js';
-import { type MissionView, MissionsService } from '../application/missions.service.js';
+import {
+  type MissionView,
+  MissionsService,
+  type WeeklyView,
+} from '../application/missions.service.js';
 
 const missionParams = new ZodValidationPipe(missionParamsSchema);
 
@@ -27,14 +33,48 @@ function toMissionDto(view: MissionView): Mission {
   };
 }
 
+function toWeeklyDto(view: WeeklyView): WeeklyMissions {
+  return {
+    weekStart: view.weekStart.toISOString().slice(0, 10),
+    items: view.items.map((item) => ({
+      slot: item.slot,
+      missionId: item.definition.id,
+      kind: item.definition.kind,
+      title: item.definition.title,
+      target: item.definition.target,
+      progress: item.progress,
+      completed: item.completed,
+      claimed: item.claimed,
+      foulees: item.definition.foulees,
+    })),
+    chest: { ...view.chest },
+  };
+}
+
 @Controller({ path: 'missions', version: '1' })
 export class MissionsController {
   constructor(private readonly missions: MissionsService) {}
 
   @Get()
   async list(@CurrentUser() user: AuthenticatedUser): Promise<MissionListResponse> {
-    const { items, rerollsLeft } = await this.missions.list(user.id);
-    return { items: items.map(toMissionDto), rerollsLeft };
+    const { items, rerollsLeft, weekly } = await this.missions.list(user.id);
+    return { items: items.map(toMissionDto), rerollsLeft, weekly: toWeeklyDto(weekly) };
+  }
+
+  // Déclarées avant `:day/:slot/…` : sinon « weekly » serait lu comme un jour.
+  @Post('weekly/chest/claim')
+  @HttpCode(200)
+  async claimChest(@CurrentUser() user: AuthenticatedUser): Promise<WeeklyMissions> {
+    return toWeeklyDto(await this.missions.claimChest(user.id));
+  }
+
+  @Post('weekly/:slot/claim')
+  @HttpCode(200)
+  async claimWeekly(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param(new ZodValidationPipe(weeklySlotParamsSchema)) params: { slot: number },
+  ): Promise<WeeklyMissions> {
+    return toWeeklyDto(await this.missions.claimWeekly(user.id, params.slot));
   }
 
   @Post(':day/:slot/claim')
