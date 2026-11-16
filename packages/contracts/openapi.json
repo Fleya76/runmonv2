@@ -3343,6 +3343,27 @@
           "legendary",
           "lastSeason"
         ]
+      },
+      "RegisterPushDeviceRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^Expo(nent)?PushToken\\[[^\\]]+\\]$"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "android"
+            ]
+          }
+        },
+        "required": [
+          "token",
+          "platform"
+        ]
       }
     },
     "parameters": {}
@@ -7298,6 +7319,133 @@
           },
           "409": {
             "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/devices": {
+      "put": {
+        "operationId": "registerPushDevice",
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Recevoir les notifications push sur cet appareil",
+        "description": "Idempotent. Un jeton déjà enregistré par un autre compte passe au compte connecté : un appareil ne notifie que son dernier utilisateur.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterPushDeviceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Appareil enregistré."
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/devices/{token}": {
+      "delete": {
+        "operationId": "unregisterPushDevice",
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Ne plus recevoir de notifications sur cet appareil",
+        "description": "À appeler avant la déconnexion. Idempotent : un jeton inconnu, ou à un autre compte, ne change rien.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "pattern": "^Expo(nent)?PushToken\\[[^\\]]+\\]$"
+            },
+            "required": true,
+            "name": "token",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Appareil retiré."
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
             "content": {
               "application/json": {
                 "schema": {

@@ -25,6 +25,7 @@ import { type BattleRecord, BattlesService } from '../../battles/index.js';
 import { CreaturesRepository, playerNotOnboarded, toCreatureState } from '../../creatures/index.js';
 import { CrewsRepository } from '../../crews/index.js';
 import { EconomyService, utcDayStart } from '../../economy/index.js';
+import { notices, NotificationsService } from '../../notifications/index.js';
 import { crossedCells } from '../domain/cells.js';
 import { decayCutoff, hoursFrom, planRun, regroupZones } from '../domain/territory-rules.js';
 import {
@@ -62,6 +63,7 @@ export class TerritoriesService {
     private readonly battles: BattlesService,
     private readonly economy: EconomyService,
     private readonly crews: CrewsRepository,
+    private readonly notifications: NotificationsService,
   ) {}
 
   // --- Sortie ----------------------------------------------------------------
@@ -139,6 +141,20 @@ export class TerritoriesService {
     }
     if (plan.claim.length > 0 || taken.length > 0) await this.regroup(tx, runnerId, now, true);
     for (const ownerId of losers) await this.regroup(tx, ownerId, now, false);
+
+    // Seules les prises alertent : une cellule délaissée depuis 30 jours ne vaut pas une alerte.
+    const takenByOwner = new Map<string, number>();
+    for (const take of plan.take) {
+      takenByOwner.set(take.ownerId, (takenByOwner.get(take.ownerId) ?? 0) + take.cells.length);
+    }
+    for (const [ownerId, count] of takenByOwner) {
+      await this.notifications.notify(
+        tx,
+        ownerId,
+        notices.territoryLost({ eventKey: `run:${activityId}:${ownerId}`, cells: count }),
+        now,
+      );
+    }
 
     const sieges: SiegeRecord[] = [];
     for (const siege of plan.sieges) {
@@ -321,8 +337,26 @@ export class TerritoriesService {
       await this.territories.claimCells(tx, siege.attackerId, stake, now);
       await this.regroup(tx, siege.attackerId, now, true);
       await this.regroup(tx, siege.defenderId, now, false);
+      if (stake.length > 0) {
+        await this.notifications.notify(
+          tx,
+          siege.defenderId,
+          notices.territoryLost({ eventKey: `siege:${siege.id}`, cells: stake.length }),
+          now,
+        );
+      }
     } else if (siege.zoneId) {
       await this.territories.setShield(tx, siege.zoneId, hoursFrom(now, T.defenseShieldH));
+      await this.notifications.notify(
+        tx,
+        siege.defenderId,
+        notices.siegeHeld({
+          siegeId: siege.id,
+          battleId: siege.battle?.id ?? null,
+          shieldHours: T.defenseShieldH,
+        }),
+        now,
+      );
     }
     await this.territories.resolveSiege(tx, siege.id, attackerWon ? 'won' : 'lost', now);
   }
@@ -500,6 +534,7 @@ export class TerritoriesService {
     if (!assault || assault.result !== null) return;
     const won = result === 'won';
     let damage = 0;
+    let remaining = 0;
     if (won && assault.zoneId) {
       await this.territories.lockMap(tx);
       const garrison = (await this.territories.garrisons([assault.zoneId], now, tx)).get(
@@ -513,12 +548,21 @@ export class TerritoriesService {
         );
         damage = assaultDamage(garrison.current, lostToday);
         await this.territories.setGarrison(tx, [assault.zoneId], garrison.current - damage, now);
+        remaining = garrison.current - damage;
       }
     }
     if (
       !(await this.territories.resolveAssault(tx, assault.id, won ? 'won' : 'lost', damage, now))
     ) {
       return;
+    }
+    if (damage > 0) {
+      await this.notifications.notify(
+        tx,
+        assault.defenderId,
+        notices.garrisonHit({ assaultId: assault.id, garrison: remaining, max: G.max }),
+        now,
+      );
     }
     const reward = won ? G.win : G.loss;
     await this.economy.creditFoulees(

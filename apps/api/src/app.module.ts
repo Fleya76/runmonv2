@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { DatabaseModule } from './common/database/database.module.js';
 import { LoggingModule } from './common/logging/logging.module.js';
 import { MailModule } from './common/mail/mail.module.js';
+import { PushModule } from './common/push/push.module.js';
 import { SecurityModule } from './common/security/security.module.js';
 import { ConfigModule } from './config/config.module.js';
 import { ActivitiesModule } from './modules/activities/index.js';
@@ -14,6 +15,7 @@ import { EconomyModule } from './modules/economy/index.js';
 import { HealthModule } from './modules/health/index.js';
 import { LeagueModule } from './modules/league/index.js';
 import { MissionsModule } from './modules/missions/index.js';
+import { NotificationsModule } from './modules/notifications/index.js';
 import { PlayerModule } from './modules/player/index.js';
 import { ProjectsModule } from './modules/projects/index.js';
 import { SeasonsModule } from './modules/seasons/index.js';
@@ -25,6 +27,7 @@ import { TerritoriesModule } from './modules/territories/index.js';
     LoggingModule,
     DatabaseModule,
     MailModule,
+    PushModule,
     // Avant AuthModule : limitation de débit et version du client passent avant l'authentification.
     SecurityModule,
     AuthModule,
@@ -40,6 +43,7 @@ import { TerritoriesModule } from './modules/territories/index.js';
     MissionsModule,
     CrewsModule,
     SeasonsModule,
+    NotificationsModule,
     PlayerModule,
   ],
 })

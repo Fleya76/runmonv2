@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import { View } from 'react-native';
+import { usePushNotifications } from '@/features/notifications';
 import { usePlayer } from '@/features/player';
 import { QueryState } from '@/shared/components/query-state';
 
@@ -9,6 +10,8 @@ import { QueryState } from '@/shared/components/query-state';
  */
 export default function AppLayout() {
   const { data: player, error, isPending, refetch } = usePlayer();
+  // Après l'onboarding seulement : les écrans visés par les notifications en dépendent.
+  usePushNotifications(player?.onboarded === true);
 
   if (!player) {
     return (

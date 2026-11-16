@@ -22,7 +22,8 @@
           "locationWhenInUsePermission": "RunMon utilise votre position pendant une sortie pour mesurer la distance parcourue et faire progresser vos créatures."
         }
       ],
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": true,

@@ -9,6 +9,7 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { unregisterPushDevice } from '@/features/notifications';
 import { session } from '@/shared/lib/api';
 import { queryClient } from '@/shared/lib/query-client';
 import { detectUpgradeRequired } from '@/shared/lib/upgrade-required';
@@ -93,6 +94,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signIn: async (input) => start(await withUpgradeCheck(authApi.login(input))),
       signUp: async (input) => start(await withUpgradeCheck(authApi.register(input))),
       signOut: async () => {
+        try {
+          // Tant que la session est valide : l'appareil ne notifiera plus ce compte.
+          await unregisterPushDevice();
+        } catch {
+          // Hors ligne : le prochain compte connecté sur l'appareil reprendra son jeton.
+        }
         try {
           await authApi.logout();
         } catch {

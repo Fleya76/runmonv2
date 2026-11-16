@@ -30,10 +30,16 @@ ou incohérente arrête l'API avec la liste des variables fautives, sans affiche
 | `MOBILE_MIN_VERSION`         | non     | —                      | Version mobile minimale (x.y.z) ; en dessous, réponse 426                           |
 | `MAIL_TRANSPORT`             | non     | `log`                  | `smtp` imposé en staging/production                                                 |
 | `SMTP_URL`, `MAIL_FROM`      | si smtp | —                      | Envoi des e-mails                                                                   |
+| `PUSH_TRANSPORT`             | non     | `log`                  | Notifications push : `expo` imposé en staging/production (ADR 0022)                 |
+| `EXPO_ACCESS_TOKEN`          | non     | —                      | Seulement si la « sécurité renforcée des notifications » Expo est activée (secret)  |
+| `PUSH_DISPATCH_INTERVAL_MS`  | non     | `10000`                | Intervalle d'envoi de la file des notifications ; `0` la coupe                      |
 | `API_DOCS_ENABLED`           | non     | `true` hors production | Documentation interactive                                                           |
 
 Web : `NEXT_PUBLIC_API_URL` (public), `API_INTERNAL_URL` (optionnel, réseau interne).
-Mobile : `EXPO_PUBLIC_API_URL` (public, intégré au bundle — aucun secret).
+Mobile : `EXPO_PUBLIC_API_URL` (public, intégré au bundle — aucun secret). Les notifications push
+exigent un projet EAS (`extra.eas.projectId` dans `app.json`, posé par `eas init`) et un build de
+développement ou de production : Expo Go Android ne reçoit plus de notifications distantes. Sans
+projet EAS, l'app fonctionne sans notifications.
 
 ## Déployer l'API
 

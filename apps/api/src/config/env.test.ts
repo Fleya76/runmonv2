@@ -12,6 +12,7 @@ const production = {
   NODE_ENV: 'production',
   MAIL_TRANSPORT: 'smtp',
   SMTP_URL: 'smtp://user:pass@smtp.example.com:587',
+  PUSH_TRANSPORT: 'expo',
 };
 
 function errorMessage(source: Record<string, string>): string {
@@ -68,6 +69,11 @@ describe('parseEnv', () => {
   it('interdit en production un cookie non Secure et des e-mails non envoyés', () => {
     expect(errorMessage({ ...production, COOKIE_SECURE: 'false' })).toContain('COOKIE_SECURE');
     expect(errorMessage({ ...production, MAIL_TRANSPORT: 'log' })).toContain('MAIL_TRANSPORT');
+  });
+
+  it('interdit en production des notifications push non envoyées', () => {
+    expect(errorMessage({ ...production, PUSH_TRANSPORT: 'log' })).toContain('PUSH_TRANSPORT');
+    expect(parseEnv(production).PUSH_DISPATCH_INTERVAL_MS).toBe(10_000);
   });
 
   it('exige SMTP_URL avec le transport smtp', () => {

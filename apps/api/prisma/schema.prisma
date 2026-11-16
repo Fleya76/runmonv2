@@ -119,8 +119,73 @@ model Player {
   dailyMissions DailyMission[]
   crewMember    CrewMember?
   legendaries   LegendaryClaim[]
+  pushDevices   PushDevice[]
+  notifications PushNotification[]
 
   @@map("players")
+}
+
+enum PushPlatform {
+  ios
+  android
+
+  @@map("push_platform")
+}
+
+/// Appareil qui reçoit les notifications push d'un joueur (ADR 0022). Un jeton n'appartient
+/// qu'à un joueur : le dernier compte qui l'enregistre sur l'appareil le reprend.
+/// CHECK (migration) : jeton au format Expo.
+model PushDevice {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  playerId  String       @map("player_id") @db.Uuid
+  /// Jeton Expo (`ExponentPushToken[…]`).
+  token     String       @unique
+  platform  PushPlatform
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  player Player @relation(fields: [playerId], references: [userId], onDelete: Cascade)
+
+  @@index([playerId])
+  @@map("push_devices")
+}
+
+enum PushStatus {
+  pending
+  sending
+  sent
+  /// Aucun appareil enregistré au moment de l'envoi.
+  skipped
+  failed
+
+  @@map("push_status")
+}
+
+/// File d'envoi des notifications push (ADR 0022). Écrite dans la transaction de
+/// l'événement, envoyée ensuite par le répartiteur : une transaction annulée ne notifie pas.
+/// CHECK (migration) : `attempts` positif.
+model PushNotification {
+  id        String     @id @default(uuid(7)) @db.Uuid
+  playerId  String     @map("player_id") @db.Uuid
+  kind      String
+  /// Clé d'idempotence : un événement rejoué ne notifie qu'une fois.
+  dedupeKey String     @unique @map("dedupe_key")
+  title     String
+  body      String
+  /// Écran de l'app à ouvrir au toucher (chemin Expo Router).
+  url       String?
+  status    PushStatus @default(pending)
+  attempts  Int        @default(0)
+  claimedAt DateTime?  @map("claimed_at") @db.Timestamptz(3)
+  sentAt    DateTime?  @map("sent_at") @db.Timestamptz(3)
+  lastError String?    @map("last_error")
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  player Player @relation(fields: [playerId], references: [userId], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([playerId, kind, createdAt])
+  @@map("push_notifications")
 }
 
 enum CrewRole {

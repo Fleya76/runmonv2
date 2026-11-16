@@ -7,6 +7,7 @@ export * from './crews/schemas.js';
 export * from './health/schemas.js';
 export * from './league/schemas.js';
 export * from './missions/schemas.js';
+export * from './notifications/schemas.js';
 export * from './projects/schemas.js';
 export * from './seasons/schemas.js';
 export * from './territories/schemas.js';

@@ -57,6 +57,13 @@ const envSchema = z
     MAIL_TRANSPORT: z.enum(['smtp', 'log', 'memory']).default('log'),
     SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
     MAIL_FROM: z.string().min(3).default('RunMon <no-reply@localhost>'),
+
+    /** Notifications push (ADR 0022) : service d'Expo, logs (développement) ou mémoire (tests). */
+    PUSH_TRANSPORT: z.enum(['expo', 'log', 'memory']).default('log'),
+    /** Jeton d'accès Expo, si la « sécurité renforcée des notifications » est activée. */
+    EXPO_ACCESS_TOKEN: z.string().min(1).optional(),
+    /** Intervalle d'envoi de la file des notifications ; 0 le coupe (tests). */
+    PUSH_DISPATCH_INTERVAL_MS: z.coerce.number().int().min(0).default(10_000),
   })
   .superRefine((env, ctx) => {
     const deployed = env.NODE_ENV === 'staging' || env.NODE_ENV === 'production';
@@ -65,6 +72,13 @@ const envSchema = z
         code: 'custom',
         path: ['MAIL_TRANSPORT'],
         message: 'doit valoir "smtp" en staging et production',
+      });
+    }
+    if (deployed && env.PUSH_TRANSPORT !== 'expo') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PUSH_TRANSPORT'],
+        message: 'doit valoir "expo" en staging et production',
       });
     }
     if (env.MAIL_TRANSPORT === 'smtp' && !env.SMTP_URL) {

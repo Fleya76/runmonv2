@@ -18,6 +18,7 @@ import {
 } from '../../creatures/index.js';
 import { CrewsRepository } from '../../crews/index.js';
 import { EconomyService, utcDayStart } from '../../economy/index.js';
+import { notices, NotificationsService } from '../../notifications/index.js';
 import { type DuelRecord, LeagueRepository } from '../infrastructure/league.repository.js';
 
 const L = RULES.league;
@@ -49,6 +50,7 @@ export class LeagueService {
     private readonly battles: BattlesService,
     private readonly economy: EconomyService,
     private readonly crews: CrewsRepository,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async profile(playerId: string, now = new Date()): Promise<LeagueProfileView> {
@@ -211,6 +213,7 @@ export class LeagueService {
     const won = result === 'won';
     const delta = duel.ranked ? eloDelta(duel.attackerRating, duel.defenderRating, won) : 0;
     if (!(await this.league.resolveDuel(tx, duel.id, won ? 'won' : 'lost', delta, now))) return;
+    await this.notifyDefender(tx, duel, record.id, won, delta, now);
     if (!duel.ranked) return;
 
     // Toujours dans l'ordre des identifiants : deux duels croisés ne s'interbloquent pas.
@@ -247,6 +250,57 @@ export class LeagueService {
         `duel:${duel.id}:defense`,
       );
     }
+  }
+
+  /**
+   * Prévient le défenseur. Défi amical : toujours (il vient d'un membre de son
+   * équipe). Duel classé : oui. Duel hors quota : non, il ne change rien pour lui.
+   */
+  private async notifyDefender(
+    tx: Prisma.TransactionClient,
+    duel: DuelRecord,
+    battleId: string,
+    attackerWon: boolean,
+    delta: number,
+    now: Date,
+  ): Promise<void> {
+    const attackerName = duel.attacker.displayName;
+    if (duel.ranked) {
+      await this.notifications.notify(
+        tx,
+        duel.defenderId,
+        notices.duelDefense({
+          duelId: duel.id,
+          battleId,
+          attackerName,
+          held: !attackerWon,
+          ratingDelta: -delta,
+        }),
+        now,
+      );
+      return;
+    }
+    if (await this.isFriendlyChallenge(tx, duel)) {
+      await this.notifications.notify(
+        tx,
+        duel.defenderId,
+        notices.friendlyChallenge({
+          duelId: duel.id,
+          battleId,
+          challengerName: attackerName,
+          held: !attackerWon,
+        }),
+        now,
+      );
+    }
+  }
+
+  /** Un duel hors classement entre membres d'une même équipe est un défi amical. */
+  private async isFriendlyChallenge(
+    tx: Prisma.TransactionClient,
+    duel: DuelRecord,
+  ): Promise<boolean> {
+    return (await this.crews.crewmateIds(duel.attackerId, tx)).includes(duel.defenderId);
   }
 
   listDuels(playerId: string): Promise<DuelRecord[]> {

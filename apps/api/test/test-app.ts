@@ -6,6 +6,8 @@ import { configureApp } from '../src/app.js';
 import { AppModule } from '../src/app.module.js';
 import { Mailer } from '../src/common/mail/mailer.js';
 import { InMemoryMailer } from '../src/common/mail/mailers.js';
+import { PushSender } from '../src/common/push/push-sender.js';
+import { InMemoryPushSender } from '../src/common/push/push-senders.js';
 
 export const WEB_ORIGIN = 'http://web.test';
 
@@ -15,6 +17,9 @@ const testEnv: Record<string, string> = {
   WEB_APP_URL: WEB_ORIGIN,
   CORS_ORIGINS: WEB_ORIGIN,
   MAIL_TRANSPORT: 'memory',
+  PUSH_TRANSPORT: 'memory',
+  // Les tests lancent l'envoi des notifications eux-mêmes (PushDispatcher.dispatch).
+  PUSH_DISPATCH_INTERVAL_MS: '0',
   // Pas d'appel réseau sortant pendant les tests.
   WEATHER_PROVIDER: 'none',
   // Les tests enchaînent beaucoup de connexions depuis la même IP ; la
@@ -43,4 +48,10 @@ export function sentMails(app: NestExpressApplication): InMemoryMailer {
   const mailer = app.get(Mailer);
   if (!(mailer instanceof InMemoryMailer)) throw new Error('MAIL_TRANSPORT=memory attendu');
   return mailer;
+}
+
+export function sentPushes(app: NestExpressApplication): InMemoryPushSender {
+  const sender = app.get(PushSender);
+  if (!(sender instanceof InMemoryPushSender)) throw new Error('PUSH_TRANSPORT=memory attendu');
+  return sender;
 }
