@@ -64,6 +64,38 @@ const envSchema = z
     EXPO_ACCESS_TOKEN: z.string().min(1).optional(),
     /** Intervalle d'envoi de la file des notifications ; 0 le coupe (tests). */
     PUSH_DISPATCH_INTERVAL_MS: z.coerce.number().int().min(0).default(10_000),
+
+    /**
+     * URL publique de l'API (sans `/api/v1`), vue par Strava et par le navigateur du
+     * téléphone : adresse de retour OAuth et des webhooks.
+     */
+    API_PUBLIC_URL: z.url().optional(),
+    /** Application Strava (ADR 0026). Sans identifiant ni secret, l'import Strava est coupé. */
+    STRAVA_CLIENT_ID: z.string().regex(/^\d+$/).optional(),
+    STRAVA_CLIENT_SECRET: z.string().min(1).optional(),
+    /** Clé AES-256 (32 octets en base64) qui chiffre les jetons Strava en base. */
+    STRAVA_TOKEN_KEY: z
+      .string()
+      .refine((value) => Buffer.from(value, 'base64').length === 32, '32 octets en base64')
+      .optional(),
+    /** `memory` : faux Strava, pour les tests ; interdit en staging et production. */
+    STRAVA_TRANSPORT: z.enum(['http', 'memory']).default('http'),
+    /** Jeton choisi à la création de l'abonnement aux webhooks Strava. */
+    STRAVA_WEBHOOK_VERIFY_TOKEN: z.string().min(8).optional(),
+    /** Identifiant de l'abonnement : les évènements d'un autre abonnement sont ignorés. */
+    STRAVA_WEBHOOK_SUBSCRIPTION_ID: z.coerce.number().int().positive().optional(),
+    /** Préfixes des adresses de retour vers l'app après l'autorisation, séparés par des virgules. */
+    STRAVA_RETURN_URL_PREFIXES: z
+      .string()
+      .default('runmon://')
+      .transform((value) =>
+        value
+          .split(',')
+          .map((prefix) => prefix.trim())
+          .filter((prefix) => prefix.length > 0),
+      ),
+    /** Intervalle de traitement de la file d'import Strava ; 0 la coupe (tests). */
+    STRAVA_IMPORT_INTERVAL_MS: z.coerce.number().int().min(0).default(15_000),
   })
   .superRefine((env, ctx) => {
     const deployed = env.NODE_ENV === 'staging' || env.NODE_ENV === 'production';
@@ -79,6 +111,27 @@ const envSchema = z
         code: 'custom',
         path: ['PUSH_TRANSPORT'],
         message: 'doit valoir "expo" en staging et production',
+      });
+    }
+    if (Boolean(env.STRAVA_CLIENT_ID) !== Boolean(env.STRAVA_CLIENT_SECRET)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['STRAVA_CLIENT_SECRET'],
+        message: 'STRAVA_CLIENT_ID et STRAVA_CLIENT_SECRET vont ensemble',
+      });
+    }
+    if (env.STRAVA_CLIENT_ID) {
+      for (const key of ['STRAVA_TOKEN_KEY', 'API_PUBLIC_URL'] as const) {
+        if (!env[key]) {
+          ctx.addIssue({ code: 'custom', path: [key], message: 'requis avec Strava' });
+        }
+      }
+    }
+    if (deployed && env.STRAVA_TRANSPORT !== 'http') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['STRAVA_TRANSPORT'],
+        message: 'doit valoir "http" en staging et production',
       });
     }
     if (env.MAIL_TRANSPORT === 'smtp' && !env.SMTP_URL) {

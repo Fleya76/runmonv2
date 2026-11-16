@@ -3,6 +3,7 @@ export {
   type AcceptedRun,
   type AcceptedRunHook,
   ActivitiesService,
+  type IngestedActivity,
 } from './application/activities.service.js';
 export {
   ActivitiesRepository,

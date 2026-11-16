@@ -28,4 +28,5 @@ export const gameKeys = {
   crew: ['crew'] as const,
   myCrew: () => [...gameKeys.crew, 'mine'] as const,
   crewList: (search: string) => [...gameKeys.crew, 'list', search] as const,
+  strava: ['strava'] as const,
 };

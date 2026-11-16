@@ -112,18 +112,90 @@ model Player {
   /// CHECK (migration) : jamais négatif.
   foulees Int @default(0)
 
-  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  essences       PlayerEssence[]
-  ledger         LedgerEntry[]
-  league         LeagueProfile?
-  dailyMissions  DailyMission[]
-  crewMember     CrewMember?
-  crewExclusions CrewExclusion[]
-  legendaries    LegendaryClaim[]
-  pushDevices    PushDevice[]
-  notifications  PushNotification[]
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  essences         PlayerEssence[]
+  ledger           LedgerEntry[]
+  league           LeagueProfile?
+  dailyMissions    DailyMission[]
+  crewMember       CrewMember?
+  crewExclusions   CrewExclusion[]
+  legendaries      LegendaryClaim[]
+  pushDevices      PushDevice[]
+  notifications    PushNotification[]
+  strava           StravaConnection?
+  stravaAuthStates StravaAuthState[]
+  stravaImports    StravaImport[]
 
   @@map("players")
+}
+
+/// Compte Strava relié à un joueur (ADR 0026). Un compte Strava ne se relie qu'à un joueur :
+/// ses sorties ne rapportent qu'une fois. Jetons chiffrés (AES-256-GCM, clé hors de la base).
+model StravaConnection {
+  playerId     String    @id @map("player_id") @db.Uuid
+  athleteId    BigInt    @unique @map("athlete_id")
+  athleteName  String?   @map("athlete_name")
+  scope        String
+  accessToken  String    @map("access_token")
+  refreshToken String    @map("refresh_token")
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(3)
+  connectedAt  DateTime  @default(now()) @map("connected_at") @db.Timestamptz(3)
+  lastSyncAt   DateTime? @map("last_sync_at") @db.Timestamptz(3)
+
+  player Player @relation(fields: [playerId], references: [userId], onDelete: Cascade)
+
+  @@map("strava_connections")
+}
+
+/// Demande d'autorisation Strava en cours (paramètre OAuth `state`), valable 10 minutes.
+/// Seule l'empreinte SHA-256 du `state` est gardée.
+model StravaAuthState {
+  stateHash String   @id @map("state_hash")
+  playerId  String   @map("player_id") @db.Uuid
+  /// Adresse de retour vers l'app, vérifiée contre `STRAVA_RETURN_URL_PREFIXES`.
+  returnUrl String   @map("return_url")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  player Player @relation(fields: [playerId], references: [userId], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("strava_auth_states")
+}
+
+enum StravaImportStatus {
+  pending
+  importing
+  done
+  /// Pas une sortie à importer (vélo, saisie manuelle, sans trace, trop ancienne…).
+  skipped
+  failed
+
+  @@map("strava_import_status")
+}
+
+/// File d'import des activités Strava (ADR 0026), remplie par les webhooks et la
+/// synchronisation, vidée par le répartiteur. Unique par joueur et activité Strava.
+/// CHECK (migration) : `attempts` positif.
+model StravaImport {
+  id               String             @id @default(uuid(7)) @db.Uuid
+  playerId         String             @map("player_id") @db.Uuid
+  stravaActivityId BigInt             @map("strava_activity_id")
+  status           StravaImportStatus @default(pending)
+  attempts         Int                @default(0)
+  claimedAt        DateTime?          @map("claimed_at") @db.Timestamptz(3)
+  /// Ne pas réessayer avant (limite de débit de Strava).
+  notBefore        DateTime?          @map("not_before") @db.Timestamptz(3)
+  /// Sortie RunMon créée.
+  activityId       String?            @map("activity_id") @db.Uuid
+  reason           String?
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  player Player @relation(fields: [playerId], references: [userId], onDelete: Cascade)
+
+  @@unique([playerId, stravaActivityId])
+  @@index([status, createdAt])
+  @@map("strava_imports")
 }
 
 enum PushPlatform {

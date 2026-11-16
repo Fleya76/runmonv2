@@ -21,7 +21,8 @@ export type NoticeKind =
   | 'territory-lost'
   | 'siege-held'
   | 'garrison-hit'
-  | 'crew-excluded';
+  | 'crew-excluded'
+  | 'strava-import';
 
 const HOUR = 3600 * 1000;
 /** Un joueur populaire en ligue peut être attaqué souvent : une notification toutes les 3 h. */
@@ -130,6 +131,19 @@ export const notices = {
       title: 'Vous avez quitté votre équipe',
       body: `Le responsable de ${input.crewName} vous a exclu. Rejoignez une autre équipe pour continuer les raids.`,
       url: '/crew',
+      cooldownMs: 0,
+    };
+  },
+
+  /** Une sortie Strava vient d'être importée (en arrière-plan, par webhook). */
+  stravaImported(input: { activityId: string; distanceM: number; xp: number }): Notice {
+    const km = (input.distanceM / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+    return {
+      kind: 'strava-import',
+      dedupeKey: `strava:${input.activityId}:imported`,
+      title: 'Sortie Strava importée',
+      body: `${km} km : +${input.xp} XP pour vos créatures. Voyez ce qu’elle vous a rapporté.`,
+      url: `/activity/${input.activityId}`,
       cooldownMs: 0,
     };
   },

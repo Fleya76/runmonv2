@@ -116,6 +116,7 @@ function ResultView({ result }: { result: ActivityResultDto }) {
                 <Pill key={tag} label={TERRAIN_LABELS[tag]} />
               ))}
               {activity.source === 'gpx' ? <Pill label="Trace importée" /> : null}
+              {activity.source === 'strava' ? <Pill label="Importée de Strava" /> : null}
               {activity.weather ? (
                 <Pill
                   label={`${WEATHER_LABELS[activity.weather.condition]} · ${Math.round(activity.weather.temperatureC)} °C`}

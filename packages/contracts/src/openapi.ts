@@ -10,6 +10,7 @@ import { registerMissionPaths } from './missions/openapi.js';
 import { registerNotificationPaths } from './notifications/openapi.js';
 import { registerProjectPaths } from './projects/openapi.js';
 import { registerSeasonPaths } from './seasons/openapi.js';
+import { registerStravaPaths } from './strava/openapi.js';
 import { registerTerritoryPaths } from './territories/openapi.js';
 
 export type OpenApiDocument = ReturnType<OpenApiGeneratorV31['generateDocument']>;
@@ -34,6 +35,7 @@ export function buildOpenApiDocument(): OpenApiDocument {
   registerCrewPaths(registry);
   registerSeasonPaths(registry);
   registerNotificationPaths(registry);
+  registerStravaPaths(registry);
 
   const config: DocumentConfig = {
     openapi: '3.1.0',

@@ -3380,6 +3380,130 @@
           "token",
           "platform"
         ]
+      },
+      "StravaStatus": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "connected": {
+            "type": "boolean"
+          },
+          "athleteName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "connectedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "lastSyncAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "pendingImports": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "available",
+          "connected",
+          "athleteName",
+          "connectedAt",
+          "lastSyncAt",
+          "pendingImports"
+        ]
+      },
+      "StartStravaAuthResponse": {
+        "type": "object",
+        "properties": {
+          "authorizeUrl": {
+            "type": "string",
+            "format": "uri"
+          }
+        },
+        "required": [
+          "authorizeUrl"
+        ]
+      },
+      "StartStravaAuthRequest": {
+        "type": "object",
+        "properties": {
+          "returnUrl": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "returnUrl"
+        ]
+      },
+      "StravaSyncResponse": {
+        "type": "object",
+        "properties": {
+          "queued": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "queued"
+        ]
+      },
+      "StravaWebhookEvent": {
+        "type": "object",
+        "properties": {
+          "object_type": {
+            "type": "string",
+            "enum": [
+              "activity",
+              "athlete"
+            ]
+          },
+          "object_id": {
+            "type": "integer"
+          },
+          "aspect_type": {
+            "type": "string",
+            "enum": [
+              "create",
+              "update",
+              "delete"
+            ]
+          },
+          "owner_id": {
+            "type": "integer"
+          },
+          "subscription_id": {
+            "type": "integer"
+          },
+          "event_time": {
+            "type": "integer"
+          },
+          "updates": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "object_type",
+          "object_id",
+          "aspect_type",
+          "owner_id",
+          "subscription_id",
+          "event_time"
+        ]
       }
     },
     "parameters": {}
@@ -7556,6 +7680,393 @@
           },
           "401": {
             "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/strava": {
+      "get": {
+        "operationId": "getStravaStatus",
+        "tags": [
+          "strava"
+        ],
+        "summary": "Mon compte Strava relié",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "État de la liaison.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StravaStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "disconnectStrava",
+        "tags": [
+          "strava"
+        ],
+        "summary": "Délier mon compte Strava",
+        "description": "Révoque l’accès auprès de Strava et efface les jetons. Les sorties déjà importées restent. Idempotent.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Compte délié."
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/strava/authorize": {
+      "post": {
+        "operationId": "startStravaAuth",
+        "tags": [
+          "strava"
+        ],
+        "summary": "Commencer la liaison d’un compte Strava",
+        "description": "Renvoie l’adresse de la page d’autorisation de Strava, à ouvrir dans le navigateur. Après la réponse du joueur, le serveur renvoie vers `returnUrl` avec `?status=…` (`StravaAuthOutcome`). Strava non configuré → 503 `STRAVA_UNAVAILABLE` ; adresse de retour refusée → 400 `STRAVA_INVALID_RETURN_URL`.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartStravaAuthRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Page d’autorisation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartStravaAuthResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Strava n’est pas configuré sur ce serveur."
+          }
+        }
+      }
+    },
+    "/api/v1/strava/callback": {
+      "get": {
+        "operationId": "stravaCallback",
+        "tags": [
+          "strava"
+        ],
+        "summary": "Retour de l’autorisation Strava (navigateur)",
+        "description": "Appelée par le navigateur au retour de Strava, sans session : le paramètre `state` identifie la demande. Redirige toujours vers l’adresse de retour de l’app.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "required": false,
+            "name": "state",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "required": false,
+            "name": "code",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "required": false,
+            "name": "scope",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "required": false,
+            "name": "error",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Redirection vers l’app, avec `?status=…`."
+          },
+          "400": {
+            "description": "Demande inconnue ou expirée, sans adresse de retour connue."
+          }
+        }
+      }
+    },
+    "/api/v1/strava/sync": {
+      "post": {
+        "operationId": "syncStrava",
+        "tags": [
+          "strava"
+        ],
+        "summary": "Importer mes dernières sorties Strava",
+        "description": "Met en file les activités Strava des 30 derniers jours pas encore importées ; elles arrivent dans les sorties quelques secondes plus tard. Pas de compte relié → 409 `STRAVA_NOT_CONNECTED`.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Activités mises en file.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StravaSyncResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Strava n’est pas configuré sur ce serveur."
+          }
+        }
+      }
+    },
+    "/api/v1/strava/webhook": {
+      "get": {
+        "operationId": "stravaWebhookChallenge",
+        "tags": [
+          "strava"
+        ],
+        "summary": "Validation de l’abonnement aux webhooks (Strava)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "subscribe"
+              ]
+            },
+            "required": true,
+            "name": "hub.mode",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "hub.challenge",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "hub.verify_token",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Défi renvoyé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "hub.challenge": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "hub.challenge"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Jeton de vérification incorrect."
+          }
+        }
+      },
+      "post": {
+        "operationId": "stravaWebhookEvent",
+        "tags": [
+          "strava"
+        ],
+        "summary": "Évènement Strava (nouvelle activité, révocation)",
+        "description": "Répond aussitôt ; l’import se fait ensuite, par la file d’import.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StravaWebhookEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Reçu."
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
             "content": {
               "application/json": {
                 "schema": {

@@ -1,7 +1,14 @@
 import { pushDataSchema } from '@runmon/contracts';
 
 /** Écrans qu'une notification peut ouvrir : rien d'autre, même si le serveur le demandait. */
-const ALLOWED = [/^\/battle\/[0-9a-f-]{36}$/, /^\/zones$/, /^\/league$/, /^\/crew$/, /^\/map$/];
+const ALLOWED = [
+  /^\/battle\/[0-9a-f-]{36}$/,
+  /^\/activity\/[0-9a-f-]{36}$/,
+  /^\/zones$/,
+  /^\/league$/,
+  /^\/crew$/,
+  /^\/map$/,
+];
 
 /**
  * Écran à ouvrir quand le joueur touche une notification, ou `null`. Les

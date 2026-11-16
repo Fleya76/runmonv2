@@ -4,6 +4,7 @@ import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
 import { QueryState } from '@/shared/components/query-state';
 import { Text } from '@/shared/components/ui/text';
 import { formatDateTime, formatDistance, formatNumber } from '@/shared/lib/format';
+import { StravaCard } from '@/features/strava';
 import { useColors } from '@/shared/lib/theme';
 import { useActivityList } from '../run-queries';
 import { GpxImport } from './gpx-import';
@@ -35,7 +36,12 @@ export function ActivityList() {
       onEndReached={() => {
         if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
       }}
-      ListHeaderComponent={<GpxImport />}
+      ListHeaderComponent={
+        <View className="gap-3">
+          <StravaCard />
+          <GpxImport />
+        </View>
+      }
       ListEmptyComponent={
         isPending || error ? (
           <QueryState

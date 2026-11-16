@@ -19,6 +19,7 @@ import { NotificationsModule } from './modules/notifications/index.js';
 import { PlayerModule } from './modules/player/index.js';
 import { ProjectsModule } from './modules/projects/index.js';
 import { SeasonsModule } from './modules/seasons/index.js';
+import { StravaModule } from './modules/strava/index.js';
 import { TerritoriesModule } from './modules/territories/index.js';
 
 @Module({
@@ -44,6 +45,7 @@ import { TerritoriesModule } from './modules/territories/index.js';
     CrewsModule,
     SeasonsModule,
     NotificationsModule,
+    StravaModule,
     PlayerModule,
   ],
 })

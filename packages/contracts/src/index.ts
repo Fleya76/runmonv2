@@ -10,4 +10,5 @@ export * from './missions/schemas.js';
 export * from './notifications/schemas.js';
 export * from './projects/schemas.js';
 export * from './seasons/schemas.js';
+export * from './strava/schemas.js';
 export * from './territories/schemas.js';

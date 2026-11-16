@@ -15,7 +15,7 @@ import {
   summarizeTrack,
 } from '@runmon/game-core';
 import { AppError } from '../../../common/errors/app-error.js';
-import type { Prisma } from '../../../generated/prisma/client.js';
+import type { ActivityKind, ActivitySource, Prisma } from '../../../generated/prisma/client.js';
 import { CreaturesRepository, playerNotOnboarded, toCreatureState } from '../../creatures/index.js';
 import { EconomyService } from '../../economy/index.js';
 import {
@@ -46,6 +46,14 @@ export interface AcceptedRun {
   now: Date;
 }
 
+/** Sortie à ingérer : `externalId` est unique par joueur et par source. */
+export interface IngestedActivity {
+  source: ActivitySource;
+  externalId: string;
+  kind: ActivityKind;
+  points: readonly TrackPointDto[];
+}
+
 export type AcceptedRunHook = (
   tx: Prisma.TransactionClient,
   run: AcceptedRun,
@@ -69,19 +77,41 @@ export class ActivitiesService {
     private readonly groupRuns: GroupRunsService,
   ) {}
 
-  async submit(
+  /** Sortie envoyée par l'app : enregistrée par son GPS, ou importée d'un fichier GPX. */
+  submit(
     ownerId: string,
     request: CreateActivityRequest,
     now = new Date(),
   ): Promise<ActivityRecord> {
-    const source = request.source ?? 'app';
+    return this.ingest(
+      ownerId,
+      {
+        source: request.source ?? 'app',
+        externalId: request.clientId,
+        kind: request.kind,
+        points: request.points,
+      },
+      now,
+    );
+  }
+
+  /**
+   * Ingestion d'une sortie, quelle que soit sa source. Une sortie importée (GPX,
+   * Strava) doit dater de moins de 30 jours et ne touche pas à la carte (ADR 0015).
+   */
+  async ingest(
+    ownerId: string,
+    input: IngestedActivity,
+    now = new Date(),
+  ): Promise<ActivityRecord> {
+    const { source, externalId: clientId } = input;
     // Idempotence : une sortie déjà reçue renvoie son résultat d'origine.
-    const existing = await this.activities.findByExternalId(ownerId, source, request.clientId);
+    const existing = await this.activities.findByExternalId(ownerId, source, clientId);
     if (existing) return existing;
     if (!(await this.creatures.playerExists(ownerId))) throw playerNotOnboarded();
 
-    const summary = summarizeTrack(request.points);
-    if (source === 'gpx' && !summary.rejection) {
+    const summary = summarizeTrack(input.points);
+    if (source !== 'app' && !summary.rejection) {
       const oldest = now.getTime() - RULES.import.maxAgeDays * 24 * 3600 * 1000;
       if (summary.startedAt < oldest || summary.endedAt > now.getTime()) {
         throw AppError.conflict(
@@ -90,7 +120,7 @@ export class ActivitiesService {
         );
       }
     }
-    const { kept } = cleanTrack(request.points);
+    const { kept } = cleanTrack(input.points);
     const start = kept[0];
     // Appel réseau hors transaction : le verrou du joueur n'est pas tenu pendant l'attente.
     const lookup =
@@ -114,7 +144,7 @@ export class ActivitiesService {
         const history = await this.activities.history(tx, ownerId, {
           startedAt: summary.startedAt,
           endedAt: summary.endedAt,
-          kind: request.kind,
+          kind: input.kind,
         });
         const team = (await this.creatures.listOwned(ownerId, 'team', tx)).map((record) => ({
           record,
@@ -123,7 +153,7 @@ export class ActivitiesService {
         const active = team.find((member) => member.record.isActive)?.state ?? null;
 
         const outcome = decideActivity({
-          kind: request.kind,
+          kind: input.kind,
           summary,
           weather: lookup?.weather ?? null,
           terrain,
@@ -147,8 +177,8 @@ export class ActivitiesService {
         }
         const activity = await this.activities.create(tx, ownerId, {
           source,
-          externalId: request.clientId,
-          kind: request.kind,
+          externalId: clientId,
+          kind: input.kind,
           status: outcome.status,
           statusReason: outcome.statusReason,
           startedAt: new Date(summary.startedAt),
@@ -180,7 +210,7 @@ export class ActivitiesService {
         const territory = await this.acceptedRunHook(tx, {
           ownerId,
           activityId: activity.id,
-          points: request.points,
+          points: input.points,
           now,
         });
         const result = await this.activities.saveTerritory(
@@ -198,7 +228,7 @@ export class ActivitiesService {
       return changed ? ((await this.activities.findOwned(ownerId, record.id)) ?? record) : record;
     } catch (error) {
       if (error instanceof ActivityAlreadyRecordedError) {
-        const recorded = await this.activities.findByExternalId(ownerId, source, request.clientId);
+        const recorded = await this.activities.findByExternalId(ownerId, source, clientId);
         if (recorded) return recorded;
       }
       throw error;
