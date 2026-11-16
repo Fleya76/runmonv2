@@ -151,7 +151,11 @@ describe('Notifications push', () => {
       const [message] = pushes.to(device);
       expect(message).toMatchObject({
         title: first.won ? 'Votre défense est tombée' : 'Votre défense a tenu',
-        data: { kind: 'duel-defense', url: `/battle/${first.duel.battleId}` },
+        // Défense tombée : la revanche se lance depuis la ligue.
+        data: {
+          kind: 'duel-defense',
+          url: first.won ? '/league' : `/battle/${first.duel.battleId}`,
+        },
       });
       expect(message?.body).toContain('Ada');
 

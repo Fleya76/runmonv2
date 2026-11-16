@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { RULES, seasonIndex } from '@runmon/game-core';
 import { PrismaService } from '../../../common/database/prisma.service.js';
 import type { AiProfile, DuelResult, Prisma } from '../../../generated/prisma/client.js';
+import type { RevengeFacts } from '../domain/revenge.js';
 
 type Db = PrismaService | Prisma.TransactionClient;
 
@@ -9,9 +10,21 @@ const duelInclude = {
   attacker: { select: { displayName: true } },
   defender: { select: { displayName: true } },
   battle: { select: { id: true, status: true } },
+  revenge: { select: { id: true } },
 } satisfies Prisma.DuelInclude;
 
 export type DuelRecord = Prisma.DuelGetPayload<{ include: typeof duelInclude }>;
+
+export function revengeFacts(duel: DuelRecord): RevengeFacts {
+  return {
+    defenderId: duel.defenderId,
+    ranked: duel.ranked,
+    result: duel.result,
+    resolvedAt: duel.resolvedAt,
+    revengeOfId: duel.revengeOfId,
+    revengeTaken: duel.revenge !== null,
+  };
+}
 
 /** Nombre de duels récents listés. */
 const RECENT_DUELS = 30;
@@ -63,7 +76,10 @@ export class LeagueRepository {
    * amicaux et les duels hors quota n'entament pas le quota.
    */
   countAttacksSince(attackerId: string, since: Date, db: Db = this.prisma): Promise<number> {
-    return db.duel.count({ where: { attackerId, ranked: true, createdAt: { gte: since } } });
+    // Une revanche n'entame pas le quota du jour (ADR 0024).
+    return db.duel.count({
+      where: { attackerId, ranked: true, revengeOfId: null, createdAt: { gte: since } },
+    });
   }
 
   /**
@@ -109,6 +125,7 @@ export class LeagueRepository {
       ranked: boolean;
       attackerRating: number;
       defenderRating: number;
+      revengeOfId?: string | null;
     },
   ) {
     return tx.duel.create({ data });

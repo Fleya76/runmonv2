@@ -11,7 +11,7 @@ import { describeApiError } from '@/shared/lib/form-errors';
 import { formatNumber } from '@/shared/lib/format';
 import { useColors } from '@/shared/lib/theme';
 import { useDuels, useLeagueProfile, useStartDuel } from '../league-queries';
-import { duelSummary, rankedLeftText } from '../league-text';
+import { duelSummary, rankedLeftText, revengeText } from '../league-text';
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
@@ -85,16 +85,43 @@ export function LeaguePanel() {
 export function DuelHistory() {
   const router = useRouter();
   const { data } = useDuels();
+  const revenge = useStartDuel();
   if (!data || data.length === 0) {
     return <Text variant="muted">Aucun duel pour l’instant.</Text>;
   }
+  const now = new Date();
+  const takeRevenge = (duelId: string) =>
+    revenge.mutate(
+      { revengeOf: duelId },
+      {
+        onSuccess: (started) => {
+          if (started.battleId) {
+            router.push({ pathname: '/battle/[battleId]', params: { battleId: started.battleId } });
+          }
+        },
+      },
+    );
   return (
     <View className="gap-3">
+      {revenge.error ? <Banner tone="error" message={describeApiError(revenge.error)} /> : null}
       {data.map((duel) => {
         const battleId = duel.battleId;
+        const revengeHint = revengeText(duel, now);
         return (
           <View key={duel.id} className="bg-card border-border gap-2 rounded-xl border p-4">
-            <Text>{duelSummary(duel)}</Text>
+            <Text>{duel.isRevenge ? `Revanche · ${duelSummary(duel)}` : duelSummary(duel)}</Text>
+            {revengeHint ? (
+              <>
+                <Text variant="muted">{revengeHint}</Text>
+                <Button
+                  disabled={revenge.isPending}
+                  pending={revenge.isPending && revenge.variables.revengeOf === duel.id}
+                  onPress={() => takeRevenge(duel.id)}
+                >
+                  <Text>{`Revanche contre ${duel.opponentName}`}</Text>
+                </Button>
+              </>
+            ) : null}
             {battleId && duel.result !== null ? (
               <Button
                 variant="outline"

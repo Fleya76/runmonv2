@@ -1,6 +1,6 @@
 import type { Duel } from '@runmon/contracts';
 import { describe, expect, it } from 'vitest';
-import { duelSummary, rankedLeftText, toggleDefender } from './league-text';
+import { duelSummary, rankedLeftText, revengeText, toggleDefender } from './league-text';
 
 const duel: Duel = {
   id: '0190f6c2-0000-7000-8000-000000000001',
@@ -12,7 +12,24 @@ const duel: Duel = {
   opponentRating: 1_000,
   battleId: null,
   createdAt: '2026-11-14T10:00:00.000Z',
+  isRevenge: false,
+  revengeUntil: null,
 };
+
+describe('revengeText', () => {
+  const now = new Date('2026-11-14T10:00:00.000Z');
+  it('donne le temps restant, en heures puis en minutes', () => {
+    expect(revengeText({ revengeUntil: '2026-11-15T07:30:00.000Z' }, now)).toContain('encore 21 h');
+    expect(revengeText({ revengeUntil: '2026-11-14T10:20:00.000Z' }, now)).toContain(
+      'encore 20 min',
+    );
+  });
+
+  it('se tait sans revanche, ou une fois le délai passé', () => {
+    expect(revengeText({ revengeUntil: null }, now)).toBeNull();
+    expect(revengeText({ revengeUntil: '2026-11-14T09:00:00.000Z' }, now)).toBeNull();
+  });
+});
 
 describe('duelSummary', () => {
   it('raconte l’issue en attaque, avec les points', () => {

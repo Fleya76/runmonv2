@@ -9,6 +9,7 @@ describe('notices', () => {
       attackerName: 'Eve',
       held: true,
       ratingDelta: 12,
+      revengeHours: 24,
     });
     expect(held).toMatchObject({
       kind: 'duel-defense',
@@ -25,8 +26,11 @@ describe('notices', () => {
       attackerName: 'Eve',
       held: false,
       ratingDelta: -9,
+      revengeHours: 24,
     });
     expect(lost.body).toContain('Eve a battu votre équipe (−9 points)');
+    expect(lost.body).toContain('Revanche possible pendant 24 h');
+    expect(lost.url).toBe('/league');
   });
 
   it('ne retient jamais un défi amical : il vient d’un proche, il est rare', () => {

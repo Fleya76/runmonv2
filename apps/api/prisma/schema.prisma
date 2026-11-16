@@ -307,9 +307,15 @@ model Duel {
   createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   resolvedAt     DateTime?   @map("resolved_at") @db.Timestamptz(3)
 
-  attacker User    @relation("DuelAttacker", fields: [attackerId], references: [id], onDelete: Cascade)
-  defender User    @relation("DuelDefender", fields: [defenderId], references: [id], onDelete: Cascade)
-  battle   Battle?
+  /// Revanche (ADR 0024) : duel lancé par le défenseur battu du duel `revengeOfId`.
+  /// Unique : une seule revanche par duel perdu.
+  revengeOfId String? @unique @map("revenge_of_id") @db.Uuid
+
+  attacker  User    @relation("DuelAttacker", fields: [attackerId], references: [id], onDelete: Cascade)
+  defender  User    @relation("DuelDefender", fields: [defenderId], references: [id], onDelete: Cascade)
+  battle    Battle?
+  revengeOf Duel?   @relation("DuelRevenge", fields: [revengeOfId], references: [id], onDelete: SetNull)
+  revenge   Duel?   @relation("DuelRevenge")
 
   @@index([attackerId, createdAt(sort: Desc)])
   @@index([defenderId, createdAt(sort: Desc)])

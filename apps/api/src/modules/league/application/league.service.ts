@@ -19,7 +19,12 @@ import {
 import { CrewsRepository } from '../../crews/index.js';
 import { EconomyService, utcDayStart } from '../../economy/index.js';
 import { notices, NotificationsService } from '../../notifications/index.js';
-import { type DuelRecord, LeagueRepository } from '../infrastructure/league.repository.js';
+import { revengeDeadline } from '../domain/revenge.js';
+import {
+  type DuelRecord,
+  LeagueRepository,
+  revengeFacts,
+} from '../infrastructure/league.repository.js';
 
 const L = RULES.league;
 
@@ -146,9 +151,14 @@ export class LeagueService {
           );
         }
       }
-      const opponent = challenged
-        ? { playerId: challenged }
-        : await this.league.pickOpponent(tx, attackerId, me.rating, today);
+      const revenge = request.revengeOf
+        ? await this.revengeTarget(tx, attackerId, request.revengeOf, now)
+        : null;
+      const opponent = revenge
+        ? { playerId: revenge.attackerId }
+        : challenged
+          ? { playerId: challenged }
+          : await this.league.pickOpponent(tx, attackerId, me.rating, today);
       if (!opponent) {
         throw AppError.conflict(
           LeagueErrorCode.NoOpponent,
@@ -169,10 +179,12 @@ export class LeagueService {
       const duel = await this.league.createDuel(tx, {
         attackerId,
         defenderId: opponent.playerId,
-        // Un défi amical ne compte ni pour le classement ni pour les récompenses.
-        ranked: !challenged && attacks < L.rankedPerDay,
+        // Un défi amical ne compte ni pour le classement ni pour les récompenses. Une revanche
+        // est toujours classée, hors quota du jour.
+        ranked: revenge !== null || (!challenged && attacks < L.rankedPerDay),
         attackerRating: me.rating,
         defenderRating: opponentProfile.rating,
+        revengeOfId: revenge?.id ?? null,
       });
       const fighter = (creature: CreatureRecord) =>
         battleCreature(creature.id, leagueCreature(toCreatureState(creature)));
@@ -195,6 +207,31 @@ export class LeagueService {
       if (!created) throw new Error('Duel créé introuvable');
       return created;
     });
+  }
+
+  /**
+   * Le duel perdu en défense dont `playerId` veut se venger (ADR 0024). Le
+   * verrou du joueur est tenu : deux revanches simultanées sont impossibles, et
+   * l'index unique `revenge_of_id` le garantit de toute façon.
+   */
+  private async revengeTarget(
+    tx: Prisma.TransactionClient,
+    playerId: string,
+    duelId: string,
+    now: Date,
+  ): Promise<DuelRecord> {
+    const duel = await this.league.findDuelById(tx, duelId);
+    // Le duel d'un autre répond comme un duel inconnu.
+    if (duel?.defenderId !== playerId) {
+      throw AppError.notFound(LeagueErrorCode.DuelNotFound, 'Duel introuvable.');
+    }
+    if (!revengeDeadline(revengeFacts(duel), playerId, now)) {
+      throw AppError.conflict(
+        LeagueErrorCode.RevengeUnavailable,
+        'Pas de revanche possible sur ce duel.',
+      );
+    }
+    return duel;
   }
 
   /**
@@ -275,6 +312,7 @@ export class LeagueService {
           attackerName,
           held: !attackerWon,
           ratingDelta: -delta,
+          revengeHours: duel.revengeOfId === null ? L.revengeWindowH : null,
         }),
         now,
       );

@@ -9,6 +9,10 @@ export const LeagueErrorCode = {
   InvalidTeam: 'LEAGUE_INVALID_TEAM',
   /** Un défi ne vise qu'un autre membre de son équipe. */
   InvalidOpponent: 'LEAGUE_INVALID_OPPONENT',
+  /** Duel inconnu, ou dont le joueur n'était pas le défenseur (404). */
+  DuelNotFound: 'LEAGUE_DUEL_NOT_FOUND',
+  /** Revanche impossible : défense tenue, duel non classé, délai passé ou déjà prise. */
+  RevengeUnavailable: 'LEAGUE_REVENGE_UNAVAILABLE',
 } as const;
 
 export const leagueDivisionSchema = z.enum(LEAGUE_DIVISION_IDS).meta({ id: 'LeagueDivision' });
@@ -49,6 +53,15 @@ export const startDuelRequestSchema = z
      * classement, sans récompense. Absent : le serveur choisit un adversaire de ligue.
      */
     opponentId: z.uuid().optional(),
+    /**
+     * Revanche : un duel classé perdu en défense, dont on attaque l'auteur. Hors quota du
+     * jour, une fois par duel, pendant 24 h. Exclusif de `opponentId`.
+     */
+    revengeOf: z.uuid().optional(),
+  })
+  .refine((request) => !(request.opponentId && request.revengeOf), {
+    message: 'Un défi ou une revanche, pas les deux.',
+    path: ['revengeOf'],
   })
   .meta({ id: 'StartDuelRequest' });
 
@@ -68,6 +81,13 @@ export const duelSchema = z
     /** Combat du duel : à jouer pour l'attaquant, à revoir une fois terminé pour le défenseur. */
     battleId: z.uuid().nullable(),
     createdAt: z.iso.datetime(),
+    /** Ce duel est une revanche (lancée par le défenseur battu d'un duel précédent). */
+    isRevenge: z.boolean(),
+    /**
+     * Défense perdue en duel classé : revanche possible jusqu'à cette date. `null` sinon
+     * (défense tenue, attaque, délai passé, revanche déjà prise).
+     */
+    revengeUntil: z.iso.datetime().nullable(),
   })
   .meta({ id: 'Duel' });
 

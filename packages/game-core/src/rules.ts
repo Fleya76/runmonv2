@@ -119,6 +119,11 @@ export const RULES = {
     teamSize: 3,
     /** Au-delà, les duels du jour ne comptent plus pour le classement ni les récompenses. */
     rankedPerDay: 5,
+    /**
+     * Revanche (ADR 0024) : le défenseur battu en duel classé peut attaquer son
+     * attaquant une fois, pendant ce délai, sans entamer son quota du jour.
+     */
+    revengeWindowH: 24,
     startRating: 1_000,
     kFactor: 32,
     win: { foulees: 20, xp: 600 },

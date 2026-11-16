@@ -34,6 +34,16 @@ export function duelSummary(duel: Duel): string {
     : `${duel.opponentName} a battu votre défense (${points}).`;
 }
 
+/** Temps restant pour prendre sa revanche, ou `null` si elle n'est pas (plus) possible. */
+export function revengeText(duel: Pick<Duel, 'revengeUntil'>, now: Date): string | null {
+  if (!duel.revengeUntil) return null;
+  const left = new Date(duel.revengeUntil).getTime() - now.getTime();
+  if (left <= 0) return null;
+  const hours = Math.floor(left / 3_600_000);
+  const delay = hours >= 1 ? `${hours} h` : `${Math.max(1, Math.floor(left / 60_000))} min`;
+  return `Revanche classée possible encore ${delay}, sans entamer vos duels du jour.`;
+}
+
 /** Ajoute ou retire une créature de la sélection, sans dépasser la taille d'équipe. */
 export function toggleDefender(selected: readonly string[], id: string): string[] {
   if (selected.includes(id)) return selected.filter((item) => item !== id);

@@ -323,6 +323,66 @@ describe('Jouer partout : Foulées, ligue de duels et missions', () => {
       );
       expect(afterLeague.rating).toBe(league.rating);
     });
+
+    it('offre au défenseur battu une revanche classée, hors quota, une fois et pendant 24 h', async () => {
+      const { ada, eve } = await rivals();
+      const duelsOf = async (client: Client) =>
+        duelListResponseSchema.parse((await client.get('/api/v1/league/duels').expect(200)).body)
+          .items;
+      // Issue posée pour le test : Ada a battu la défense d'Eve.
+      const { duel } = await playDuel(ada.client);
+      await prisma.duel.update({ where: { id: duel.id }, data: { result: 'won' } });
+
+      const [defended] = await duelsOf(eve.client);
+      expect(defended).toMatchObject({ id: duel.id, role: 'defender', result: 'lost' });
+      expect(defended?.revengeUntil).not.toBeNull();
+      // L'attaquant n'a pas de revanche à prendre, ni sur le duel d'un autre.
+      expect((await duelsOf(ada.client))[0]?.revengeUntil).toBeNull();
+      const notMine = await ada.client.post('/api/v1/league/duels').send({ revengeOf: duel.id });
+      expect(notMine.status).toBe(404);
+      expect(errorCode(notMine.body)).toBe('LEAGUE_DUEL_NOT_FOUND');
+      await eve.client
+        .post('/api/v1/league/duels')
+        .send({ revengeOf: duel.id, opponentId: ada.client.user.id })
+        .expect(400);
+
+      // Eve a déjà épuisé son quota : la revanche reste classée et n'y touche pas.
+      for (let played = 0; played < 5; played += 1) await playDuel(eve.client);
+      const revenge = duelSchema.parse(
+        (await eve.client.post('/api/v1/league/duels').send({ revengeOf: duel.id }).expect(200))
+          .body,
+      );
+      expect(revenge).toMatchObject({ ranked: true, isRevenge: true, opponentName: 'Ada' });
+      await eve.client
+        .post(`/api/v1/battles/${revenge.battleId}/turns`)
+        .send({ step: 0, action: { kind: 'auto' } })
+        .expect(200);
+      expect(
+        leagueProfileSchema.parse((await eve.client.get('/api/v1/league').expect(200)).body)
+          .rankedLeft,
+      ).toBe(0);
+      expect((await duelsOf(eve.client)).find((d) => d.id === duel.id)?.revengeUntil).toBeNull();
+
+      // Une seule revanche par duel ; et pas de revanche d'une revanche.
+      const twice = await eve.client.post('/api/v1/league/duels').send({ revengeOf: duel.id });
+      expect(twice.status).toBe(409);
+      expect(errorCode(twice.body)).toBe('LEAGUE_REVENGE_UNAVAILABLE');
+      await prisma.duel.update({ where: { id: revenge.id }, data: { result: 'won' } });
+      const chained = await ada.client.post('/api/v1/league/duels').send({ revengeOf: revenge.id });
+      expect(errorCode(chained.body)).toBe('LEAGUE_REVENGE_UNAVAILABLE');
+    });
+
+    it('ferme la revanche après 24 h', async () => {
+      const { ada, eve } = await rivals();
+      const { duel } = await playDuel(ada.client);
+      await prisma.duel.update({
+        where: { id: duel.id },
+        data: { result: 'won', resolvedAt: new Date(Date.now() - 25 * 3600 * 1000) },
+      });
+      const late = await eve.client.post('/api/v1/league/duels').send({ revengeOf: duel.id });
+      expect(late.status).toBe(409);
+      expect(errorCode(late.body)).toBe('LEAGUE_REVENGE_UNAVAILABLE');
+    });
   });
 
   describe('missions', () => {

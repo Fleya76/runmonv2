@@ -2807,6 +2807,16 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "isRevenge": {
+            "type": "boolean"
+          },
+          "revengeUntil": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           }
         },
         "required": [
@@ -2818,7 +2828,9 @@
           "opponentName",
           "opponentRating",
           "battleId",
-          "createdAt"
+          "createdAt",
+          "isRevenge",
+          "revengeUntil"
         ]
       },
       "StartDuelRequest": {
@@ -2834,6 +2846,10 @@
             "maxItems": 3
           },
           "opponentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revengeOf": {
             "type": "string",
             "format": "uuid"
           }
@@ -6228,7 +6244,7 @@
           "league"
         ],
         "summary": "Lancer un duel contre l’équipe de défense d’un autre joueur",
-        "description": "Jouable partout, sans sortie. L’adversaire est choisi par le serveur parmi les classements proches ; toutes les créatures sont ramenées au niveau de la ligue. Un duel déjà en cours est renvoyé tel quel. Le combat se joue avec `POST /battles/{id}/turns`. Aucun adversaire → 409 `LEAGUE_NO_OPPONENT` ; équipe invalide → 409 `LEAGUE_INVALID_TEAM`. Avec `opponentId`, défi amical contre un membre de son équipe : hors classement et sans récompense ; autre joueur → 409 `LEAGUE_INVALID_OPPONENT`.",
+        "description": "Jouable partout, sans sortie. L’adversaire est choisi par le serveur parmi les classements proches ; toutes les créatures sont ramenées au niveau de la ligue. Un duel déjà en cours est renvoyé tel quel. Le combat se joue avec `POST /battles/{id}/turns`. Aucun adversaire → 409 `LEAGUE_NO_OPPONENT` ; équipe invalide → 409 `LEAGUE_INVALID_TEAM`. Avec `opponentId`, défi amical contre un membre de son équipe : hors classement et sans récompense ; autre joueur → 409 `LEAGUE_INVALID_OPPONENT`. Avec `revengeOf`, revanche contre l’auteur d’un duel classé perdu en défense : classée, hors quota, une fois, pendant 24 h ; duel inconnu ou d’un autre → 404 `LEAGUE_DUEL_NOT_FOUND`, revanche impossible → 409 `LEAGUE_REVENGE_UNAVAILABLE`.",
         "security": [
           {
             "sessionCookie": []
@@ -6270,6 +6286,16 @@
           },
           "401": {
             "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable ou non visible pour cet utilisateur.",
             "content": {
               "application/json": {
                 "schema": {

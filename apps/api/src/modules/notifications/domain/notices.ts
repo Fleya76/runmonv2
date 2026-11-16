@@ -43,16 +43,22 @@ export const notices = {
     attackerName: string;
     held: boolean;
     ratingDelta: number;
+    /** Défense perdue : délai de revanche, ou `null` s'il n'y en a pas (revanche d'une revanche). */
+    revengeHours: number | null;
   }): Notice {
     const points = `${signed(input.ratingDelta)} points`;
+    const revenge = !input.held && input.revengeHours !== null;
     return {
       kind: 'duel-defense',
       dedupeKey: `duel:${input.duelId}:defense`,
       title: input.held ? 'Votre défense a tenu' : 'Votre défense est tombée',
       body: input.held
         ? `${input.attackerName} a perdu contre votre équipe (${points}).`
-        : `${input.attackerName} a battu votre équipe (${points}). Revoyez le combat.`,
-      url: `/battle/${input.battleId}`,
+        : revenge
+          ? `${input.attackerName} a battu votre équipe (${points}). Revanche possible pendant ${input.revengeHours} h.`
+          : `${input.attackerName} a battu votre équipe (${points}). Revoyez le combat.`,
+      // La revanche se lance depuis l'historique des duels.
+      url: revenge ? '/league' : `/battle/${input.battleId}`,
       cooldownMs: DEFENSE_COOLDOWN,
     };
   },
