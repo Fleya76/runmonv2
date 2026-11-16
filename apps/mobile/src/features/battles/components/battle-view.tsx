@@ -13,7 +13,7 @@ import { describeApiError } from '@/shared/lib/form-errors';
 import { useBattle, usePlayTurn } from '../battle-queries';
 import { benchOf, fighterName, isVictory, lastTurnLines, resultMessage } from '../battle-text';
 import { type BattlePlayback, useBattlePlayback } from '../use-battle-playback';
-import { BattleHelp } from './battle-help';
+import { BattleCoach, BattleHelp } from './battle-help';
 import { FighterPanel } from './fighter-panel';
 
 const PLAY_ERRORS: Partial<Record<string, string>> = {
@@ -290,6 +290,7 @@ function BattleContent({ battle }: { battle: Battle }) {
         </Button>
       ) : (
         <>
+          {active && battle.perspective === 'owner' ? <BattleCoach battle={battle} /> : null}
           {active && battle.expecting === 'action' ? <Actions battle={battle} /> : null}
           {active && battle.expecting === 'replace' ? <Replacement battle={battle} /> : null}
           {active ? <BattleHelp /> : null}
