@@ -140,6 +140,8 @@ export const RULES = {
   /** Équipes de joueurs et raid hebdomadaire (ADR 0019). */
   crew: {
     maxMembers: 30,
+    /** Un membre exclu ne peut pas revenir dans l'équipe avant ce délai (ADR 0023). */
+    exclusionDays: 7,
     raid: {
       hpPerMember: 50,
       minHp: 100,

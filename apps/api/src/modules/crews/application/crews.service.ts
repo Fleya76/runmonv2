@@ -11,6 +11,7 @@ import {
 import { AppError } from '../../../common/errors/app-error.js';
 import { CreaturesRepository, playerNotOnboarded } from '../../creatures/index.js';
 import { EconomyService } from '../../economy/index.js';
+import { notices, NotificationsService } from '../../notifications/index.js';
 import {
   CrewNameTakenError,
   type CrewRecord,
@@ -18,7 +19,8 @@ import {
 } from '../infrastructure/crews.repository.js';
 
 const C = RULES.crew;
-const WEEK_MS = 7 * 24 * 3600 * 1000;
+const DAY_MS = 24 * 3600 * 1000;
+const WEEK_MS = 7 * DAY_MS;
 /** Le 5 janvier 1970 était un lundi : origine des semaines (voir `weekIndex`). */
 const MONDAY_EPOCH_MS = 4 * 24 * 3600 * 1000;
 
@@ -60,6 +62,7 @@ export class CrewsService {
     private readonly crews: CrewsRepository,
     private readonly creatures: CreaturesRepository,
     private readonly economy: EconomyService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   list(search: string | undefined) {
@@ -127,6 +130,13 @@ export class CrewsService {
       if (crew.members.length >= C.maxMembers) {
         throw AppError.conflict(CrewErrorCode.Full, 'Cette équipe est complète.');
       }
+      const since = new Date(now.getTime() - C.exclusionDays * DAY_MS);
+      if (await this.crews.excludedSince(tx, crewId, playerId, since)) {
+        throw AppError.conflict(
+          CrewErrorCode.Excluded,
+          `Vous avez été exclu de cette équipe : vous pourrez la rejoindre après ${C.exclusionDays} jours.`,
+        );
+      }
       await this.crews.addMember(tx, crewId, playerId);
     });
     return this.loaded(crewId, playerId, now);
@@ -147,6 +157,46 @@ export class CrewsService {
       } else if (!crew.members.some((member) => member.role === 'owner')) {
         await this.crews.promote(tx, crew.id, heir.playerId);
       }
+    });
+  }
+
+  /**
+   * Le responsable exclut un membre (ADR 0023). L'exclu ne peut pas revenir
+   * avant `exclusionDays`, et il en est prévenu.
+   */
+  async exclude(ownerId: string, memberId: string, now = new Date()): Promise<void> {
+    await this.creatures.transaction(async (tx) => {
+      if (!(await this.creatures.lockPlayer(tx, ownerId))) throw notMember();
+      const membership = await this.crews.membership(ownerId, tx);
+      if (!membership) throw notMember();
+      await this.crews.lockCrew(tx, membership.crewId);
+      const crew = await this.crews.findById(membership.crewId, tx);
+      if (!crew) throw notMember();
+      const me = crew.members.find((member) => member.playerId === ownerId);
+      if (me?.role !== 'owner') {
+        throw new AppError(
+          CrewErrorCode.NotOwner,
+          403,
+          'Seul le responsable de l’équipe peut exclure un membre.',
+        );
+      }
+      if (memberId === ownerId) {
+        throw AppError.conflict(
+          CrewErrorCode.CannotExcludeSelf,
+          'Vous ne pouvez pas vous exclure : quittez l’équipe.',
+        );
+      }
+      if (!crew.members.some((member) => member.playerId === memberId)) {
+        throw AppError.notFound(CrewErrorCode.MemberNotFound, 'Ce joueur n’est pas dans l’équipe.');
+      }
+      await this.crews.removeMember(tx, memberId);
+      await this.crews.recordExclusion(tx, crew.id, memberId, now);
+      await this.notifications.notify(
+        tx,
+        memberId,
+        notices.crewExcluded({ crewId: crew.id, crewName: crew.name, at: now }),
+        now,
+      );
     });
   }
 

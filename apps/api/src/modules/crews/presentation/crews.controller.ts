@@ -5,6 +5,7 @@ import {
   type Crew,
   crewIdParamsSchema,
   type CrewListResponse,
+  crewMemberParamsSchema,
   type CrewRaid,
   type ListCrewsQuery,
   listCrewsQuerySchema,
@@ -77,6 +78,15 @@ export class CrewsController {
   @HttpCode(204)
   async leave(@CurrentUser() user: AuthenticatedUser): Promise<void> {
     await this.crews.leave(user.id);
+  }
+
+  @Post('members/:playerId/exclude')
+  @HttpCode(204)
+  async exclude(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param(new ZodValidationPipe(crewMemberParamsSchema)) params: { playerId: string },
+  ): Promise<void> {
+    await this.crews.exclude(user.id, params.playerId);
   }
 
   @Post('raid/claim')

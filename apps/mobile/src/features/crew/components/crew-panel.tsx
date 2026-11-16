@@ -1,4 +1,4 @@
-import type { Crew } from '@runmon/contracts';
+import type { Crew, CrewMember } from '@runmon/contracts';
 import { useRouter } from 'expo-router';
 import { Alert, View } from 'react-native';
 import { useStartDuel } from '@/features/league';
@@ -9,7 +9,7 @@ import { QueryState } from '@/shared/components/query-state';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
 import { describeApiError } from '@/shared/lib/form-errors';
-import { useClaimRaid, useLeaveCrew, useMyCrew } from '../crew-queries';
+import { useClaimRaid, useExcludeMember, useLeaveCrew, useMyCrew } from '../crew-queries';
 import { crewSizeText, raidRewardText, raidText } from '../crew-text';
 import { CrewBrowser } from './crew-browser';
 
@@ -38,6 +38,21 @@ function Raid({ crew }: { crew: Crew }) {
 function Members({ crew }: { crew: Crew }) {
   const router = useRouter();
   const challenge = useStartDuel();
+  const exclusion = useExcludeMember();
+  const iAmOwner = crew.members.some((member) => member.isMe && member.role === 'owner');
+  const confirmExclude = (member: CrewMember) =>
+    Alert.alert(
+      `Exclure ${member.displayName} ?`,
+      'Ce joueur quitte l’équipe et ne pourra pas la rejoindre avant 7 jours.',
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Exclure',
+          style: 'destructive',
+          onPress: () => exclusion.mutate(member.playerId),
+        },
+      ],
+    );
   const defy = (opponentId: string) =>
     challenge.mutate(
       { opponentId },
@@ -58,26 +73,40 @@ function Members({ crew }: { crew: Crew }) {
         Un défi vous oppose à l’équipe de défense d’un membre : pour le plaisir, hors classement.
       </Text>
       {challenge.error ? <Banner tone="error" message={describeApiError(challenge.error)} /> : null}
+      {exclusion.error ? <Banner tone="error" message={describeApiError(exclusion.error)} /> : null}
+      {exclusion.isSuccess ? <Banner tone="success" message="Membre exclu de l’équipe." /> : null}
       {crew.members.map((member) => (
-        <View
-          key={member.playerId}
-          className="bg-card border-border flex-row items-center justify-between gap-3 rounded-lg border p-3"
-        >
-          <View className="flex-1 flex-row flex-wrap items-center gap-2">
-            <Text className="font-medium">{member.displayName}</Text>
-            {member.isMe ? <Pill label="Vous" tone="primary" /> : null}
-            {member.role === 'owner' ? <Pill label="Responsable" /> : null}
+        <View key={member.playerId} className="bg-card border-border gap-2 rounded-lg border p-3">
+          <View className="flex-row items-center justify-between gap-3">
+            <View className="flex-1 flex-row flex-wrap items-center gap-2">
+              <Text className="font-medium">{member.displayName}</Text>
+              {member.isMe ? <Pill label="Vous" tone="primary" /> : null}
+              {member.role === 'owner' ? <Pill label="Responsable" /> : null}
+            </View>
+            <Text variant="muted">{`${member.raidPoints} pts`}</Text>
           </View>
-          <Text variant="muted">{`${member.raidPoints} pts`}</Text>
           {member.isMe ? null : (
-            <Button
-              variant="outline"
-              disabled={challenge.isPending}
-              pending={challenge.isPending && challenge.variables.opponentId === member.playerId}
-              onPress={() => defy(member.playerId)}
-            >
-              <Text>Défier</Text>
-            </Button>
+            <View className="flex-row justify-end gap-2">
+              {iAmOwner ? (
+                <Button
+                  variant="ghost"
+                  disabled={exclusion.isPending}
+                  pending={exclusion.isPending && exclusion.variables === member.playerId}
+                  accessibilityLabel={`Exclure ${member.displayName}`}
+                  onPress={() => confirmExclude(member)}
+                >
+                  <Text className="text-destructive">Exclure</Text>
+                </Button>
+              ) : null}
+              <Button
+                variant="outline"
+                disabled={challenge.isPending}
+                pending={challenge.isPending && challenge.variables.opponentId === member.playerId}
+                onPress={() => defy(member.playerId)}
+              >
+                <Text>Défier</Text>
+              </Button>
+            </View>
           )}
         </View>
       ))}

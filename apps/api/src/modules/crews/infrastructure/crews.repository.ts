@@ -71,6 +71,33 @@ export class CrewsRepository {
     await tx.crewMember.deleteMany({ where: { playerId } });
   }
 
+  /** Note l'exclusion ; une exclusion répétée repart de `now`. */
+  async recordExclusion(
+    tx: Prisma.TransactionClient,
+    crewId: string,
+    playerId: string,
+    now: Date,
+  ): Promise<void> {
+    await tx.crewExclusion.upsert({
+      where: { crewId_playerId: { crewId, playerId } },
+      create: { crewId, playerId, excludedAt: now },
+      update: { excludedAt: now },
+    });
+  }
+
+  async excludedSince(
+    tx: Prisma.TransactionClient,
+    crewId: string,
+    playerId: string,
+    since: Date,
+  ): Promise<boolean> {
+    return (
+      (await tx.crewExclusion.count({
+        where: { crewId, playerId, excludedAt: { gt: since } },
+      })) > 0
+    );
+  }
+
   async promote(tx: Prisma.TransactionClient, crewId: string, playerId: string) {
     await tx.crewMember.update({
       where: { crewId_playerId: { crewId, playerId } },

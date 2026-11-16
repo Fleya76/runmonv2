@@ -6974,7 +6974,7 @@
           "crews"
         ],
         "summary": "Rejoindre une équipe",
-        "description": "Équipe inconnue → 404 `CREW_NOT_FOUND` ; complète (30 membres) → 409 `CREW_FULL` ; déjà dans une équipe → 409 `CREW_ALREADY_MEMBER`.",
+        "description": "Équipe inconnue → 404 `CREW_NOT_FOUND` ; complète (30 membres) → 409 `CREW_FULL` ; déjà dans une équipe → 409 `CREW_ALREADY_MEMBER` ; exclu de cette équipe depuis moins de 7 jours → 409 `CREW_EXCLUDED`.",
         "security": [
           {
             "sessionCookie": []
@@ -7070,6 +7070,90 @@
           },
           "401": {
             "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/crews/members/{playerId}/exclude": {
+      "post": {
+        "operationId": "excludeCrewMember",
+        "tags": [
+          "crews"
+        ],
+        "summary": "Exclure un membre de mon équipe",
+        "description": "Réservé au responsable (sinon 403 `CREW_NOT_OWNER`). Sans équipe → 409 `CREW_NOT_MEMBER` ; joueur absent de l’équipe → 404 `CREW_MEMBER_NOT_FOUND` ; soi-même → 409 `CREW_CANNOT_EXCLUDE_SELF`. L’exclu ne peut pas revenir avant 7 jours.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "playerId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Membre exclu."
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authentifié, mais pas autorisé à effectuer l'action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable ou non visible pour cet utilisateur.",
             "content": {
               "application/json": {
                 "schema": {

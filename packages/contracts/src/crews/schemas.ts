@@ -11,6 +11,14 @@ export const CrewErrorCode = {
   NotMember: 'CREW_NOT_MEMBER',
   /** Le boss de la semaine n'est pas encore vaincu. */
   RaidNotDone: 'CREW_RAID_NOT_DONE',
+  /** Action réservée au responsable de l'équipe (403). */
+  NotOwner: 'CREW_NOT_OWNER',
+  /** Le joueur visé n'est pas dans l'équipe (404). */
+  MemberNotFound: 'CREW_MEMBER_NOT_FOUND',
+  /** Le responsable ne s'exclut pas lui-même : il quitte l'équipe. */
+  CannotExcludeSelf: 'CREW_CANNOT_EXCLUDE_SELF',
+  /** Exclu de cette équipe récemment : il ne peut pas encore y revenir. */
+  Excluded: 'CREW_EXCLUDED',
 } as const;
 
 export const CREW_NAME_MIN = 3;
@@ -89,6 +97,7 @@ export const crewListResponseSchema = z
   .meta({ id: 'CrewListResponse' });
 
 export const crewIdParamsSchema = z.object({ crewId: z.uuid() });
+export const crewMemberParamsSchema = z.object({ playerId: z.uuid() });
 
 export const CREW_MAX_MEMBERS = RULES.crew.maxMembers;
 

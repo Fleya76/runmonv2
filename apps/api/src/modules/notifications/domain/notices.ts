@@ -16,7 +16,12 @@ export interface Notice {
 }
 
 export type NoticeKind =
-  'duel-defense' | 'friendly-challenge' | 'territory-lost' | 'siege-held' | 'garrison-hit';
+  | 'duel-defense'
+  | 'friendly-challenge'
+  | 'territory-lost'
+  | 'siege-held'
+  | 'garrison-hit'
+  | 'crew-excluded';
 
 const HOUR = 3600 * 1000;
 /** Un joueur populaire en ligue peut être attaqué souvent : une notification toutes les 3 h. */
@@ -108,6 +113,18 @@ export const notices = {
           : `Garnison à ${input.garrison}/${input.max}. Passez-y en courant pour la remettre au maximum.`,
       url: '/zones',
       cooldownMs: DEFENSE_COOLDOWN,
+    };
+  },
+
+  /** Le responsable de son équipe l'a exclu. */
+  crewExcluded(input: { crewId: string; crewName: string; at: Date }): Notice {
+    return {
+      kind: 'crew-excluded',
+      dedupeKey: `crew:${input.crewId}:excluded:${input.at.toISOString()}`,
+      title: 'Vous avez quitté votre équipe',
+      body: `Le responsable de ${input.crewName} vous a exclu. Rejoignez une autre équipe pour continuer les raids.`,
+      url: '/crew',
+      cooldownMs: 0,
     };
   },
 } as const;

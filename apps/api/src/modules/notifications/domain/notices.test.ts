@@ -48,6 +48,21 @@ describe('notices', () => {
     );
   });
 
+  it('prévient l’exclu, une notification par exclusion', () => {
+    const first = notices.crewExcluded({
+      crewId: 'c',
+      crewName: 'Les Foulées',
+      at: new Date('2026-11-16T10:00:00Z'),
+    });
+    const again = notices.crewExcluded({
+      crewId: 'c',
+      crewName: 'Les Foulées',
+      at: new Date('2026-11-24T10:00:00Z'),
+    });
+    expect(first.body).toContain('Les Foulées');
+    expect(first.dedupeKey).not.toBe(again.dedupeKey);
+  });
+
   it('pousse à courir quand la garnison tombe', () => {
     expect(notices.garrisonHit({ assaultId: 'a', garrison: 40, max: 100 }).body).toContain(
       'Garnison à 40/100',

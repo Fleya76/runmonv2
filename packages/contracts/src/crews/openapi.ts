@@ -4,6 +4,7 @@ import {
   createCrewRequestSchema,
   crewIdParamsSchema,
   crewListResponseSchema,
+  crewMemberParamsSchema,
   crewRaidSchema,
   crewSchema,
   listCrewsQuerySchema,
@@ -64,7 +65,8 @@ export function registerCrewPaths(registry: OpenAPIRegistry): void {
     summary: 'Rejoindre une équipe',
     description:
       'Équipe inconnue → 404 `CREW_NOT_FOUND` ; complète (30 membres) → 409 `CREW_FULL` ; ' +
-      'déjà dans une équipe → 409 `CREW_ALREADY_MEMBER`.',
+      'déjà dans une équipe → 409 `CREW_ALREADY_MEMBER` ; exclu de cette équipe depuis moins ' +
+      'de 7 jours → 409 `CREW_EXCLUDED`.',
     security,
     request: { params: crewIdParamsSchema },
     responses: {
@@ -86,6 +88,24 @@ export function registerCrewPaths(registry: OpenAPIRegistry): void {
     responses: {
       204: { description: 'Équipe quittée.' },
       ...errorResponses(401, 409),
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/api/v1/crews/members/{playerId}/exclude',
+    operationId: 'excludeCrewMember',
+    tags: ['crews'],
+    summary: 'Exclure un membre de mon équipe',
+    description:
+      'Réservé au responsable (sinon 403 `CREW_NOT_OWNER`). Sans équipe → 409 ' +
+      '`CREW_NOT_MEMBER` ; joueur absent de l’équipe → 404 `CREW_MEMBER_NOT_FOUND` ; soi-même → ' +
+      '409 `CREW_CANNOT_EXCLUDE_SELF`. L’exclu ne peut pas revenir avant 7 jours.',
+    security,
+    request: { params: crewMemberParamsSchema },
+    responses: {
+      204: { description: 'Membre exclu.' },
+      ...errorResponses(401, 403, 404, 409),
     },
   });
 

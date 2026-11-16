@@ -49,6 +49,15 @@ export function useLeaveCrew() {
   return useCrewChange(() => unwrap(api.POST('/api/v1/crews/leave')));
 }
 
+/** Réservé au responsable : l'exclu ne peut pas revenir avant 7 jours. */
+export function useExcludeMember() {
+  return useCrewChange((playerId: string) =>
+    unwrap(
+      api.POST('/api/v1/crews/members/{playerId}/exclude', { params: { path: { playerId } } }),
+    ),
+  );
+}
+
 /** La récompense du boss crédite des Foulées et des Essences. */
 export function useClaimRaid() {
   const queryClient = useQueryClient();

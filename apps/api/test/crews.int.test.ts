@@ -129,6 +129,57 @@ describe('Équipes : création, raid de la semaine et alliés sur la carte', () 
     expect(errorCode(gone.body)).toBe('CREW_NOT_FOUND');
   });
 
+  it('laisse le responsable exclure un membre, qui ne peut pas revenir avant 7 jours', async () => {
+    const ada = await player('Ada');
+    const eve = await player('Eve');
+    const bob = await player('Bob');
+    const outsider = await player('Zoé');
+    const crew = await createCrew(ada, uniqueName('Exclusion'), 'EX');
+    await eve.post(`/api/v1/crews/${crew.id}/join`).expect(200);
+    await bob.post(`/api/v1/crews/${crew.id}/join`).expect(200);
+    const device = 'ExponentPushToken[exclusion-test]';
+    await eve
+      .put('/api/v1/notifications/devices')
+      .send({ token: device, platform: 'android' })
+      .expect(204);
+    const exclude = (client: Client, playerId: string) =>
+      client.post(`/api/v1/crews/members/${playerId}/exclude`);
+
+    // Un simple membre ne peut pas exclure.
+    const notOwner = await exclude(bob, eve.user.id);
+    expect(notOwner.status).toBe(403);
+    expect(errorCode(notOwner.body)).toBe('CREW_NOT_OWNER');
+    // Sans équipe : rien à faire. Joueur d'ailleurs : introuvable. Soi-même : quitter.
+    expect(errorCode((await exclude(outsider, eve.user.id)).body)).toBe('CREW_NOT_MEMBER');
+    const stranger = await exclude(ada, outsider.user.id);
+    expect(stranger.status).toBe(404);
+    expect(errorCode(stranger.body)).toBe('CREW_MEMBER_NOT_FOUND');
+    expect(errorCode((await exclude(ada, ada.user.id)).body)).toBe('CREW_CANNOT_EXCLUDE_SELF');
+    expect((await exclude(ada, 'pas-un-uuid')).status).toBe(400);
+
+    await exclude(ada, eve.user.id).expect(204);
+    expect(await myCrew(eve)).toBeNull();
+    expect((await myCrew(ada))?.members.map((member) => member.displayName)).toEqual([
+      'Ada',
+      'Bob',
+    ]);
+    expect(
+      await prisma.pushNotification.findFirst({
+        where: { playerId: eve.user.id, kind: 'crew-excluded' },
+      }),
+    ).toMatchObject({ url: '/crew' });
+
+    // Elle ne revient pas tout de suite, mais peut rejoindre une autre équipe.
+    const back = await eve.post(`/api/v1/crews/${crew.id}/join`);
+    expect(back.status).toBe(409);
+    expect(errorCode(back.body)).toBe('CREW_EXCLUDED');
+    await prisma.crewExclusion.update({
+      where: { crewId_playerId: { crewId: crew.id, playerId: eve.user.id } },
+      data: { excludedAt: new Date(Date.now() - 8 * DAY_MS) },
+    });
+    await eve.post(`/api/v1/crews/${crew.id}/join`).expect(200);
+  });
+
   it('refuse une équipe complète', async () => {
     const ada = await player('Ada');
     const crew = await createCrew(ada, uniqueName('Complet'));
