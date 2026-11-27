@@ -11,7 +11,7 @@ import { territoryOutcomeSchema } from '../territories/schemas.js';
 
 export const ActivityErrorCode = {
   NotFound: 'ACTIVITY_NOT_FOUND',
-  /** Trace importée trop ancienne, ou datée dans le futur. */
+  /** Sortie (enregistrée ou importée) de plus de 30 jours, ou datée dans le futur. */
   ImportOutOfRange: 'ACTIVITY_IMPORT_OUT_OF_RANGE',
 } as const;
 

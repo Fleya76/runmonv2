@@ -9,7 +9,7 @@ export function PendingDrops() {
   if (!data || data.length === 0) return null;
   return (
     <View className="gap-3">
-      <Text variant="large" role="heading">
+      <Text variant="h4" role="heading">
         {data.length > 1 ? `${data.length} rencontres en attente` : 'Rencontre en attente'}
       </Text>
       {data.map((drop) => (

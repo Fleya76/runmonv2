@@ -1,7 +1,8 @@
+import { ApiError } from '@runmon/api-client';
 import type { StravaStatus } from '@runmon/contracts';
 import { describe, expect, it } from 'vitest';
 import { formatRelativeDays } from './strava-format';
-import { outcomeMessage, statusLine } from './strava-text';
+import { outcomeMessage, statusLine, stravaErrorMessage } from './strava-text';
 
 const connected: StravaStatus = {
   available: true,
@@ -44,5 +45,14 @@ describe('formatRelativeDays', () => {
   it('compte en jours calendaires', () => {
     expect(formatRelativeDays(new Date(2026, 10, 16, 1), now)).toBe('aujourd’hui');
     expect(formatRelativeDays(new Date(2026, 10, 13, 23), now)).toBe('il y a 3 jours');
+  });
+});
+
+describe('stravaErrorMessage', () => {
+  it('distingue Strava indisponible des autres erreurs serveur', () => {
+    expect(stravaErrorMessage(new ApiError(503, 'STRAVA_UNAVAILABLE', 'x'))).toContain('Strava');
+    expect(stravaErrorMessage(new ApiError(500, 'INTERNAL', 'x'))).toBe(
+      'Le service rencontre un problème. Réessayez plus tard.',
+    );
   });
 });

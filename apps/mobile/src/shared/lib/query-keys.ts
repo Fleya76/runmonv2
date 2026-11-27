@@ -8,6 +8,8 @@ export const gameKeys = {
   creatures: ['creatures'] as const,
   creatureLists: () => [...gameKeys.creatures, 'list'] as const,
   creature: (id: string) => [...gameKeys.creatures, 'detail', id] as const,
+  /** Sous `creatures` : invalidé par les captures, évolutions et sorties (rencontres). */
+  bestiary: () => [...gameKeys.creatures, 'bestiary'] as const,
   activities: ['activities'] as const,
   activityList: () => [...gameKeys.activities, 'list'] as const,
   activity: (id: string) => [...gameKeys.activities, 'detail', id] as const,

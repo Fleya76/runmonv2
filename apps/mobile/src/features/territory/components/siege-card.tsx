@@ -1,13 +1,13 @@
 import type { Siege } from '@runmon/contracts';
 import { useRouter } from 'expo-router';
-import { Swords } from 'lucide-react-native';
 import { View } from 'react-native';
 import { Banner } from '@/shared/components/banner';
+import { GameIcon } from '@/shared/components/game-icon';
+import { PixelFrame } from '@/shared/components/pixel-frame';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
 import { describeApiError } from '@/shared/lib/form-errors';
 import { formatTimeLeft } from '@/shared/lib/format';
-import { useColors } from '@/shared/lib/theme';
 import { useSieges, useStartSiege } from '../territory-queries';
 
 function cells(count: number): string {
@@ -35,7 +35,6 @@ export function siegeSummary(siege: Siege): string {
 
 export function SiegeCard({ siege: snapshot }: { siege: Siege }) {
   const router = useRouter();
-  const colors = useColors();
   // L'état courant du siège, s'il est connu, plutôt que celui du résultat de sortie.
   const siege = useSieges().data?.find((item) => item.id === snapshot.id) ?? snapshot;
   const start = useStartSiege(siege.id);
@@ -52,33 +51,32 @@ export function SiegeCard({ siege: snapshot }: { siege: Siege }) {
     });
 
   return (
-    <View
+    <PixelFrame
+      variant="panel"
+      ring={playable ? 'ember' : 'none'}
+      raised={playable}
       accessibilityLabel={`Siège : ${siegeSummary(siege)}`}
-      className={
-        playable
-          ? 'bg-card border-primary gap-3 rounded-xl border-2 p-4'
-          : 'bg-card border-border gap-3 rounded-xl border p-4'
-      }
+      contentClassName="gap-3 p-4"
     >
       <View className="flex-row items-center gap-2">
-        <Swords size={18} color={colors.foreground} aria-hidden />
-        <Text className="font-bold">
+        <GameIcon name="flag" size={24} />
+        <Text variant="label" className="text-paper">
           {siege.role === 'attacker' ? 'Siège lancé' : 'Siège subi'}
         </Text>
       </View>
       <Text>{siegeSummary(siege)}</Text>
       {start.error ? <Banner tone="error" message={describeApiError(start.error)} /> : null}
       {playable ? (
-        <Button pending={start.isPending} onPress={play}>
+        <Button size="lg" pending={start.isPending} onPress={play}>
           <Text>{siege.battleId ? 'Reprendre le siège' : 'Jouer le siège'}</Text>
         </Button>
       ) : null}
       {siege.status !== 'pending' && siege.battleId ? (
-        <Button variant="outline" onPress={() => siege.battleId && openBattle(siege.battleId)}>
+        <Button variant="secondary" onPress={() => siege.battleId && openBattle(siege.battleId)}>
           <Text>Revoir le combat</Text>
         </Button>
       ) : null}
-    </View>
+    </PixelFrame>
   );
 }
 
@@ -89,7 +87,7 @@ export function SiegesToPlay() {
   if (!toPlay || toPlay.length === 0) return null;
   return (
     <View className="gap-3">
-      <Text variant="large" role="heading">
+      <Text variant="h4" role="heading">
         {toPlay.length > 1 ? `${toPlay.length} sièges à jouer` : 'Siège à jouer'}
       </Text>
       {toPlay.map((siege) => (

@@ -1,4 +1,6 @@
-import { type StravaStatus, stravaAuthOutcomeSchema } from '@runmon/contracts';
+import { ApiError } from '@runmon/api-client';
+import { StravaErrorCode, type StravaStatus, stravaAuthOutcomeSchema } from '@runmon/contracts';
+import { describeApiError } from '../../shared/lib/form-errors';
 import { formatRelativeDays } from './strava-format';
 
 /** Message après le retour de Strava (`?status=…`), ou `null` si l'issue est inconnue. */
@@ -43,4 +45,12 @@ export function statusLine(status: StravaStatus, now: Date): string {
     ? ` · dernière synchronisation ${formatRelativeDays(new Date(status.lastSyncAt), now)}`
     : '';
   return `${who}${last}`;
+}
+
+/** Erreur d'une action Strava : Strava indisponible a son propre message. */
+export function stravaErrorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.code === StravaErrorCode.Unavailable) {
+    return 'Strava ne répond pas pour le moment. Réessayez plus tard.';
+  }
+  return describeApiError(error);
 }

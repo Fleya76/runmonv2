@@ -83,6 +83,21 @@ export const speciesListResponseSchema = z
   })
   .meta({ id: 'SpeciesListResponse' });
 
+/**
+ * Bestiaire du joueur (ADR 0030) : identifiants d'espèces, dans l'ordre du catalogue.
+ * Les fiches viennent du catalogue embarqué (`@runmon/game-core`) ou de `GET /species`.
+ */
+export const bestiaryResponseSchema = z
+  .object({
+    /** Version des règles de jeu qui ont produit ce calcul. */
+    rulesVersion: z.number().int(),
+    /** Espèces rencontrées ou capturées (contient toujours `caught`). */
+    seen: z.array(z.string()),
+    /** Espèces possédées, formes précédentes des créatures évoluées comprises. */
+    caught: z.array(z.string()),
+  })
+  .meta({ id: 'BestiaryResponse' });
+
 export const creatureLocationSchema = z.enum(['team', 'reserve']).meta({ id: 'CreatureLocation' });
 
 export const runMetricsSchema = z
@@ -173,6 +188,10 @@ export const playerSchema = z
     reserveMax: z.number().int(),
     /** Semaines consécutives avec au moins 2 sorties (bonus de drop). */
     streakWeeks: z.number().int().min(0),
+    /** Sorties acceptées cette semaine (lundi UTC) : une semaine compte pour la série dès 2 sorties. */
+    runsThisWeek: z.number().int().min(0),
+    /** Jours de repos qu'une sortie commencée maintenant ferait valoir (bonus d'XP, ADR 0013). */
+    restDays: z.number().int().min(0),
     totals: z.object({
       activities: z.number().int(),
       distanceM: z.number().int(),
@@ -192,6 +211,7 @@ export const chooseStarterRequestSchema = z
 export type ElementTypeDto = z.infer<typeof elementTypeSchema>;
 export type Species = z.infer<typeof speciesSchema>;
 export type SpeciesListResponse = z.infer<typeof speciesListResponseSchema>;
+export type BestiaryResponse = z.infer<typeof bestiaryResponseSchema>;
 export type CreatureLocation = z.infer<typeof creatureLocationSchema>;
 export type Creature = z.infer<typeof creatureSchema>;
 export type CreatureListResponse = z.infer<typeof creatureListResponseSchema>;

@@ -74,7 +74,7 @@ composant « universel » web + mobile : deux implémentations adaptées partage
 - **Espacements** : échelle Tailwind par défaut (pas de 4 px : `gap-3` = 12 px, `p-6` = 24 px), identique
   sur mobile (`inlineRem: 16`). Pas de valeurs arbitraires (`p-[13px]`) sans raison écrite.
 - **Rayons** : `rounded-sm` à `rounded-xl` (tokens) ; `rounded-full` pour les pastilles.
-- **Icônes** : Lucide uniquement, décoratives `aria-hidden`, jamais seules sans libellé accessible.
+- **Icônes** : Lucide sur le web ; `GameIcon` (pixel, ADR 0027) sur le mobile. Décoratives par défaut, jamais seules sans libellé accessible.
 
 ### Formulaires et états
 

@@ -21,6 +21,7 @@ import { EconomyService } from '../../economy/index.js';
 import {
   approximateUtcOffsetSeconds,
   decideActivity,
+  isWithinAcceptedWindow,
   localHourAt,
 } from '../domain/activity-outcome.js';
 import {
@@ -111,14 +112,14 @@ export class ActivitiesService {
     if (!(await this.creatures.playerExists(ownerId))) throw playerNotOnboarded();
 
     const summary = summarizeTrack(input.points);
-    if (source !== 'app' && !summary.rejection) {
-      const oldest = now.getTime() - RULES.import.maxAgeDays * 24 * 3600 * 1000;
-      if (summary.startedAt < oldest || summary.endedAt > now.getTime()) {
-        throw AppError.conflict(
-          ActivityErrorCode.ImportOutOfRange,
-          `Seules les traces des ${RULES.import.maxAgeDays} derniers jours peuvent être importées.`,
-        );
-      }
+    // Toutes les sources : les horodatages viennent du client (ADR 0015).
+    if (!summary.rejection && !isWithinAcceptedWindow(summary, now.getTime())) {
+      throw AppError.conflict(
+        ActivityErrorCode.ImportOutOfRange,
+        source === 'app'
+          ? `Cette sortie n’est pas datée des ${RULES.import.maxAgeDays} derniers jours : vérifiez la date et l’heure du téléphone.`
+          : `Seules les traces des ${RULES.import.maxAgeDays} derniers jours peuvent être importées.`,
+      );
     }
     const { kept } = cleanTrack(input.points);
     const start = kept[0];

@@ -2,6 +2,9 @@ import type { TerritoryCell } from '@runmon/contracts';
 import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { Banner } from '@/shared/components/banner';
+import { GameIcon } from '@/shared/components/game-icon';
+import { Pill } from '@/shared/components/pill';
+import { PixelFrame } from '@/shared/components/pixel-frame';
 import { ProgressBar } from '@/shared/components/progress-bar';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
@@ -32,19 +35,28 @@ export function AssaultCard({ cell, onClose }: { cell: TerritoryCell; onClose: (
   };
 
   return (
-    <View className="bg-card border-border gap-3 rounded-xl border p-4">
-      <Text className="font-bold">
-        {cell.crewTag ? `Zone rivale · équipe [${cell.crewTag}]` : 'Zone rivale'}
-      </Text>
-      <ProgressBar value={cell.garrison / 100} label={`Garnison : ${cell.garrison} sur 100`} />
-      <Text variant="muted">{`Garnison ${cell.garrison} / 100`}</Text>
+    <PixelFrame variant="panel" ring="stone" raised contentClassName="gap-3 p-4">
+      <View className="flex-row items-center justify-between gap-2">
+        <Text variant="h4">Zone rivale</Text>
+        {cell.crewTag ? <Pill tone="danger" label={`Équipe ${cell.crewTag}`} /> : null}
+      </View>
+      <View className="flex-row items-center gap-2">
+        <GameIcon name="sword" size={24} />
+        <Text variant="label" className="text-paper">{`Garnison ${cell.garrison} / 100`}</Text>
+      </View>
+      <ProgressBar
+        tone="danger"
+        value={cell.garrison / 100}
+        label={`Garnison : ${cell.garrison} sur 100`}
+      />
       {start.error ? <Banner tone="error" message={describeApiError(start.error)} /> : null}
       {blocker && !open ? (
         <Text>{blocker}</Text>
       ) : (
         <>
-          <Button pending={start.isPending} onPress={attack}>
-            <Text>{open ? 'Reprendre l’assaut en cours' : 'Assaut à distance'}</Text>
+          <Button size="lg" pending={start.isPending} onPress={attack}>
+            <GameIcon name="sword" size={24} />
+            <Text>{open ? 'Reprendre l’assaut' : 'Assaut à distance'}</Text>
           </Button>
           <Text variant="muted">
             Un assaut gagné retire 30 points de garnison. À zéro, la zone se prend en la traversant
@@ -55,6 +67,6 @@ export function AssaultCard({ cell, onClose }: { cell: TerritoryCell; onClose: (
       <Button variant="ghost" onPress={onClose}>
         <Text>Fermer</Text>
       </Button>
-    </View>
+    </PixelFrame>
   );
 }

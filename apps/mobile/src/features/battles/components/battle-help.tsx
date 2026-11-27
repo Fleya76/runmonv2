@@ -1,10 +1,10 @@
 import type { Battle } from '@runmon/contracts';
-import { Lightbulb } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { GameIcon } from '@/shared/components/game-icon';
+import { PixelFrame } from '@/shared/components/pixel-frame';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
-import { useColors } from '@/shared/lib/theme';
 import { coachTip } from '../battle-coach';
 import { useBattleCoach } from '../use-battle-coach';
 
@@ -18,23 +18,27 @@ const TIPS = [
 
 /** Conseil du tour (tutoriel), affiché au-dessus des actions tant que le joueur le souhaite. */
 export function BattleCoach({ battle }: { battle: Battle }) {
-  const colors = useColors();
   const { enabled, setEnabled } = useBattleCoach();
   const tip = coachTip(battle);
   if (!enabled || !tip) return null;
   return (
-    <View
+    <PixelFrame
+      variant="panel"
+      ring="gold"
       accessibilityLiveRegion="polite"
-      className="bg-card border-primary flex-row items-start gap-3 rounded-lg border p-3"
+      contentClassName="flex-row items-start gap-3 p-3"
     >
-      <Lightbulb size={20} color={colors.primary} accessibilityElementsHidden />
+      <GameIcon name="orb" size={24} />
       <View className="flex-1 gap-1">
+        <Text variant="micro" className="text-gold">
+          Conseil
+        </Text>
         <Text className="text-sm">{tip}</Text>
-        <Button variant="link" className="self-start px-0" onPress={() => setEnabled(false)}>
+        <Button variant="link" className="self-start" onPress={() => setEnabled(false)}>
           <Text>Masquer les conseils</Text>
         </Button>
       </View>
-    </View>
+    </PixelFrame>
   );
 }
 
@@ -52,16 +56,16 @@ export function BattleHelp() {
         <Text>{open ? 'Masquer l’aide' : 'Comment se joue un combat ?'}</Text>
       </Button>
       {open ? (
-        <View className="bg-muted gap-2 rounded-lg p-3">
+        <PixelFrame variant="inset" contentClassName="gap-2 p-3">
           {TIPS.map((tip) => (
             <Text key={tip} className="text-sm">{`• ${tip}`}</Text>
           ))}
           {coach.enabled ? null : (
-            <Button variant="outline" onPress={() => coach.setEnabled(true)}>
+            <Button variant="secondary" onPress={() => coach.setEnabled(true)}>
               <Text>Réafficher les conseils du tour</Text>
             </Button>
           )}
-        </View>
+        </PixelFrame>
       ) : null}
     </View>
   );

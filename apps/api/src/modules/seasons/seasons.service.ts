@@ -55,11 +55,14 @@ export class SeasonsService {
     private readonly economy: EconomyService,
   ) {}
 
-  /** Distance courue et combats gagnés (duels, assauts) depuis `since`. */
-  private async stats(playerId: string, since: Date, db: Db) {
+  /**
+   * Distance courue et combats gagnés (duels, assauts) depuis `since`. Les sorties
+   * s'arrêtent à `until` : une sortie datée dans le futur par le client ne compte pas.
+   */
+  private async stats(playerId: string, since: Date, until: Date, db: Db) {
     const [runs, duels, assaults] = await Promise.all([
       db.activity.aggregate({
-        where: { ownerId: playerId, status: 'accepted', startedAt: { gte: since } },
+        where: { ownerId: playerId, status: 'accepted', startedAt: { gte: since, lt: until } },
         _sum: { distanceM: true },
       }),
       // Classés seulement : les duels hors quota et les défis amicaux sont illimités.
@@ -79,7 +82,7 @@ export class SeasonsService {
     // La lecture du profil applique la remise à plat de début de saison, si elle est due.
     const profile = await this.league.ensureProfile(playerId, db, now);
     const [stats, claim] = await Promise.all([
-      this.stats(playerId, start, db),
+      this.stats(playerId, start, new Date(seasonEndMs(index)), db),
       db.legendaryClaim.findUnique({ where: { playerId_season: { playerId, season: index } } }),
     ]);
     const points = legendaryQuestPoints(stats);

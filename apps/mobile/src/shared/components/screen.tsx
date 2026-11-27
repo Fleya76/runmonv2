@@ -1,16 +1,36 @@
-import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import type { ReactElement, ReactNode } from 'react';
+import { KeyboardAvoidingView, Platform, type RefreshControlProps, ScrollView } from 'react-native';
+import { type Edge, SafeAreaView } from 'react-native-safe-area-context';
+
+/** Dans un onglet, le HUD gère le haut de l'écran et la barre d'onglets le bas. */
+const TAB_EDGES: Edge[] = ['left', 'right'];
 
 /** Conteneur d'écran : zones sûres, défilement et clavier qui ne masque pas les champs. */
-export function Screen({ children }: { children: ReactNode }) {
+export function Screen({
+  children,
+  header,
+  inTabs = false,
+  refreshControl,
+}: {
+  children: ReactNode;
+  /** Bandeau fixe au-dessus du défilement (HUD d'un onglet). */
+  header?: ReactNode;
+  /** Écran d'onglet : zones sûres du haut et du bas laissées au HUD et à la barre d'onglets. */
+  inTabs?: boolean;
+  refreshControl?: ReactElement<RefreshControlProps>;
+}) {
   return (
-    <SafeAreaView className="bg-background flex-1">
+    <SafeAreaView className="bg-background flex-1" edges={inTabs ? TAB_EDGES : undefined}>
+      {header}
       <KeyboardAvoidingView
         className="flex-1"
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <ScrollView contentContainerClassName="gap-4 p-6" keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerClassName="gap-4 p-4 pb-8"
+          keyboardShouldPersistTaps="handled"
+          refreshControl={refreshControl}
+        >
           {children}
         </ScrollView>
       </KeyboardAvoidingView>

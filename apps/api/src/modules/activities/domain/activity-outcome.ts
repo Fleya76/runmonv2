@@ -19,6 +19,7 @@ import {
   restBonusXp,
   restDays,
   rollDrops,
+  RULES,
   type RunContext,
   runCategories,
   streakWeeks,
@@ -163,6 +164,26 @@ export function decideActivity(input: {
     essences: essencesForRun(categories, creditedXp),
     foulees: fouleesForRun(creditedXp),
   };
+}
+
+/**
+ * Tolérance sur l'horloge de l'appareil : une sortie qui finit quelques minutes
+ * « dans le futur » (téléphone en avance) reste acceptée.
+ */
+export const CLOCK_SKEW_MS = 10 * 60 * 1000;
+
+/**
+ * Une sortie, quelle que soit sa source, doit dater des `RULES.import.maxAgeDays`
+ * derniers jours et ne pas finir dans le futur. Sans cette borne, une sortie datée
+ * d'un autre jour échappe au plafond quotidien d'XP, et une sortie datée dans le futur
+ * compte pour toutes les missions, raids et quêtes jusqu'à sa date.
+ */
+export function isWithinAcceptedWindow(
+  span: { startedAt: number; endedAt: number },
+  now: number,
+): boolean {
+  const oldest = now - RULES.import.maxAgeDays * DAY_MS;
+  return span.startedAt >= oldest && span.endedAt <= now + CLOCK_SKEW_MS;
 }
 
 /** Heure locale approchée par la longitude, quand le fuseau réel est inconnu. */

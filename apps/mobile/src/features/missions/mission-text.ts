@@ -29,3 +29,29 @@ export function chestText(chest: WeeklyMissions['chest']): string {
     ? `Encore ${left} missions de la semaine à terminer pour l’ouvrir.`
     : 'Encore 1 mission de la semaine à terminer pour l’ouvrir.';
 }
+
+/**
+ * Quêtes de course d'abord (ordre stable sinon) : l'accueil met en avant ce que
+ * la prochaine sortie fait avancer.
+ */
+export function runFirst<T extends { kind: 'run' | 'home' }>(items: readonly T[]): T[] {
+  return [
+    ...items.filter((item) => item.kind === 'run'),
+    ...items.filter((item) => item.kind !== 'run'),
+  ];
+}
+
+/** Quêtes de course pas encore terminées (jour et semaine). */
+export function openRunMissions(
+  missions:
+    | {
+        items: readonly { kind: 'run' | 'home'; completed: boolean }[];
+        weekly: { items: readonly { kind: 'run' | 'home'; completed: boolean }[] };
+      }
+    | undefined,
+): number {
+  if (!missions) return 0;
+  const open = (item: { kind: 'run' | 'home'; completed: boolean }) =>
+    item.kind === 'run' && !item.completed;
+  return missions.items.filter(open).length + missions.weekly.items.filter(open).length;
+}

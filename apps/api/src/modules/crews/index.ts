@@ -1,2 +1,3 @@
 export { CrewsModule } from './crews.module.js';
+export { CrewsService } from './application/crews.service.js';
 export { CrewsRepository } from './infrastructure/crews.repository.js';

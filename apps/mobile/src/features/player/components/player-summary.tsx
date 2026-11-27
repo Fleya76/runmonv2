@@ -1,16 +1,20 @@
 import type { Player } from '@runmon/contracts';
 import { ELEMENT_LABELS, ELEMENT_TYPES } from '@runmon/game-core';
 import { View } from 'react-native';
-import { Pill } from '@/shared/components/pill';
+import { PixelFrame } from '@/shared/components/pixel-frame';
+import { ResourceChip } from '@/shared/components/resource-chip';
 import { Text } from '@/shared/components/ui/text';
+import { ELEMENT_STYLE } from '@/shared/lib/element-style';
 import { formatDistance, formatNumber } from '@/shared/lib/format';
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <View className="bg-card border-border flex-1 gap-1 rounded-lg border p-3">
-      <Text className="text-lg font-bold">{value}</Text>
+    <PixelFrame variant="panel" className="flex-1" contentClassName="gap-1 p-3">
+      <Text variant="number" className="text-paper">
+        {value}
+      </Text>
       <Text variant="muted">{label}</Text>
-    </View>
+    </PixelFrame>
   );
 }
 
@@ -21,7 +25,12 @@ function EssenceBalance({ essences }: { essences: Player['essences'] }) {
   return (
     <View accessibilityLabel="Vos Essences" className="flex-row flex-wrap gap-2">
       {owned.map((type) => (
-        <Pill key={type} label={`${ELEMENT_LABELS[type]} · ${formatNumber(essences[type] ?? 0)}`} />
+        <ResourceChip
+          key={type}
+          icon={ELEMENT_STYLE[type].icon}
+          value={formatNumber(essences[type] ?? 0)}
+          label={`${formatNumber(essences[type] ?? 0)} Essences ${ELEMENT_LABELS[type]}`}
+        />
       ))}
     </View>
   );

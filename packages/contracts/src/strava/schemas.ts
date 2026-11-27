@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const StravaErrorCode = {
-  /** Strava n'est pas configuré sur ce serveur (503). */
+  /** Strava n'est pas configuré sur ce serveur, ou ne répond pas (503). */
   Unavailable: 'STRAVA_UNAVAILABLE',
   /** Adresse de retour vers l'app refusée (400). */
   InvalidReturnUrl: 'STRAVA_INVALID_RETURN_URL',

@@ -20,6 +20,14 @@ export function useCreature(creatureId: string) {
   });
 }
 
+/** Espèces vues et capturées (ADR 0030) ; les fiches viennent du catalogue embarqué. */
+export function useBestiary() {
+  return useQuery({
+    queryKey: gameKeys.bestiary(),
+    queryFn: () => unwrap(api.GET('/api/v1/bestiary')),
+  });
+}
+
 /** Une action change aussi les autres créatures (créature active) et le profil. */
 function useCreatureAction<TInput>(mutationFn: (input: TInput) => Promise<Creature>) {
   const queryClient = useQueryClient();

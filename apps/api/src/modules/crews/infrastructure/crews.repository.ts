@@ -150,16 +150,25 @@ export class CrewsRepository {
   }
 
   /**
-   * Activité de chaque membre depuis `since` : distance des sorties acceptées,
+   * Activité de chaque membre entre `since` et `until` (une sortie datée dans le futur
+   * par le client ne compte pas) : distance des sorties acceptées,
    * duels et assauts gagnés. Lecture seule des autres tables, comme les missions :
    * le raid se calcule, il ne se compte pas.
    */
-  async weekOf(playerIds: readonly string[], since: Date): Promise<Map<string, MemberWeek>> {
+  async weekOf(
+    playerIds: readonly string[],
+    since: Date,
+    until: Date,
+  ): Promise<Map<string, MemberWeek>> {
     const ids = [...playerIds];
     const [runs, duels, assaults] = await Promise.all([
       this.prisma.activity.groupBy({
         by: ['ownerId'],
-        where: { ownerId: { in: ids }, status: 'accepted', startedAt: { gte: since } },
+        where: {
+          ownerId: { in: ids },
+          status: 'accepted',
+          startedAt: { gte: since, lt: until },
+        },
         _sum: { distanceM: true },
       }),
       this.prisma.duel.groupBy({

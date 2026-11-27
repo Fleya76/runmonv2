@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import {
+  type BestiaryResponse,
   type Creature,
   creatureIdParamsSchema,
   type CreatureListResponse,
@@ -27,6 +28,16 @@ export class SpeciesController {
   @Get()
   list(): SpeciesListResponse {
     return { rulesVersion: RULES_VERSION, items: SPECIES.map(toSpeciesDto) };
+  }
+}
+
+@Controller({ path: 'bestiary', version: '1' })
+export class BestiaryController {
+  constructor(private readonly creatures: CreaturesService) {}
+
+  @Get()
+  async get(@CurrentUser() user: AuthenticatedUser): Promise<BestiaryResponse> {
+    return { rulesVersion: RULES_VERSION, ...(await this.creatures.bestiary(user.id)) };
   }
 }
 

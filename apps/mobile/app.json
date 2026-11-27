@@ -5,13 +5,15 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "scheme": "runmon",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#16182f",
     "ios": {
       "bundleIdentifier": "com.example.runmon",
       "supportsTablet": true
     },
     "android": {
-      "package": "com.example.runmon"
+      "package": "com.example.runmon",
+      "permissions": ["android.permission.health.READ_EXERCISE"]
     },
     "plugins": [
       "expo-router",
@@ -19,12 +21,26 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "RunMon utilise votre position pendant une sortie pour mesurer la distance parcourue et faire progresser vos créatures."
+          "locationWhenInUsePermission": "RunMon utilise votre position pendant une sortie, y compris écran verrouillé, pour mesurer la distance parcourue et faire progresser vos créatures.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true,
+          "isAndroidBackgroundLocationEnabled": false
         }
       ],
       "expo-status-bar",
       "expo-notifications",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-font",
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "RunMon lit vos entraînements et leur parcours, uniquement quand vous choisissez d’en importer un, pour faire progresser vos créatures.",
+          "NSHealthUpdateUsageDescription": false,
+          "background": false
+        }
+      ],
+      "react-native-health-connect",
+      ["expo-build-properties", { "android": { "minSdkVersion": 26 } }]
     ],
     "experiments": {
       "typedRoutes": true,

@@ -4,7 +4,7 @@
  * stockée avec chaque activité et chaque combat pour pouvoir rejouer ou
  * expliquer un résultat passé avec les règles de l'époque.
  */
-export const RULES_VERSION = 4;
+export const RULES_VERSION = 5;
 
 export const RULES = {
   /** Niveau maximal d'une créature (specs 3.2). */
@@ -110,6 +110,18 @@ export const RULES = {
    */
   homeXp: {
     dailyCap: 3_000,
+  },
+
+  /**
+   * Pas quotidiens (ADR 0028, règles v5) : ils remplissent l'XP « Partout » sans en
+   * relever le plafond, avec leur propre sous-plafond.
+   */
+  steps: {
+    stepsPerXp: 5,
+    /** XP accordée au plus par jour au titre des pas (10 000 pas). */
+    dailyXpCap: 2_000,
+    /** Une tranche horaire est ramenée à cette valeur (au-dessus d'une heure de course). */
+    maxPerHour: 12_000,
   },
 
   /** Ligue de duels asynchrones (ADR 0014). */

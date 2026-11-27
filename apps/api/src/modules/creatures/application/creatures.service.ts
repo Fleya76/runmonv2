@@ -5,7 +5,12 @@ import {
   type ListCreaturesQuery,
   PlayerErrorCode,
 } from '@runmon/contracts';
-import { checkEvolution, evolutionEssenceCost } from '@runmon/game-core';
+import {
+  type BestiaryProgress,
+  bestiaryProgress,
+  checkEvolution,
+  evolutionEssenceCost,
+} from '@runmon/game-core';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { AppError } from '../../../common/errors/app-error.js';
 import { decideActivate, decideMove, type TeamDecision } from '../domain/team.js';
@@ -48,6 +53,12 @@ export class CreaturesService {
 
   list(ownerId: string, query: ListCreaturesQuery): Promise<CreatureRecord[]> {
     return this.repository.listOwned(ownerId, query.location);
+  }
+
+  /** Bestiaire du joueur (ADR 0030), calculé sans historique dédié. */
+  async bestiary(ownerId: string): Promise<BestiaryProgress> {
+    const { owned, encountered } = await this.repository.speciesOwnedAndEncountered(ownerId);
+    return bestiaryProgress(owned, encountered);
   }
 
   async get(ownerId: string, id: string): Promise<CreatureRecord> {

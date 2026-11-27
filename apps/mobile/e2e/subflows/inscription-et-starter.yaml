@@ -1,0 +1,30 @@
+# Nouveau joueur : inscription puis choix du starter (Flamorce, présélectionné).
+# Repart d'une app vierge : chaque parcours est indépendant des autres.
+appId: com.example.runmon
+---
+- launchApp:
+    clearState: true
+    permissions:
+      location: allow
+      notifications: deny
+- tapOn: 'Créer un compte'
+- tapOn:
+    id: sign-up-display-name
+- inputText: 'Ada'
+- tapOn:
+    id: sign-up-email
+- inputRandomEmail
+- tapOn:
+    id: sign-up-password
+- inputText: 'correct horse battery staple'
+- hideKeyboard
+- tapOn: 'Créer mon compte'
+- extendedWaitUntil:
+    visible: 'Choisissez votre compagnon'
+    timeout: 20000
+- tapOn: 'Partir avec Flamorce'
+# Confirmation native (Alert) : Android peut afficher ses boutons en capitales.
+- tapOn: '(?i)choisir flamorce'
+- extendedWaitUntil:
+    visible: 'Courir : commencer une sortie'
+    timeout: 20000

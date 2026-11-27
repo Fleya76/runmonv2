@@ -1,0 +1,29 @@
+# Sortie enregistrée par le GPS : le joueur court (positions envoyées au GPS de
+# l'émulateur par `scripts/e2e.mjs`, jamais marquées comme simulées), termine,
+# enregistre, et voit le résultat calculé par le serveur.
+appId: com.example.runmon
+name: Sortie GPS enregistrée de bout en bout
+---
+- runFlow: ../subflows/inscription-et-starter.yaml
+- tapOn: 'Courir : commencer une sortie'
+- tapOn: 'Démarrer'
+- extendedWaitUntil:
+    visible: 'GPS actif'
+    timeout: 15000
+# Au moins 200 m mesurés par l'app (≈ 70 s à 3 m/s).
+- extendedWaitUntil:
+    visible: 'Distance : [2-9][0-9]{2} m'
+    timeout: 180000
+- assertNotVisible: 'Position simulée détectée.*'
+- tapOn: 'Terminer'
+- tapOn: '(?i)terminer'
+- extendedWaitUntil:
+    visible: 'Sortie terminée'
+    timeout: 10000
+- tapOn: 'Enregistrer la sortie'
+- extendedWaitUntil:
+    visible: 'Course terminée'
+    timeout: 30000
+# Sortie acceptée par le serveur, avec de l'XP réellement créditée.
+- assertVisible: 'Récompenses'
+- assertVisible: '\+[1-9][0-9]* XP'

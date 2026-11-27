@@ -12,6 +12,27 @@ const OAUTH_URL = 'https://www.strava.com/oauth';
 const API_URL = 'https://www.strava.com/api/v3';
 const TIMEOUT_MS = 15_000;
 
+/** Corps d'erreur de Strava : `{ message, errors: [{ resource, field, code }] }`. */
+const errorBodySchema = z.object({
+  errors: z.array(z.object({ resource: z.string(), field: z.string(), code: z.string() })).max(5),
+});
+
+/**
+ * Raison donnée par Strava (« Application Status Inactive »…), pour les logs. Seuls les
+ * champs structurés sont gardés : rien du corps brut, qui pourrait contenir des données.
+ */
+async function stravaReason(response: Response): Promise<string | null> {
+  try {
+    const parsed = errorBodySchema.safeParse(await response.json());
+    if (!parsed.success || parsed.data.errors.length === 0) return null;
+    return parsed.data.errors
+      .map((e) => `${e.resource} ${e.field} ${e.code}`.slice(0, 100))
+      .join(', ');
+  } catch {
+    return null;
+  }
+}
+
 const tokensSchema = z.object({
   access_token: z.string().min(1),
   refresh_token: z.string().min(1),
@@ -77,7 +98,13 @@ export class HttpStravaApi extends StravaApi {
     } catch (error) {
       throw new StravaApiError(0, error instanceof Error ? error.message : 'Strava injoignable');
     }
-    if (!response.ok) throw new StravaApiError(response.status, `Strava : HTTP ${response.status}`);
+    if (!response.ok) {
+      const reason = await stravaReason(response);
+      throw new StravaApiError(
+        response.status,
+        `Strava : HTTP ${response.status}${reason ? ` (${reason})` : ''}`,
+      );
+    }
     const parsed = schema.safeParse(await response.json());
     if (!parsed.success) throw new StravaApiError(502, 'Strava : réponse inattendue');
     return parsed.data;

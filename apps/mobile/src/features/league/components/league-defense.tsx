@@ -2,9 +2,10 @@ import type { AiProfileDto, LeagueProfile } from '@runmon/contracts';
 import { AI_PROFILE_LABELS, AI_PROFILES, RULES } from '@runmon/game-core';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { speciesInfo, useCreatures } from '@/features/creatures';
+import { CreatureAvatar, speciesInfo, useCreatures } from '@/features/creatures';
 import { Banner } from '@/shared/components/banner';
 import { Choice } from '@/shared/components/choice';
+import { PixelFrame } from '@/shared/components/pixel-frame';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
 import { describeApiError } from '@/shared/lib/form-errors';
@@ -22,7 +23,7 @@ function DefenseEditor({ profile, onDone }: { profile: LeagueProfile; onDone: ()
   return (
     <View className="gap-4">
       <View accessibilityRole="list" accessibilityLabel="Créatures de défense" className="gap-2">
-        <Text className="font-medium">{`Créatures (${selected.length} / ${MAX})`}</Text>
+        <Text variant="label">{`Créatures (${selected.length} / ${MAX})`}</Text>
         {(creatures.data ?? []).map((creature) => {
           const checked = selected.includes(creature.id);
           return (
@@ -39,7 +40,7 @@ function DefenseEditor({ profile, onDone }: { profile: LeagueProfile; onDone: ()
         })}
       </View>
       <View accessibilityRole="radiogroup" accessibilityLabel="Stratégie" className="gap-2">
-        <Text className="font-medium">Stratégie de l’IA</Text>
+        <Text variant="label">Stratégie de l’IA</Text>
         {AI_PROFILES.map((option) => (
           <Choice
             key={option}
@@ -72,13 +73,22 @@ export function LeagueDefense() {
   const [editing, setEditing] = useState(false);
   if (!profile) return null;
 
-  const names = profile.defense.creatureIds
-    .map((id) => creatures.data?.find((creature) => creature.id === id))
-    .flatMap((creature) => (creature ? [speciesInfo(creature.speciesId).name] : []));
+  const defenders = profile.defense.creatureIds.flatMap((id) => {
+    const creature = creatures.data?.find((item) => item.id === id);
+    return creature ? [creature] : [];
+  });
+  const names = defenders.map((creature) => speciesInfo(creature.speciesId).name);
 
   return (
-    <View className="bg-card border-border gap-3 rounded-xl border p-4">
-      <Text className="font-bold">Équipe de défense</Text>
+    <PixelFrame variant="panel" raised contentClassName="gap-3 p-4">
+      <Text variant="h4">Équipe de défense</Text>
+      {defenders.length > 0 ? (
+        <View className="flex-row gap-2" importantForAccessibility="no-hide-descendants">
+          {defenders.map((creature) => (
+            <CreatureAvatar key={creature.id} speciesId={creature.speciesId} size={64} />
+          ))}
+        </View>
+      ) : null}
       <Text variant="muted">
         {names.length > 0
           ? `${names.join(', ')} · ${AI_PROFILE_LABELS[profile.defense.aiProfile].name}`
@@ -87,10 +97,10 @@ export function LeagueDefense() {
       {editing ? (
         <DefenseEditor profile={profile} onDone={() => setEditing(false)} />
       ) : (
-        <Button variant="outline" onPress={() => setEditing(true)}>
+        <Button variant="secondary" onPress={() => setEditing(true)}>
           <Text>Modifier la défense</Text>
         </Button>
       )}
-    </View>
+    </PixelFrame>
   );
 }

@@ -2,9 +2,11 @@ import type { AiProfileDto, Zone } from '@runmon/contracts';
 import { AI_PROFILE_LABELS, AI_PROFILES } from '@runmon/game-core';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { speciesInfo, useCreatures } from '@/features/creatures';
+import { CreatureAvatar, speciesInfo, useCreatures } from '@/features/creatures';
 import { Banner } from '@/shared/components/banner';
 import { Choice } from '@/shared/components/choice';
+import { GameIcon } from '@/shared/components/game-icon';
+import { PixelFrame } from '@/shared/components/pixel-frame';
 import { QueryState } from '@/shared/components/query-state';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
@@ -74,17 +76,25 @@ function shieldLeft(zone: Zone): string | null {
   return formatTimeLeft(zone.shieldUntil);
 }
 
-function ZoneCard({ zone }: { zone: Zone }) {
+function ZoneCard({ zone, focused }: { zone: Zone; focused: boolean }) {
   const creatures = useCreatures();
-  const [editing, setEditing] = useState(false);
+  // Arrivé depuis l'alerte de la carte : la défense s'ouvre directement.
+  const [editing, setEditing] = useState(focused);
   const defender = creatures.data?.find((creature) => creature.id === zone.defenderCreatureId);
   const shield = shieldLeft(zone);
 
   return (
-    <View className="bg-card border-border gap-3 rounded-xl border p-4">
-      <Text className="font-bold">
-        {zone.cellCount > 1 ? `Zone de ${zone.cellCount} cellules` : 'Zone d’une cellule'}
-      </Text>
+    <PixelFrame variant="panel" ring="sky" raised contentClassName="gap-3 p-4">
+      <View className="flex-row items-center gap-3">
+        {defender ? (
+          <CreatureAvatar speciesId={defender.speciesId} size={64} />
+        ) : (
+          <GameIcon name="hex" size={48} />
+        )}
+        <Text variant="h4" className="flex-1">
+          {zone.cellCount > 1 ? `Zone de ${zone.cellCount} cellules` : 'Zone d’une cellule'}
+        </Text>
+      </View>
       <Text variant="muted">
         {defender
           ? `Défendue par ${speciesInfo(defender.speciesId).name} (${AI_PROFILE_LABELS[zone.aiProfile].name})`
@@ -95,15 +105,16 @@ function ZoneCard({ zone }: { zone: Zone }) {
       {editing ? (
         <DefenseEditor zone={zone} onDone={() => setEditing(false)} />
       ) : (
-        <Button variant="outline" onPress={() => setEditing(true)}>
+        <Button variant="secondary" onPress={() => setEditing(true)}>
           <Text>Modifier la défense</Text>
         </Button>
       )}
-    </View>
+    </PixelFrame>
   );
 }
 
-export function ZoneList() {
+/** `focusZoneId` : zone touchée sur la carte, affichée en tête avec sa défense ouverte. */
+export function ZoneList({ focusZoneId }: { focusZoneId?: string }) {
   const { data, error, isPending, refetch } = useZones();
   if (!data) {
     return (
@@ -117,15 +128,24 @@ export function ZoneList() {
   }
   if (data.length === 0) {
     return (
-      <Text variant="muted">
-        Aucune zone pour l’instant. Chaque cellule où vous courez au moins 150 m devient la vôtre.
-      </Text>
+      <PixelFrame variant="inset" contentClassName="items-center gap-2 p-6">
+        <GameIcon name="hex" size={48} />
+        <Text className="text-muted-foreground text-center">
+          Aucune zone pour l’instant. Chaque cellule où vous courez au moins 150 m devient la vôtre.
+        </Text>
+      </PixelFrame>
     );
   }
+  const zones = focusZoneId
+    ? [
+        ...data.filter((zone) => zone.id === focusZoneId),
+        ...data.filter((zone) => zone.id !== focusZoneId),
+      ]
+    : data;
   return (
     <View className="gap-3">
-      {data.map((zone) => (
-        <ZoneCard key={zone.id} zone={zone} />
+      {zones.map((zone) => (
+        <ZoneCard key={zone.id} zone={zone} focused={zone.id === focusZoneId} />
       ))}
     </View>
   );

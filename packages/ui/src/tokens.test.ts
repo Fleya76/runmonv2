@@ -15,7 +15,7 @@ function contrast(a: string, b: string): number {
 }
 
 describe('tokens', () => {
-  for (const scheme of ['light', 'dark'] as const) {
+  for (const scheme of ['light', 'dark', 'game'] as const) {
     const c = tokens.color[scheme];
 
     it(`respecte le contraste AA du texte en thème ${scheme}`, () => {
@@ -40,6 +40,35 @@ describe('tokens', () => {
       }
     });
   }
+
+  describe('palette Pixel Art', () => {
+    const p = tokens.pixel;
+
+    it('écrit en encre sombre sur les couleurs vives (boutons, étiquettes)', () => {
+      for (const bg of [p.ember, p.gold, p.leaf, p.ruby, p.sky, p.violet, p.stone]) {
+        expect(contrast(p.night950, bg), bg).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+
+    it('garde le texte lisible sur les fonds et le parchemin', () => {
+      for (const bg of [p.night900, p.night800, p.night700]) {
+        expect(contrast(p.paper, bg), bg).toBeGreaterThanOrEqual(7);
+        expect(contrast(p.night400, bg), bg).toBeGreaterThanOrEqual(4.5);
+      }
+      expect(contrast(p.ink, p.paper)).toBeGreaterThanOrEqual(7);
+      expect(contrast(p.ink, p.paperShade)).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it('distingue vos zones, les alliées et les rivales sur la carte sombre', () => {
+      for (const zone of [p.sky, p.leaf, p.ruby]) {
+        expect(contrast(zone, p.night800), zone).toBeGreaterThanOrEqual(3);
+      }
+    });
+
+    it('a les mêmes noms sémantiques dans chaque thème', () => {
+      expect(Object.keys(tokens.color.game).sort()).toEqual(Object.keys(tokens.color.light).sort());
+    });
+  });
 
   it('produit le thème Tailwind v4 du web', () => {
     const css = toTailwindCss();

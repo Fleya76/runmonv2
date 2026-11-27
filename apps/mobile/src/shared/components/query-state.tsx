@@ -28,7 +28,7 @@ export function QueryState({
   return (
     <View className="gap-4">
       <Banner tone="error" message={describeApiError(error)} />
-      <Button variant="outline" onPress={onRetry}>
+      <Button variant="secondary" onPress={onRetry}>
         <Text>Réessayer</Text>
       </Button>
     </View>

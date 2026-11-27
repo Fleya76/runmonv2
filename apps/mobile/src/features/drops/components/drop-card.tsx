@@ -1,10 +1,15 @@
 import { ApiError } from '@runmon/api-client';
 import type { Drop } from '@runmon/contracts';
 import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
+import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { CreatureAvatar, speciesInfo } from '@/features/creatures';
 import { Banner } from '@/shared/components/banner';
 import { Pill } from '@/shared/components/pill';
+import { PixelFrame } from '@/shared/components/pixel-frame';
+import { TypeBadge } from '@/shared/components/type-badge';
+import { RARITY_STYLE } from '@/shared/lib/rarity-style';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
 import { describeApiError } from '@/shared/lib/form-errors';
@@ -30,15 +35,47 @@ const CLOSED_MESSAGES = {
   fled: 's’est enfui.',
 } as const;
 
+const REVEAL_DELAY_MS = 700;
+/** Rencontres déjà révélées : la silhouette ne se rejoue pas à chaque retour sur l'écran. */
+const revealedDrops = new Set<string>();
+
+/** Silhouette puis révélation, une seule fois, sauf si l'animation est réduite. */
+function useEncounterReveal(dropId: string, enabled: boolean): boolean {
+  const reducedMotion = useReducedMotion();
+  const [hidden, setHidden] = useState(
+    () => enabled && !reducedMotion && !revealedDrops.has(dropId),
+  );
+  useEffect(() => {
+    if (!hidden) return;
+    const timer = setTimeout(() => {
+      revealedDrops.add(dropId);
+      setHidden(false);
+    }, REVEAL_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [dropId, hidden]);
+  return hidden;
+}
+
 /**
  * Rencontre de fin de sortie : à affronter (la capture se joue en combat),
  * puis, une fois capturée, à placer en équipe ou en réserve.
  */
-export function DropCard({ drop }: { drop: Drop }) {
+export function DropCard({
+  drop,
+  reveal = false,
+  reason = null,
+}: {
+  drop: Drop;
+  /** Révélation de la créature (écran de résultat). */
+  reveal?: boolean;
+  /** Ce qui l'a fait apparaître pendant cette sortie. */
+  reason?: string | null;
+}) {
   const router = useRouter();
   const claim = useClaimDrop(drop.id);
   const start = useStartBattle(drop.id);
   const { name, typeLabel, rarityLabel, species } = speciesInfo(drop.speciesId);
+  const hidden = useEncounterReveal(drop.id, reveal && drop.status === 'pending');
 
   if (drop.status === 'kept' || drop.status === 'released' || drop.status === 'fled') {
     return (
@@ -63,24 +100,42 @@ export function DropCard({ drop }: { drop: Drop }) {
     ]);
 
   return (
-    <View
-      accessibilityLabel={`Rencontre : ${name}`}
-      className="bg-card border-primary gap-4 rounded-xl border-2 p-4"
+    <PixelFrame
+      variant="panel"
+      ring={species ? RARITY_STYLE[species.rarity].ring : 'gold'}
+      raised
+      accessibilityLabel={`Rencontre : ${name}${typeLabel ? `, ${typeLabel}` : ''}${rarityLabel ? `, ${rarityLabel}` : ''}`}
+      contentClassName="gap-4 p-4"
     >
-      <View className="flex-row items-center gap-4">
-        <CreatureAvatar speciesId={drop.speciesId} large />
+      <Text variant="micro" className="text-gold">
+        {captured ? 'Capturé ! Où le placer ?' : 'Une créature sauvage vous a suivi !'}
+      </Text>
+      <View className="flex-row items-center gap-3">
+        {hidden ? (
+          <CreatureAvatar speciesId={drop.speciesId} size={128} silhouette />
+        ) : (
+          <Animated.View entering={reveal ? FadeIn.duration(250) : undefined}>
+            <CreatureAvatar speciesId={drop.speciesId} size={128} />
+          </Animated.View>
+        )}
         <View className="flex-1 gap-2">
-          <Text variant="muted">
-            {captured ? 'Capturé ! Où le placer ?' : 'Une créature sauvage vous a suivi !'}
-          </Text>
-          <Text className="text-xl font-bold">{name}</Text>
-          <View className="flex-row flex-wrap gap-2">
-            {typeLabel ? <Pill label={typeLabel} /> : null}
-            {rarityLabel ? <Pill label={rarityLabel} /> : null}
+          <Text variant="h3">{hidden ? '???' : name}</Text>
+          <View
+            className={hidden ? 'flex-row flex-wrap gap-2 opacity-0' : 'flex-row flex-wrap gap-2'}
+          >
+            {species ? <TypeBadge type={species.type} /> : null}
+            {species && rarityLabel ? (
+              <Pill label={rarityLabel} tone={RARITY_STYLE[species.rarity].tone} />
+            ) : null}
           </View>
-          {species ? <Text variant="muted">{species.animal}</Text> : null}
+          {species && !hidden ? <Text variant="muted">{species.animal}</Text> : null}
         </View>
       </View>
+      {reason && !hidden ? (
+        <Text variant="small" className="text-leaf">
+          {reason}
+        </Text>
+      ) : null}
       {message ? <Banner tone="error" message={message} /> : null}
       <View className="gap-2">
         {captured ? (
@@ -107,7 +162,7 @@ export function DropCard({ drop }: { drop: Drop }) {
               Affaiblissez-la avec votre créature active pour la capturer : plus elle est fatiguée,
               plus la capture a de chances de réussir.
             </Text>
-            <Button pending={start.isPending} disabled={busy} onPress={fight}>
+            <Button size="lg" pending={start.isPending} disabled={busy} onPress={fight}>
               <Text>{drop.battleId ? 'Reprendre le combat' : 'Affronter'}</Text>
             </Button>
           </>
@@ -116,6 +171,6 @@ export function DropCard({ drop }: { drop: Drop }) {
           <Text>Relâcher</Text>
         </Button>
       </View>
-    </View>
+    </PixelFrame>
   );
 }

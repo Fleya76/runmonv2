@@ -12,6 +12,24 @@
 La configuration est validée au démarrage (`apps/api/src/config/env.ts`) : une variable manquante
 ou incohérente arrête l'API avec la liste des variables fautives, sans afficher leurs valeurs.
 
+### Données de démonstration (développement)
+
+```sh
+pnpm --filter @runmon/api fixture:commune --email <compte> \
+  [--commune Saint-Ouen-du-Tilleul] [--postcode 27670] [--runs 12] [--rivals 4] [--rival-runs 8] \
+  [--terrain] [--reset]
+```
+
+Remplit la base locale autour d'une commune (contour lu dans l'API Géo, `geo.api.gouv.fr`) : des
+rivaux fictifs (`fixture-<insee>-<n>@example.com`, dont deux en équipe) et de fausses sorties en
+boucle, pour eux et pour `<compte>` (qui doit exister), datées des 28 derniers jours. Les sorties
+passent par l'ingestion réelle : XP, rencontres, cellules, zones et sièges suivent les règles du jeu.
+Elles sont reçues « maintenant » ; les boucliers des rivaux sont levés avant les sorties du compte,
+qui lancent donc des sièges jouables pendant 24 h. Rejouable (tracés tirés d'une graine, identifiants
+`fixture:<insee>:…`). `--reset` supprime d'abord les rivaux de la commune ; `--terrain` interroge
+Overpass (lent, limité en débit). Les notifications produites ne sont pas envoyées. Refusé en
+staging et en production.
+
 ## Variables d'environnement de l'API
 
 | Variable                                   | Requis    | Défaut                 | Rôle                                                                                |
@@ -48,6 +66,14 @@ Mobile : `EXPO_PUBLIC_API_URL` (public, intégré au bundle — aucun secret). L
 exigent un projet EAS (`extra.eas.projectId` dans `app.json`, posé par `eas init`) et un build de
 développement ou de production : Expo Go Android ne reçoit plus de notifications distantes. Sans
 projet EAS, l'app fonctionne sans notifications.
+
+Le suivi GPS des sorties continue écran verrouillé et application en fond
+(`expo-task-manager`) : mode `location` en arrière-plan sur iOS, service de premier plan avec
+notification « Sortie en cours » sur Android. Seule l'autorisation « pendant l'utilisation » est
+demandée (pas d'`ACCESS_BACKGROUND_LOCATION`, donc pas de déclaration de localisation en
+arrière-plan sur Google Play). Il faut un build de développement ou de production : dans Expo Go
+sur iOS, l'app repasse au suivi au premier plan et demande de garder l'écran allumé. À la revue
+App Store, justifier le mode `location` par l'enregistrement des sorties.
 
 ## Déployer l'API
 
@@ -93,6 +119,9 @@ pendant le déploiement : renommage ou suppression de colonne en _expand and con
 1. Créer l'application sur <https://www.strava.com/settings/api>. **Authorization Callback
    Domain** : le domaine de `API_PUBLIC_URL` (en développement, l'IP du poste, par exemple
    `192.168.1.22`).
+   **Le propriétaire de l'application Strava doit avoir un abonnement Strava actif** : sans lui,
+   la liaison aboutit mais Strava refuse toute lecture (`403`, `Application Status Inactive` dans
+   les logs de l'API ; l'app affiche « Strava ne répond pas »).
 2. Renseigner `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_TOKEN_KEY` et `API_PUBLIC_URL`,
    puis redémarrer l'API. La carte « Strava » apparaît dans l'onglet Sorties de l'app.
 3. Sans webhooks, les sorties arrivent à la liaison et au bouton « Synchroniser ». Pour qu'elles

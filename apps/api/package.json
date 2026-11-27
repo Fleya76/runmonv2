@@ -15,7 +15,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:status": "prisma migrate status",
     "db:backup-check": "node scripts/backup-restore-check.mjs",
-    "e2e:server": "node scripts/e2e-server.mjs"
+    "e2e:server": "node scripts/e2e-server.mjs",
+    "fixture:commune": "prisma generate && tsc -p tsconfig.build.json && node dist/fixtures/commune-fixture.js"
   },
   "dependencies": {
     "@nestjs/common": "12.1.3",

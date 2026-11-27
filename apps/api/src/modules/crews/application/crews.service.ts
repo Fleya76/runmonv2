@@ -76,6 +76,7 @@ export class CrewsService {
     const weeks = await this.crews.weekOf(
       crew.members.map((member) => member.playerId),
       weekStart,
+      new Date(weekStart.getTime() + WEEK_MS),
     );
     const points = new Map([...weeks].map(([playerId, stats]) => [playerId, raidPoints(stats)]));
     const hp = raidHp(crew.members.length);

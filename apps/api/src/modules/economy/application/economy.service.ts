@@ -70,6 +70,15 @@ export class EconomyService {
     return amount;
   }
 
+  /** XP « Partout » accordée sous des clés qui commencent par `prefix` (ex. `steps:<jour>:`). */
+  homeXpByKeyPrefix(
+    playerId: string,
+    prefix: string,
+    db?: Prisma.TransactionClient,
+  ): Promise<number> {
+    return this.economy.sumByKeyPrefix(playerId, 'home_xp', prefix, db);
+  }
+
   /** Un mouvement de cette clé a-t-il déjà été enregistré ? */
   hasEntry(playerId: string, key: string): Promise<boolean> {
     return this.economy.exists(playerId, key);

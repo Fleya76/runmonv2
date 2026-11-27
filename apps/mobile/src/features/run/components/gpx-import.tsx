@@ -4,14 +4,13 @@ import * as Crypto from 'expo-crypto';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { useRouter } from 'expo-router';
-import { Upload } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Banner } from '@/shared/components/banner';
+import { GameIcon } from '@/shared/components/game-icon';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
 import { describeApiError } from '@/shared/lib/form-errors';
-import { useColors } from '@/shared/lib/theme';
 import { useSubmitActivity } from '../run-queries';
 
 const FILE_ERRORS = {
@@ -26,7 +25,6 @@ const FILE_ERRORS = {
  */
 export function GpxImport() {
   const router = useRouter();
-  const colors = useColors();
   const submit = useSubmitActivity();
   const [reading, setReading] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -76,8 +74,8 @@ export function GpxImport() {
   return (
     <View className="gap-2">
       {error ? <Banner tone="error" message={error} /> : null}
-      <Button variant="outline" pending={reading || submit.isPending} onPress={() => void pick()}>
-        <Upload size={18} color={colors.foreground} aria-hidden />
+      <Button variant="secondary" pending={reading || submit.isPending} onPress={() => void pick()}>
+        <GameIcon name="scroll" size={24} />
         <Text>Importer un fichier GPX</Text>
       </Button>
       <Text variant="muted">

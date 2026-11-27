@@ -3,6 +3,7 @@ import { type CreateCrewRequest, createCrewRequestSchema, CrewErrorCode } from '
 import { Controller, useForm } from 'react-hook-form';
 import { View } from 'react-native';
 import { Banner } from '@/shared/components/banner';
+import { PixelFrame } from '@/shared/components/pixel-frame';
 import { TextField } from '@/shared/components/text-field';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
@@ -33,8 +34,8 @@ function CreateCrewForm() {
   });
 
   return (
-    <View className="bg-card border-border gap-3 rounded-xl border p-4">
-      <Text className="font-bold">Créer une équipe</Text>
+    <PixelFrame variant="panel" raised contentClassName="gap-3 p-4">
+      <Text variant="h4">Créer une équipe</Text>
       {errors.root?.message ? <Banner tone="error" message={errors.root.message} /> : null}
       <Controller
         control={control}
@@ -67,7 +68,7 @@ function CreateCrewForm() {
       <Button pending={isSubmitting} onPress={() => void onSubmit()}>
         <Text>Créer l’équipe</Text>
       </Button>
-    </View>
+    </PixelFrame>
   );
 }
 
@@ -91,23 +92,24 @@ export function CrewBrowser() {
           <Text variant="muted">Aucune équipe pour l’instant : créez la première.</Text>
         ) : null}
         {crews.data?.map((crew) => (
-          <View
+          <PixelFrame
             key={crew.id}
-            className="bg-card border-border flex-row items-center justify-between gap-3 rounded-xl border p-4"
+            variant="panel"
+            contentClassName="flex-row items-center justify-between gap-3 p-4"
           >
             <View className="flex-1 gap-1">
-              <Text className="font-medium">{`${crew.name} [${crew.tag}]`}</Text>
+              <Text variant="label" className="text-paper">{`${crew.name} [${crew.tag}]`}</Text>
               <Text variant="muted">{crewSizeText(crew)}</Text>
             </View>
             <Button
-              variant="outline"
+              variant="secondary"
               disabled={crew.memberCount >= crew.maxMembers || join.isPending}
               pending={join.isPending && join.variables === crew.id}
               onPress={() => join.mutate(crew.id)}
             >
               <Text>Rejoindre</Text>
             </Button>
-          </View>
+          </PixelFrame>
         ))}
       </View>
       <CreateCrewForm />

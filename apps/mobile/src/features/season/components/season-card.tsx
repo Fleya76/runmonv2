@@ -2,6 +2,8 @@ import { unwrap } from '@runmon/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { View } from 'react-native';
 import { Banner } from '@/shared/components/banner';
+import { GameIcon } from '@/shared/components/game-icon';
+import { PixelFrame } from '@/shared/components/pixel-frame';
 import { ProgressBar } from '@/shared/components/progress-bar';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
@@ -57,16 +59,33 @@ export function SeasonCard() {
   const quest = season.legendary;
 
   return (
-    <View className="bg-card border-border gap-3 rounded-xl border p-4">
-      <Text className="font-bold">{`Saison en cours · ${timeLeftNow(season.endsAt)}`}</Text>
+    <PixelFrame
+      variant="panel"
+      ring={quest.done && !quest.claimed ? 'gold' : 'violet'}
+      raised
+      contentClassName="gap-3 p-4"
+    >
+      <View className="flex-row items-center gap-2">
+        <GameIcon name="crystal" size={36} />
+        <View className="flex-1">
+          <Text variant="h4">Saison en cours</Text>
+          <Text variant="micro">{timeLeftNow(season.endsAt)}</Text>
+        </View>
+      </View>
       <ProgressBar
+        tone="reward"
         value={quest.target > 0 ? quest.points / quest.target : 0}
         label={`Quête du légendaire : ${quest.points} sur ${quest.target} points`}
       />
       <Text>{legendaryText(season)}</Text>
       {error ? <Banner tone="error" message={describeApiError(error)} /> : null}
       {quest.done && !quest.claimed ? (
-        <Button pending={legendary.isPending} onPress={() => legendary.mutate()}>
+        <Button
+          variant="reward"
+          size="lg"
+          pending={legendary.isPending}
+          onPress={() => legendary.mutate()}
+        >
           <Text>Recevoir le légendaire</Text>
         </Button>
       ) : null}
@@ -74,7 +93,7 @@ export function SeasonCard() {
         <>
           <Text variant="muted">{lastSeasonText(season.lastSeason)}</Text>
           {season.lastSeason.claimed ? null : (
-            <Button variant="outline" pending={reward.isPending} onPress={() => reward.mutate()}>
+            <Button variant="reward" pending={reward.isPending} onPress={() => reward.mutate()}>
               <Text>{`Prendre ${season.lastSeason.foulees} Foulées`}</Text>
             </Button>
           )}
@@ -84,6 +103,6 @@ export function SeasonCard() {
         À chaque nouvelle saison, les classements se resserrent : la moitié de votre avance est
         gardée.
       </Text>
-    </View>
+    </PixelFrame>
   );
 }

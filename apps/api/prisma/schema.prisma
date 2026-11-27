@@ -112,6 +112,9 @@ model Player {
   /// CHECK (migration) : jamais négatif.
   foulees Int @default(0)
 
+  /// Pas quotidiens activés (ADR 0028) ; `null` : désactivés.
+  stepsEnabledAt DateTime? @map("steps_enabled_at") @db.Timestamptz(3)
+
   user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   essences         PlayerEssence[]
   ledger           LedgerEntry[]
@@ -125,8 +128,24 @@ model Player {
   strava           StravaConnection?
   stravaAuthStates StravaAuthState[]
   stravaImports    StravaImport[]
+  stepHours        StepHour[]
 
   @@map("players")
+}
+
+/// Pas comptés par le téléphone pendant une heure (ADR 0028). Seules les heures du jour UTC
+/// et de la veille sont gardées ; un nouvel envoi garde la plus grande valeur.
+/// CHECK (migration) : `count` entre 0 et 12 000, `hour_start` pile à l'heure.
+model StepHour {
+  playerId  String   @map("player_id") @db.Uuid
+  hourStart DateTime @map("hour_start") @db.Timestamptz(3)
+  count     Int
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  player Player @relation(fields: [playerId], references: [userId], onDelete: Cascade)
+
+  @@id([playerId, hourStart])
+  @@map("step_hours")
 }
 
 /// Compte Strava relié à un joueur (ADR 0026). Un compte Strava ne se relie qu'à un joueur :

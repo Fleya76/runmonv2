@@ -3,8 +3,9 @@ import { STATUS_RULES } from '@runmon/game-core';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import Animated, {
-  FadeInUp,
   FadeOut,
+  FadeOutUp,
+  SlideInDown,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -12,57 +13,166 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import { CreatureAvatar, speciesInfo } from '@/features/creatures';
+import { CreatureAvatar } from '@/features/creatures';
 import { Pill } from '@/shared/components/pill';
+import { PixelFrame } from '@/shared/components/pixel-frame';
 import { Text } from '@/shared/components/ui/text';
+import { pixelColors } from '@/shared/lib/theme';
+import { useStepBob } from '@/shared/lib/use-step-bob';
 import { cn } from '@/shared/lib/utils';
 import type { EffectKind, FighterFrame } from '../battle-playback';
 
 const STAGE_LABELS = { atk: 'ATQ', def: 'DEF', spd: 'VIT' } as const;
 
-/** Sous ce seuil, la barre de PV passe en couleur d'alerte. */
-const LOW_HP = 0.25;
+const CALLOUT_OUTLINE = {
+  textShadowColor: pixelColors.night950,
+  textShadowOffset: { width: 2, height: 2 },
+  textShadowRadius: 0,
+};
+
+/** Paliers de couleur des PV (vert, puis jaune, puis rouge qui clignote). */
+const HP_WARN = 0.5;
+const HP_LOW = 0.25;
 
 /** Barre de PV : la largeur suit les PV en douceur (instantanée si animations réduites). */
 function HpBar({ ratio, label }: { ratio: number; label: string }) {
   const reduceMotion = useReducedMotion();
   const width = useSharedValue(ratio);
+  const blink = useSharedValue(1);
+  const low = ratio > 0 && ratio < HP_LOW;
 
   useEffect(() => {
     width.set(withTiming(ratio, { duration: reduceMotion ? 0 : 450 }));
   }, [ratio, reduceMotion, width]);
 
-  const fill = useAnimatedStyle(() => ({ width: `${Math.max(0, width.get()) * 100}%` }));
+  useEffect(() => {
+    if (!low || reduceMotion) {
+      blink.set(1);
+      return;
+    }
+    blink.set(
+      withRepeat(
+        withSequence(
+          withTiming(0.4, { duration: 0 }),
+          withTiming(0.4, { duration: 400 }),
+          withTiming(1, { duration: 0 }),
+          withTiming(1, { duration: 400 }),
+        ),
+        -1,
+      ),
+    );
+  }, [low, reduceMotion, blink]);
+
+  const fill = useAnimatedStyle(() => ({
+    width: `${Math.max(0, width.get()) * 100}%`,
+    opacity: blink.get(),
+  }));
 
   return (
-    <View
+    <PixelFrame
+      variant="inset"
       accessibilityRole="progressbar"
       accessibilityLabel={label}
       accessibilityValue={{ min: 0, max: 100, now: Math.round(ratio * 100) }}
-      className="bg-muted h-3 overflow-hidden rounded-full"
+      contentClassName="h-3.5 overflow-hidden"
     >
       <Animated.View style={[{ height: '100%' }, fill]}>
         <View
           className={cn(
-            'h-full w-full rounded-full',
-            ratio < LOW_HP ? 'bg-destructive' : 'bg-success',
+            'h-full w-full border-t-2',
+            ratio < HP_LOW
+              ? 'bg-ruby border-ruby-light'
+              : ratio < HP_WARN
+                ? 'bg-gold border-gold-light'
+                : 'bg-leaf border-leaf-light',
           )}
         />
       </Animated.View>
+    </PixelFrame>
+  );
+}
+
+/** Souffle en losanges : on voit d'un coup d'œil si un coup fort est possible. */
+export function BreathPips({ breath, max }: { breath: number; max: number }) {
+  return (
+    <View accessibilityLabel={`Souffle ${breath} sur ${max}`} className="flex-row gap-1.5 px-1">
+      {Array.from({ length: max }, (_, index) => (
+        <View
+          key={index}
+          className={cn(
+            'border-night-950 h-2.5 w-2.5 rotate-45 border-2',
+            index < breath ? 'bg-sky' : 'bg-night-700',
+          )}
+        />
+      ))}
     </View>
   );
 }
 
-export function FighterPanel({
+/**
+ * Plaque d'un combattant (docs/design/direction-artistique.md § 4.3) : nom, niveau,
+ * PV, Souffle et statuts, sur parchemin.
+ */
+export function FighterPlate({
   side,
   name,
+  fighter,
+}: {
+  side: BattleSide;
+  name: string;
+  fighter: FighterFrame;
+}) {
+  const stages = (['atk', 'def', 'spd'] as const).filter((stat) => fighter.stages[stat] !== 0);
+  return (
+    <PixelFrame
+      variant="paper"
+      raised
+      accessible
+      accessibilityLabel={`${side === 'a' ? 'Votre créature' : 'Adversaire'} : ${name}, niveau ${fighter.level}, ${fighter.hp} PV sur ${fighter.maxHp}, Souffle ${fighter.breath} sur ${fighter.maxBreath}`}
+      contentClassName="gap-1.5 px-2.5 pb-2 pt-1.5"
+    >
+      <View className="flex-row items-baseline justify-between gap-2">
+        <Text numberOfLines={1} className="font-pixel-bold text-ink flex-1 text-base">
+          {name}
+        </Text>
+        <Text variant="micro" className="text-ink text-[10px]">{`Niv ${fighter.level}`}</Text>
+      </View>
+      <HpBar ratio={fighter.maxHp > 0 ? fighter.hp / fighter.maxHp : 0} label={`PV de ${name}`} />
+      <View className="flex-row items-center justify-between">
+        <Text className="font-pixel text-ink text-sm">{`${fighter.hp} / ${fighter.maxHp}`}</Text>
+        <BreathPips breath={fighter.breath} max={fighter.maxBreath} />
+      </View>
+      {fighter.status || stages.length > 0 ? (
+        <View className="flex-row flex-wrap gap-1">
+          {fighter.status ? (
+            <Pill tone="danger" label={STATUS_RULES[fighter.status].label} />
+          ) : null}
+          {stages.map((stat) => (
+            <Pill
+              key={stat}
+              tone={fighter.stages[stat] > 0 ? 'success' : 'muted'}
+              label={`${STAGE_LABELS[stat]} ${fighter.stages[stat] > 0 ? '+' : ''}${fighter.stages[stat]}`}
+            />
+          ))}
+        </View>
+      ) : null}
+    </PixelFrame>
+  );
+}
+
+/**
+ * Sprite d'un combattant dans l'arène, animé par les évènements du rejeu : élan,
+ * secousse et clignotement quand il est touché, pas de côté, K.O. qui tombe et
+ * s'efface. Le chiffre de l'évènement (« −12 ») s'envole au-dessus.
+ */
+export function FighterSprite({
+  side,
   fighter,
   effectKind,
   effectKey,
   callout,
 }: {
   side: BattleSide;
-  name: string;
   fighter: FighterFrame;
   /** Effet à jouer ; `effectKey` change à chaque évènement pour rejouer le même effet. */
   effectKind: EffectKind | null;
@@ -70,132 +180,113 @@ export function FighterPanel({
   callout: { text: string; key: number } | null;
 }) {
   const reduceMotion = useReducedMotion();
+  const bob = useStepBob(3, side === 'a' ? 500 : 600);
   const offsetX = useSharedValue(0);
+  const offsetY = useSharedValue(0);
   const scale = useSharedValue(1);
   const opacity = useSharedValue(1);
   const knockedOut = fighter.hp <= 0;
+  // Le joueur attaque vers la droite, l'adversaire vers la gauche.
+  const forward = side === 'a' ? 1 : -1;
 
   useEffect(() => {
     if (effectKind === null || effectKey === null || reduceMotion) return;
     const shake = (amplitude: number) =>
       withSequence(
         withTiming(-amplitude, { duration: 50 }),
-        withRepeat(withTiming(amplitude, { duration: 80 }), 3, true),
+        withRepeat(withTiming(amplitude, { duration: 70 }), 3, true),
         withTiming(0, { duration: 50 }),
+      );
+    const flash = (times: number) =>
+      withRepeat(
+        withSequence(
+          withTiming(0.2, { duration: 0 }),
+          withTiming(0.2, { duration: 70 }),
+          withTiming(1, { duration: 0 }),
+          withTiming(1, { duration: 70 }),
+        ),
+        times,
       );
     const pulse = (to: number) =>
       withSequence(withTiming(to, { duration: 150 }), withTiming(1, { duration: 220 }));
     switch (effectKind) {
+      case 'act':
+        offsetX.set(
+          withSequence(
+            withTiming(forward * 20, { duration: 120 }),
+            withTiming(0, { duration: 200 }),
+          ),
+        );
+        break;
       case 'hit':
-        offsetX.set(shake(8));
+        offsetX.set(shake(6));
+        opacity.set(flash(2));
         break;
       case 'crit':
-        offsetX.set(shake(14));
-        scale.set(pulse(0.94));
+        offsetX.set(shake(12));
+        opacity.set(flash(3));
+        scale.set(pulse(0.92));
         break;
       case 'dodge':
         offsetX.set(
           withSequence(
-            withTiming(side === 'a' ? -32 : 32, { duration: 150 }),
+            withTiming(-forward * 28, { duration: 120 }),
             withTiming(0, { duration: 260 }),
           ),
         );
         break;
-      case 'act':
-        scale.set(pulse(1.03));
-        break;
       case 'heal':
       case 'capture':
-        scale.set(pulse(1.06));
+        scale.set(pulse(1.08));
         break;
       case 'ko':
         break;
     }
-  }, [effectKind, effectKey, reduceMotion, side, offsetX, scale]);
+  }, [effectKind, effectKey, reduceMotion, forward, offsetX, opacity, scale]);
 
   useEffect(() => {
-    opacity.set(withTiming(knockedOut ? 0.45 : 1, { duration: reduceMotion ? 0 : 400 }));
-  }, [knockedOut, reduceMotion, opacity]);
+    const duration = reduceMotion ? 0 : 450;
+    offsetY.set(withTiming(knockedOut ? 16 : 0, { duration }));
+    opacity.set(withTiming(knockedOut ? 0.25 : 1, { duration }));
+  }, [knockedOut, reduceMotion, offsetY, opacity]);
 
   const motion = useAnimatedStyle(() => ({
     opacity: opacity.get(),
-    transform: [{ translateX: offsetX.get() }, { scale: scale.get() }],
+    transform: [
+      { translateX: offsetX.get() },
+      { translateY: offsetY.get() + (knockedOut ? 0 : bob.get()) },
+      { scale: scale.get() },
+      // Les sprites regardent à droite : l'adversaire est retourné vers le joueur.
+      { scaleX: side === 'b' ? -1 : 1 },
+    ],
   }));
 
-  const { typeLabel } = speciesInfo(fighter.speciesId);
-  const stages = (['atk', 'def', 'spd'] as const).filter((stat) => fighter.stages[stat] !== 0);
+  const negative = callout ? callout.text.startsWith('−') || callout.text === 'K.O.' : false;
 
   return (
-    <Animated.View style={motion}>
-      <View
-        accessible
-        accessibilityLabel={`${name}, niveau ${fighter.level}, ${fighter.hp} PV sur ${fighter.maxHp}, Souffle ${fighter.breath} sur ${fighter.maxBreath}`}
-        className={cn(
-          'bg-card gap-3 rounded-xl border p-4',
-          effectKind === 'act' ? 'border-primary' : 'border-border',
-        )}
-      >
-        <View className="flex-row items-center gap-3">
-          <CreatureAvatar speciesId={fighter.speciesId} />
-          <View className="flex-1">
-            <Text className="font-bold">{name}</Text>
-            <Text variant="muted">{`Niv. ${fighter.level}${typeLabel ? ` · ${typeLabel}` : ''}`}</Text>
-          </View>
-          {callout ? (
-            <Animated.View key={callout.key} entering={FadeInUp.duration(220)} exiting={FadeOut}>
-              <Text
-                importantForAccessibility="no"
-                className={cn(
-                  'text-lg font-bold',
-                  callout.text.startsWith('−') || callout.text === 'K.O.'
-                    ? 'text-destructive'
-                    : 'text-success',
-                )}
-              >
-                {callout.text}
-              </Text>
-            </Animated.View>
-          ) : null}
-        </View>
-        <HpBar ratio={fighter.hp / fighter.maxHp} label={`PV de ${name}`} />
-        <View className="flex-row items-center justify-between">
-          <Text variant="muted">{`${fighter.hp} / ${fighter.maxHp} PV`}</Text>
-          <BreathPips breath={fighter.breath} max={fighter.maxBreath} />
-        </View>
-        {fighter.status || stages.length > 0 ? (
-          <View className="flex-row flex-wrap gap-2">
-            {fighter.status ? (
-              <Pill tone="primary" label={STATUS_RULES[fighter.status].label} />
-            ) : null}
-            {stages.map((stat) => (
-              <Pill
-                key={stat}
-                label={`${STAGE_LABELS[stat]} ${fighter.stages[stat] > 0 ? '+' : ''}${fighter.stages[stat]}`}
-              />
-            ))}
-          </View>
-        ) : null}
-      </View>
-    </Animated.View>
-  );
-}
-
-/** Souffle en pastilles : on voit d'un coup d'œil si un coup fort est possible. */
-function BreathPips({ breath, max }: { breath: number; max: number }) {
-  return (
-    <View
-      accessibilityLabel={`Souffle ${breath} sur ${max}`}
-      className="flex-row items-center gap-1"
-    >
-      <Text variant="muted" className="mr-1">
-        Souffle
-      </Text>
-      {Array.from({ length: max }, (_, index) => (
-        <View
-          key={index}
-          className={cn('h-2.5 w-2.5 rounded-full', index < breath ? 'bg-primary' : 'bg-muted')}
-        />
-      ))}
+    <View importantForAccessibility="no-hide-descendants" className="items-center">
+      <Animated.View style={motion}>
+        <CreatureAvatar speciesId={fighter.speciesId} size={128} />
+      </Animated.View>
+      {callout ? (
+        <Animated.View
+          key={callout.key}
+          entering={reduceMotion ? undefined : SlideInDown.duration(200)}
+          exiting={reduceMotion ? FadeOut : FadeOutUp.duration(500)}
+          className="absolute top-0"
+        >
+          <Text
+            className={cn(
+              'font-pixel-bold text-2xl',
+              negative ? 'text-ruby-light' : 'text-leaf-light',
+            )}
+            // Contour dur, lisible sur tous les décors (pas de classe pour l'ombre de texte).
+            style={CALLOUT_OUTLINE}
+          >
+            {callout.text}
+          </Text>
+        </Animated.View>
+      ) : null}
     </View>
   );
 }

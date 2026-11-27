@@ -47,6 +47,7 @@ export function SignUpForm() {
         render={({ field }) => (
           <TextField
             label="Nom affiché"
+            testID="sign-up-display-name"
             autoComplete="name"
             textContentType="name"
             value={field.value}
@@ -62,6 +63,7 @@ export function SignUpForm() {
         render={({ field }) => (
           <TextField
             label="E-mail"
+            testID="sign-up-email"
             autoCapitalize="none"
             autoComplete="email"
             keyboardType="email-address"
@@ -79,6 +81,7 @@ export function SignUpForm() {
         render={({ field }) => (
           <TextField
             label="Mot de passe"
+            testID="sign-up-password"
             secureTextEntry
             autoComplete="new-password"
             textContentType="newPassword"

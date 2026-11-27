@@ -143,6 +143,23 @@ export class CreaturesRepository {
     return db.creature.findFirst({ where: { id, ownerId } });
   }
 
+  /**
+   * Espèces des créatures possédées et des rencontres (toutes issues confondues),
+   * pour le Bestiaire. Bornées par la taille du catalogue : `GROUP BY` côté base.
+   */
+  async speciesOwnedAndEncountered(
+    ownerId: string,
+  ): Promise<{ owned: string[]; encountered: string[] }> {
+    const [owned, encountered] = await Promise.all([
+      this.prisma.creature.groupBy({ by: ['speciesId'], where: { ownerId } }),
+      this.prisma.drop.groupBy({ by: ['speciesId'], where: { ownerId } }),
+    ]);
+    return {
+      owned: owned.map((row) => row.speciesId),
+      encountered: encountered.map((row) => row.speciesId),
+    };
+  }
+
   /** Créature active du joueur (celle qui court et combat), s'il en a une. */
   findActive(ownerId: string, db: Db = this.prisma) {
     return db.creature.findFirst({ where: { ownerId, isActive: true } });

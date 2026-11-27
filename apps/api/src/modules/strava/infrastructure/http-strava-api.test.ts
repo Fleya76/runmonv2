@@ -97,6 +97,25 @@ describe('HttpStravaApi', () => {
       revoked: true,
     });
   });
+
+  it('garde la raison structurée donnée par Strava', async () => {
+    const inactive = fakeFetch(
+      () =>
+        new Response(
+          JSON.stringify({
+            message: 'Forbidden',
+            errors: [{ resource: 'Application', field: 'Status', code: 'Inactive' }],
+          }),
+          { status: 403 },
+        ),
+    );
+    await expect(
+      new HttpStravaApi('1', 's', inactive.fn).listActivities('tok', new Date(0), 30),
+    ).rejects.toMatchObject({
+      status: 403,
+      message: 'Strava : HTTP 403 (Application Status Inactive)',
+    });
+  });
 });
 
 describe('TokenCipher', () => {

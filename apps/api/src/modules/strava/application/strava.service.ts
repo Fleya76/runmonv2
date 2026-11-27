@@ -17,7 +17,11 @@ import {
   returnWith,
   STRAVA_SCOPE,
 } from '../domain/strava-rules.js';
-import { StravaApi, StravaApiError } from '../infrastructure/strava-api.js';
+import {
+  StravaApi,
+  type StravaActivitySummary,
+  StravaApiError,
+} from '../infrastructure/strava-api.js';
 import {
   AthleteAlreadyLinkedError,
   type ConnectionRecord,
@@ -214,7 +218,23 @@ export class StravaService {
       throw error;
     }
     const after = new Date(now.getTime() - RULES.import.maxAgeDays * 24 * 3600 * 1000);
-    const activities = await this.api.listActivities(token, after, SYNC_PAGE);
+    let activities: StravaActivitySummary[];
+    try {
+      activities = await this.api.listActivities(token, after, SYNC_PAGE);
+    } catch (error) {
+      if (!(error instanceof StravaApiError)) throw error;
+      if (error.revoked) {
+        await this.strava.unlink(playerId);
+        throw notConnected();
+      }
+      // Strava en panne, limite de débit, application suspendue (403 « Inactive »)…
+      this.logger.warn(`Synchronisation Strava impossible : ${error.message}`);
+      throw new AppError(
+        StravaErrorCode.Unavailable,
+        503,
+        'Strava ne répond pas pour le moment. Réessayez plus tard.',
+      );
+    }
     const queued = await this.strava.enqueue(
       playerId,
       activities.filter((activity) => importableKind(activity) !== null).map((a) => a.id),

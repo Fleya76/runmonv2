@@ -6,4 +6,5 @@ export {
   tokens,
   type ColorScheme,
   type ColorToken,
+  type PixelColor,
 } from './tokens.js';

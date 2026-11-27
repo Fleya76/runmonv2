@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { type Player, PlayerErrorCode } from '@runmon/contracts';
-import { RULES, type StarterId, streakWeeks } from '@runmon/game-core';
+import { restDays, RULES, runsThisWeek, type StarterId, streakWeeks } from '@runmon/game-core';
 import { AppError } from '../../common/errors/app-error.js';
 import { ActivitiesRepository, STREAK_LOOKBACK_MS } from '../activities/index.js';
 import {
@@ -9,6 +9,10 @@ import {
   PlayerAlreadyExistsError,
 } from '../creatures/index.js';
 import { EconomyService } from '../economy/index.js';
+
+function lastStart(starts: readonly number[]): number | null {
+  return starts.length > 0 ? Math.max(...starts) : null;
+}
 
 /** Profil de joueur : agrège créatures et sorties, sans règle propre. */
 @Injectable()
@@ -38,6 +42,9 @@ export class PlayerService {
       teamMax: RULES.team.max,
       reserveMax: RULES.reserve.max,
       streakWeeks: streakWeeks(summary.recentStarts, now),
+      runsThisWeek: runsThisWeek(summary.recentStarts, now),
+      // Même règle qu'à l'arrivée d'une sortie : sans sortie récente, le bonus est maximal.
+      restDays: restDays(lastStart(summary.recentStarts), now),
       totals: { activities: summary.activities, distanceM: summary.distanceM },
       essences,
       foulees: economy.foulees,

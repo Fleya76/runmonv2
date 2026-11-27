@@ -3,11 +3,15 @@ import { Stack, useRouter } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import { CreatureAvatar, useCreatures } from '@/features/creatures';
 import { Banner } from '@/shared/components/banner';
+import { PixelFrame } from '@/shared/components/pixel-frame';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
 import { describeApiError } from '@/shared/lib/form-errors';
 import { formatDistance, formatDuration, formatPace } from '@/shared/lib/format';
+import { useStepBob } from '@/shared/lib/use-step-bob';
 import { cn } from '@/shared/lib/utils';
 import { useSubmitActivity } from '../run-queries';
 import { liveStats } from '../run-session';
@@ -21,12 +25,25 @@ const KINDS: { value: ActivityKind; label: string }[] = [
 
 function BigStat({ label, value }: { label: string; value: string }) {
   return (
-    <View className="items-center gap-1">
-      <Text className="text-2xl font-bold" accessibilityLabel={`${label} : ${value}`}>
+    <PixelFrame variant="panel" className="flex-1" contentClassName="items-center gap-0.5 py-2">
+      <Text variant="number" className="text-paper" accessibilityLabel={`${label} : ${value}`}>
         {value}
       </Text>
-      <Text variant="muted">{label}</Text>
-    </View>
+      <Text variant="micro">{label}</Text>
+    </PixelFrame>
+  );
+}
+
+/** La créature active court avec le joueur : elle trottine plus vite pendant la sortie. */
+function Companion({ running }: { running: boolean }) {
+  const active = useCreatures().data?.find((creature) => creature.isActive);
+  const bob = useStepBob(running ? 6 : 3, running ? 180 : 500);
+  const motion = useAnimatedStyle(() => ({ transform: [{ translateY: bob.get() }] }));
+  if (!active) return null;
+  return (
+    <Animated.View style={motion} className="items-center">
+      <CreatureAvatar speciesId={active.speciesId} size={128} />
+    </Animated.View>
   );
 }
 
@@ -77,6 +94,7 @@ export function RunRecorder() {
           gestureEnabled: !running && session === null,
         }}
       />
+      <Companion running={running} />
 
       {status.kind === 'idle' ||
       status.kind === 'requesting' ||
@@ -90,18 +108,30 @@ export function RunRecorder() {
                 accessibilityRole="radio"
                 accessibilityState={{ checked: kind === option.value }}
                 onPress={() => setKind(option.value)}
-                className={cn(
-                  'bg-card active:bg-accent h-11 flex-1 items-center justify-center rounded-lg border-2',
-                  kind === option.value ? 'border-primary' : 'border-border',
-                )}
+                className="flex-1 active:opacity-80"
               >
-                <Text className="font-medium">{option.label}</Text>
+                <PixelFrame
+                  variant="panel"
+                  ring={kind === option.value ? 'ember' : 'none'}
+                  raised
+                  contentClassName={cn(
+                    'min-h-10 items-center justify-center',
+                    kind === option.value && 'bg-night-600',
+                  )}
+                >
+                  <Text
+                    variant="label"
+                    className={kind === option.value ? 'text-ember-light' : 'text-paper'}
+                  >
+                    {option.label}
+                  </Text>
+                </PixelFrame>
               </Pressable>
             ))}
           </View>
           <Text className="text-muted-foreground">
-            Gardez l’application ouverte pendant la sortie : la distance est mesurée par le GPS du
-            téléphone, puis vérifiée par le serveur.
+            Vous pouvez verrouiller l’écran et ranger le téléphone : la distance est mesurée par le
+            GPS, puis vérifiée par le serveur.
           </Text>
           {status.kind === 'denied' ? (
             <View className="gap-3">
@@ -110,7 +140,7 @@ export function RunRecorder() {
                 message="RunMon a besoin de votre position pendant la sortie pour mesurer la distance."
               />
               {!status.canAskAgain ? (
-                <Button variant="outline" onPress={() => void Linking.openSettings()}>
+                <Button variant="secondary" onPress={() => void Linking.openSettings()}>
                   <Text>Ouvrir les réglages</Text>
                 </Button>
               ) : null}
@@ -126,6 +156,14 @@ export function RunRecorder() {
           >
             <Text>Démarrer</Text>
           </Button>
+          {/* Écran en plein écran modal : sur iOS, ni bouton retour ni geste pour le fermer. */}
+          <Button
+            variant="ghost"
+            disabled={status.kind === 'requesting'}
+            onPress={() => router.back()}
+          >
+            <Text>Retour</Text>
+          </Button>
         </View>
       ) : null}
 
@@ -133,18 +171,25 @@ export function RunRecorder() {
         <View className="gap-6">
           <View accessibilityLiveRegion="polite" className="items-center gap-2 py-6">
             <Text
-              className="text-2xl font-bold"
+              className="font-pixel-bold text-paper text-[48px] leading-[56px]"
+              maxFontSizeMultiplier={1.2}
               accessibilityLabel={`Distance : ${formatDistance(stats.distanceM)}`}
             >
               {formatDistance(stats.distanceM)}
             </Text>
             <Text variant="muted">{running ? 'GPS actif' : 'Sortie terminée'}</Text>
           </View>
-          <View className="flex-row justify-around">
+          <View className="flex-row gap-3">
             <BigStat label="Durée" value={formatDuration(stats.elapsedS)} />
             <BigStat label="Allure" value={formatPace(stats.elapsedS, stats.distanceM)} />
             <BigStat label="D+" value={`${stats.elevationGainM} m`} />
           </View>
+          {status.kind === 'running' && !status.background ? (
+            <Banner
+              tone="error"
+              message="Suivi en arrière-plan indisponible sur cette version de l’application : gardez-la ouverte, écran allumé."
+            />
+          ) : null}
           {session.mockedPoints > 0 ? (
             <Banner
               tone="error"
@@ -163,7 +208,7 @@ export function RunRecorder() {
       {running ? (
         <>
           <Button
-            variant="outline"
+            variant="secondary"
             accessibilityRole="switch"
             accessibilityState={{ checked: voice }}
             onPress={() => setVoice((value) => !value)}

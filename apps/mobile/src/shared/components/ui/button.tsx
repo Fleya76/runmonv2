@@ -1,97 +1,67 @@
 import { TextClassContext } from '@/shared/components/ui/text';
+import { PixelOutline } from '@/shared/components/pixel-frame';
 import { cn } from '@/shared/lib/utils';
 import { cva, type VariantProps } from 'class-variance-authority';
-import { ActivityIndicator, Platform, Pressable } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { useColors } from '@/shared/lib/theme';
 
-const buttonVariants = cva(
-  cn(
-    'group shrink-0 flex-row items-center justify-center gap-2 rounded-md shadow-none',
-    Platform.select({
-      web: "focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive whitespace-nowrap outline-none transition-all focus-visible:ring-[3px] disabled:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
-    }),
-  ),
+/**
+ * Bouton Pixel Art à relief (docs/design/direction-artistique.md § 6.1) : face
+ * biseautée, contour cranté et ombre dure de 4 dp qui s'écrase à l'appui.
+ * Les noms de variantes restent ceux de React Native Reusables (`default`,
+ * `outline`…) pour les écrans existants ; `reward` est réservé aux récompenses.
+ */
+const faceVariants = cva(
+  'flex-row items-center justify-center gap-2 border-b-4 border-l-2 border-r-2 border-t-2',
   {
     variants: {
       variant: {
-        default: cn(
-          'bg-primary active:bg-primary/90 shadow-sm shadow-black/5',
-          Platform.select({ web: 'hover:bg-primary/90' }),
-        ),
-        destructive: cn(
-          'bg-destructive active:bg-destructive/90 shadow-sm shadow-black/5',
-          Platform.select({
-            web: 'hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40',
-          }),
-        ),
-        outline: cn(
-          'border-border bg-background active:bg-accent dark:bg-input/30 dark:border-input dark:active:bg-input/50 border shadow-sm shadow-black/5',
-          Platform.select({
-            web: 'hover:bg-accent dark:hover:bg-input/50',
-          }),
-        ),
-        secondary: cn(
-          'bg-secondary active:bg-secondary/80 shadow-sm shadow-black/5',
-          Platform.select({ web: 'hover:bg-secondary/80' }),
-        ),
-        ghost: cn(
-          'active:bg-accent dark:active:bg-accent/50',
-          Platform.select({ web: 'hover:bg-accent dark:hover:bg-accent/50' }),
-        ),
-        link: '',
+        default:
+          'bg-ember border-b-ember-dark border-l-ember-light border-r-ember-dark border-t-ember-light',
+        reward:
+          'bg-gold border-b-gold-dark border-l-gold-light border-r-gold-dark border-t-gold-light',
+        destructive:
+          'bg-ruby border-b-ruby-dark border-l-ruby-light border-r-ruby-dark border-t-ruby-light',
+        outline:
+          'bg-night-700 border-b-night-800 border-l-night-600 border-r-night-800 border-t-night-600',
+        secondary:
+          'bg-night-700 border-b-night-800 border-l-night-600 border-r-night-800 border-t-night-600',
+        ghost: 'border-0',
+        link: 'border-0',
       },
       size: {
-        default: cn('h-11 px-4 py-2', Platform.select({ web: 'has-[>svg]:px-3' })),
-        sm: cn('h-9 gap-1.5 rounded-md px-3', Platform.select({ web: 'has-[>svg]:px-2.5' })),
-        lg: cn('h-12 rounded-md px-6', Platform.select({ web: 'has-[>svg]:px-4' })),
-        icon: 'h-11 w-11',
+        default: 'min-h-10 px-4',
+        sm: 'min-h-10 px-3',
+        lg: 'min-h-12 px-6',
+        icon: 'h-10 w-10',
       },
     },
-    defaultVariants: {
-      variant: 'default',
-      size: 'default',
-    },
+    defaultVariants: { variant: 'default', size: 'default' },
   },
 );
 
-const buttonTextVariants = cva(
-  cn(
-    'text-foreground text-sm font-medium',
-    Platform.select({ web: 'pointer-events-none transition-colors' }),
-  ),
-  {
-    variants: {
-      variant: {
-        default: 'text-primary-foreground',
-        destructive: 'text-destructive-foreground',
-        outline: cn(
-          'group-active:text-accent-foreground',
-          Platform.select({ web: 'group-hover:text-accent-foreground' }),
-        ),
-        secondary: 'text-secondary-foreground',
-        ghost: 'group-active:text-accent-foreground',
-        link: cn(
-          'text-primary group-active:underline',
-          Platform.select({ web: 'underline-offset-4 hover:underline group-hover:underline' }),
-        ),
-      },
-      size: {
-        default: '',
-        sm: '',
-        lg: '',
-        icon: '',
-      },
+const buttonTextVariants = cva('font-pixel-semibold text-base text-center', {
+  variants: {
+    variant: {
+      default: 'text-night-950',
+      reward: 'text-night-950',
+      destructive: 'text-night-950',
+      outline: 'text-paper',
+      secondary: 'text-paper',
+      ghost: 'text-night-200 underline',
+      link: 'text-ember-light underline',
     },
-    defaultVariants: {
-      variant: 'default',
-      size: 'default',
-    },
+    size: { default: '', sm: 'text-sm', lg: 'text-lg', icon: '' },
   },
-);
+  defaultVariants: { variant: 'default', size: 'default' },
+});
+
+/** Variantes sans cadre (texte seul). */
+const FLAT = new Set(['ghost', 'link']);
 
 type ButtonProps = React.ComponentProps<typeof Pressable> &
   React.RefAttributes<typeof Pressable> &
-  VariantProps<typeof buttonVariants> & {
+  VariantProps<typeof faceVariants> & {
     /** Désactive le bouton, affiche un indicateur et l'annonce comme occupé. */
     pending?: boolean;
   };
@@ -107,32 +77,67 @@ function Button({
 }: ButtonProps) {
   const colors = useColors();
   const inactive = Boolean(disabled) || pending;
-  const indicatorColor =
-    variant === 'default' || variant === undefined || variant === null
-      ? colors.primaryForeground
-      : variant === 'destructive'
-        ? colors.destructiveForeground
-        : colors.foreground;
+  const flat = FLAT.has(variant ?? 'default');
+  const solid =
+    variant === undefined ||
+    variant === null ||
+    variant === 'default' ||
+    variant === 'reward' ||
+    variant === 'destructive';
+  const indicatorColor = solid ? colors.primaryForeground : colors.foreground;
+
   return (
     <TextClassContext.Provider value={buttonTextVariants({ variant, size })}>
       <Pressable
-        className={cn(inactive && 'opacity-50', buttonVariants({ variant, size }), className)}
+        className={cn(!flat && 'mb-1', inactive && 'opacity-50', className)}
         role="button"
         disabled={inactive}
         aria-disabled={inactive}
         aria-busy={pending}
         {...props}
       >
-        {(state) => (
-          <>
-            {pending && <ActivityIndicator size="small" color={indicatorColor} />}
-            {typeof children === 'function' ? children(state) : children}
-          </>
-        )}
+        {(state) => {
+          const pressed = state.pressed && !inactive;
+          const content = (
+            <>
+              {pending && <ActivityIndicator size="small" color={indicatorColor} />}
+              {typeof children === 'function' ? children(state) : children}
+            </>
+          );
+          if (flat) {
+            return (
+              <View
+                className={cn(faceVariants({ variant, size }), 'min-h-11', pressed && 'opacity-70')}
+              >
+                {content}
+              </View>
+            );
+          }
+          // `translate-y-*` pose des variables CSS (`--tw-translate-y`) : la classe doit être là
+          // dès le premier rendu, sinon NativeWind « met à niveau » la vue à l'appui, la remonte
+          // et journalise ses props — ce qui lit le contexte de navigation et plante
+          // (« Couldn't find a LinkingContext context »).
+          return (
+            <View className={cn('grow p-0.5', pressed ? 'translate-y-1' : 'translate-y-0')}>
+              <PixelOutline className="bg-night-950" />
+              {pressed ? null : (
+                <View
+                  pointerEvents="none"
+                  className="bg-night-950 absolute -bottom-1 left-0.5 right-0.5 h-1"
+                />
+              )}
+              <View
+                className={cn(faceVariants({ variant, size }), 'grow', pressed && 'border-b-2')}
+              >
+                {content}
+              </View>
+            </View>
+          );
+        }}
       </Pressable>
     </TextClassContext.Provider>
   );
 }
 
-export { Button, buttonTextVariants, buttonVariants };
+export { Button, buttonTextVariants, faceVariants as buttonVariants };
 export type { ButtonProps };

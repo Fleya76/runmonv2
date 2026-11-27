@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
   activityListResponseSchema,
+  bestiaryResponseSchema,
   activityResultSchema,
   battleSchema,
   claimDropResponseSchema,
@@ -92,7 +93,14 @@ describe('Jeu : starter, sorties, créatures, rencontres', () => {
     it('fait choisir un starter une seule fois', async () => {
       const ada = await signUp(app);
       const before = playerSchema.parse((await ada.get('/api/v1/player').expect(200)).body);
-      expect(before).toMatchObject({ onboarded: false, activeCreatureId: null, teamCount: 0 });
+      expect(before).toMatchObject({
+        onboarded: false,
+        activeCreatureId: null,
+        teamCount: 0,
+        runsThisWeek: 0,
+        // Sans sortie récente, la première profite du bonus de repos maximal.
+        restDays: 2,
+      });
 
       const starter = await onboard(ada, 'florace');
       expect(starter).toMatchObject({
@@ -229,6 +237,10 @@ describe('Jeu : starter, sorties, créatures, rencontres', () => {
         days: 1,
         xp: Math.floor(afterRest.activity.creditedXp * 0.15),
       });
+
+      // Le profil annonce le repos de la prochaine sortie (dernière sortie : avant-hier).
+      const player = playerSchema.parse((await ada.get('/api/v1/player').expect(200)).body);
+      expect(player.restDays).toBe(1);
     });
 
     it('crédite des Essences par type activé, visibles sur le profil', async () => {
@@ -270,6 +282,31 @@ describe('Jeu : starter, sorties, créatures, rencontres', () => {
       });
       expect(old.status).toBe(409);
       expect(errorCode(old.body)).toBe('ACTIVITY_IMPORT_OUT_OF_RANGE');
+    });
+
+    it('refuse une sortie enregistrée datée hors des 30 derniers jours ou dans le futur', async () => {
+      // Régression : sans borne, chaque jour passé offrait un nouveau plafond d'XP, et une
+      // sortie datée dans le futur comptait pour les missions de toutes les semaines à venir.
+      const ada = await signUp(app);
+      await onboard(ada);
+      const foulees = async () =>
+        playerSchema.parse((await ada.get('/api/v1/player').expect(200)).body).foulees;
+      const before = await foulees();
+      const send = (start: number) =>
+        ada.post('/api/v1/activities').send({
+          clientId: randomUUID(),
+          kind: 'run',
+          points: track({ km: 5, start }),
+        });
+
+      for (const start of [morning(45), Date.now() + 2 * DAY_MS]) {
+        const refused = await send(start);
+        expect(refused.status).toBe(409);
+        expect(errorCode(refused.body)).toBe('ACTIVITY_IMPORT_OUT_OF_RANGE');
+      }
+      expect(await foulees()).toBe(before);
+      expect((await send(morning(29))).status).toBe(200);
+      expect(await foulees()).toBeGreaterThan(before);
     });
 
     it('reconnaît une sortie de groupe, pour les deux coureurs', async () => {
@@ -397,6 +434,31 @@ describe('Jeu : starter, sorties, créatures, rencontres', () => {
       const again = await ada.post(`/api/v1/drops/${drop.id}/claim`).send({ decision: 'team' });
       expect(again.status).toBe(409);
       expect(errorCode(again.body)).toBe('DROP_ALREADY_RESOLVED');
+    });
+
+    it('remplit le Bestiaire avec les rencontres et les formes précédentes, par joueur', async () => {
+      const ada = await signUp(app, 'Ada');
+      const eve = await signUp(app, 'Eve');
+      const starter = await onboard(ada);
+      await onboard(eve, 'flamorce');
+      const bestiary = async (client: Client) =>
+        bestiaryResponseSchema.parse((await client.get('/api/v1/bestiary').expect(200)).body);
+
+      expect(await bestiary(ada)).toMatchObject({ seen: ['aquajet'], caught: ['aquajet'] });
+
+      // Une rencontre relâchée reste vue ; une créature évoluée prouve sa forme de base.
+      const drop = await firstDrop(ada);
+      await ada.post(`/api/v1/drops/${drop.id}/claim`).send({ decision: 'release' }).expect(200);
+      await app
+        .get(PrismaService)
+        .creature.update({ where: { id: starter.id }, data: { speciesId: 'castorrent' } });
+
+      const after = await bestiary(ada);
+      expect(after.caught).toEqual(['aquajet', 'castorrent']);
+      expect(after.seen).toEqual(expect.arrayContaining(['aquajet', 'castorrent', drop.speciesId]));
+
+      // Le Bestiaire d'Eve ne voit rien de celui d'Ada.
+      expect(await bestiary(eve)).toMatchObject({ seen: ['flamorce'], caught: ['flamorce'] });
     });
 
     it('relâche une créature rencontrée', async () => {

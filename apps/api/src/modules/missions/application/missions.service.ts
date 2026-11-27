@@ -5,6 +5,7 @@ import {
   type DayStats,
   findMission,
   type MissionDefinition,
+  type MissionDrawOptions,
   missionProgress,
   rerollMission,
   RULES,
@@ -76,6 +77,19 @@ export class MissionsService {
     private readonly economy: EconomyService,
   ) {}
 
+  /**
+   * Les missions de pas ne se tirent que si les pas étaient activés au début du jour
+   * (ADR 0028) : une activation en cours de journée ne change pas le tirage.
+   */
+  private async drawOptions(
+    playerId: string,
+    day: Date,
+    db: Prisma.TransactionClient,
+  ): Promise<MissionDrawOptions> {
+    const enabledAt = await this.missions.stepsEnabledAt(playerId, db);
+    return { stepsEnabled: enabledAt !== null && enabledAt.getTime() <= day.getTime() };
+  }
+
   /** Jours dont les missions sont encore réclamables, du plus récent au plus ancien. */
   private openDays(now: Date): Date[] {
     const today = utcDayIndex(now.getTime());
@@ -123,11 +137,12 @@ export class MissionsService {
     if (!today) throw new Error('Aucun jour ouvert');
     const views = await this.creatures.transaction(async (tx) => {
       if (!(await this.creatures.lockPlayer(tx, playerId))) throw playerNotOnboarded();
+      const draw = await this.drawOptions(playerId, today, tx);
       await this.missions.ensureDay(
         tx,
         playerId,
         today,
-        dailyMissions(playerId, utcDayIndex(now.getTime())).map((mission) => mission.id),
+        dailyMissions(playerId, utcDayIndex(now.getTime()), draw).map((mission) => mission.id),
       );
       return this.views(playerId, days, tx);
     });
@@ -151,7 +166,8 @@ export class MissionsService {
   async weekly(playerId: string, now: Date, db?: Prisma.TransactionClient): Promise<WeeklyView> {
     const week = weekIndex(now.getTime());
     const weekStart = new Date(MONDAY_EPOCH_MS + week * WEEK_MS);
-    const stats = await this.missions.weekStats(playerId, weekStart, db);
+    const weekEnd = new Date(weekStart.getTime() + WEEK_MS);
+    const stats = await this.missions.weekStats(playerId, weekStart, weekEnd, db);
     const items = [];
     for (const [slot, definition] of weeklyMissions(playerId, week).entries()) {
       const progress = weeklyProgress(definition, stats);
@@ -301,6 +317,7 @@ export class MissionsService {
         utcDayIndex(day.getTime()),
         slot,
         todays.map((item) => item.definition.id),
+        await this.drawOptions(playerId, day, tx),
       );
       if (!next) throw cannot('Aucune autre mission disponible.');
       await this.missions.replace(tx, playerId, day, slot, next.id);

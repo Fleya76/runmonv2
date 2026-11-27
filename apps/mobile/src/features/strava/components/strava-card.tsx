@@ -4,7 +4,6 @@ import { Alert, View } from 'react-native';
 import { Banner } from '@/shared/components/banner';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
-import { describeApiError } from '@/shared/lib/form-errors';
 import { useColors } from '@/shared/lib/theme';
 import {
   useConnectStrava,
@@ -13,7 +12,7 @@ import {
   useStravaStatus,
   useSyncStrava,
 } from '../strava-queries';
-import { outcomeMessage, statusLine } from '../strava-text';
+import { outcomeMessage, statusLine, stravaErrorMessage } from '../strava-text';
 
 /**
  * Liaison Strava (ADR 0026) : relier son compte, synchroniser, délier. Rien
@@ -56,7 +55,7 @@ export function StravaCard() {
         {statusLine(status, new Date())}
       </Text>
       {outcome ? <Banner tone={outcome.tone} message={outcome.text} /> : null}
-      {error ? <Banner tone="error" message={describeApiError(error)} /> : null}
+      {error ? <Banner tone="error" message={stravaErrorMessage(error)} /> : null}
       {sync.data ? (
         <Text variant="muted">
           {sync.data.queued > 0

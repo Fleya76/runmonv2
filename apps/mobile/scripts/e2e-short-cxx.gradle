@@ -1,0 +1,13 @@
+// Script d'initialisation Gradle (Windows, build e2e seulement) : place le build C++ des
+// bibliothèques natives dans un chemin court. Sous `node_modules/.pnpm/...`, ses chemins
+// dépassent 260 caractères ; le ninja de CMake 3.22 ne les lit pas et relance CMake en
+// boucle (« manifest 'build.ninja' still dirty after 100 tries »).
+def stagingRoot = System.getenv('RUNMON_CXX_DIR')
+
+allprojects {
+  plugins.withId('com.android.library') {
+    if (stagingRoot) {
+      android.externalNativeBuild.cmake.buildStagingDirectory = new File(stagingRoot, project.name)
+    }
+  }
+}

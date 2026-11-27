@@ -33,3 +33,9 @@ export function streakWeeks(activityStarts: readonly number[], nowMs: number): n
   }
   return streak;
 }
+
+/** Sorties commencées pendant la semaine en cours (UTC, du lundi au dimanche). */
+export function runsThisWeek(activityStarts: readonly number[], nowMs: number): number {
+  const current = weekIndex(nowMs);
+  return activityStarts.filter((start) => weekIndex(start) === current).length;
+}

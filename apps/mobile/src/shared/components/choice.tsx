@@ -1,4 +1,5 @@
 import { Pressable } from 'react-native';
+import { PixelFrame } from '@/shared/components/pixel-frame';
 import { Text } from '@/shared/components/ui/text';
 import { cn } from '@/shared/lib/utils';
 
@@ -28,14 +29,16 @@ export function Choice({
       accessibilityHint={detail}
       disabled={disabled}
       onPress={onPress}
-      className={cn(
-        'bg-card active:bg-accent min-h-11 justify-center rounded-lg border-2 px-3 py-2',
-        selected ? 'border-primary' : 'border-border',
-        disabled && 'opacity-50',
-      )}
+      className={cn('active:opacity-80', disabled && 'opacity-50')}
     >
-      <Text className="font-medium">{label}</Text>
-      {detail ? <Text variant="muted">{detail}</Text> : null}
+      <PixelFrame
+        variant="panel"
+        ring={selected ? 'ember' : 'none'}
+        contentClassName="min-h-10 justify-center px-3 py-2"
+      >
+        <Text variant="label">{label}</Text>
+        {detail ? <Text variant="muted">{detail}</Text> : null}
+      </PixelFrame>
     </Pressable>
   );
 }

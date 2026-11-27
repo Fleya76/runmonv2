@@ -10,6 +10,8 @@ export interface DayStats {
   battlesWon: number;
   duelsPlayed: number;
   duelsWon: number;
+  /** Pas éligibles (heures sans sortie, ADR 0028). */
+  steps: number;
 }
 
 export const EMPTY_DAY_STATS: DayStats = {
@@ -18,6 +20,7 @@ export const EMPTY_DAY_STATS: DayStats = {
   battlesWon: 0,
   duelsPlayed: 0,
   duelsWon: 0,
+  steps: 0,
 };
 
 export interface MissionDefinition {
@@ -28,6 +31,17 @@ export interface MissionDefinition {
   target: number;
   title: string;
   reward: { foulees: number; xp: number };
+  /**
+   * Ne se tire que pour un joueur qui a activé les pas avant le début du jour
+   * (ADR 0028) : sinon la mission serait impossible.
+   */
+  requiresSteps?: boolean;
+}
+
+/** Ce que le tirage des missions doit savoir du joueur. */
+export interface MissionDrawOptions {
+  /** Pas activés avant le début du jour UTC tiré. */
+  stepsEnabled?: boolean;
 }
 
 const R = RULES.missions.reward;
@@ -110,7 +124,30 @@ export const MISSIONS: readonly MissionDefinition[] = [
     title: 'Gagnez 1 combat, quel qu’il soit',
     reward: R,
   },
+  {
+    id: 'steps-5k',
+    kind: 'home',
+    metric: 'steps',
+    target: 5_000,
+    title: 'Faites 5 000 pas en dehors de vos sorties',
+    reward: R,
+    requiresSteps: true,
+  },
+  {
+    id: 'steps-10k',
+    kind: 'home',
+    metric: 'steps',
+    target: 10_000,
+    title: 'Faites 10 000 pas en dehors de vos sorties',
+    reward: double,
+    requiresSteps: true,
+  },
 ];
+
+/** Les missions de pas restent hors du tirage tant que le joueur ne les a pas activées. */
+function drawable(mission: MissionDefinition, options: MissionDrawOptions): boolean {
+  return !mission.requiresSteps || options.stepsEnabled === true;
+}
 
 export function findMission(id: string): MissionDefinition | undefined {
   return MISSIONS.find((mission) => mission.id === id);
@@ -138,7 +175,11 @@ function pick<T>(items: readonly T[], roll: number): T | undefined {
  * Missions du jour d'un joueur : une de course, puis des missions jouables
  * partout, toutes distinctes. Déterministe pour un joueur et un jour.
  */
-export function dailyMissions(playerId: string, day: number): MissionDefinition[] {
+export function dailyMissions(
+  playerId: string,
+  day: number,
+  options: MissionDrawOptions = {},
+): MissionDefinition[] {
   const rng = createRng(seedFor(playerId, day));
   const run = pick(
     MISSIONS.filter((mission) => mission.kind === 'run'),
@@ -146,7 +187,10 @@ export function dailyMissions(playerId: string, day: number): MissionDefinition[
   );
   const chosen: MissionDefinition[] = run ? [run] : [];
   while (chosen.length < RULES.missions.perDay) {
-    const pool = MISSIONS.filter((mission) => mission.kind === 'home' && !chosen.includes(mission));
+    const pool = MISSIONS.filter(
+      (mission) =>
+        mission.kind === 'home' && !chosen.includes(mission) && drawable(mission, options),
+    );
     const next = pick(pool, rng.next());
     if (!next) break;
     chosen.push(next);
@@ -163,10 +207,12 @@ export function rerollMission(
   day: number,
   slot: number,
   currentIds: readonly string[],
+  options: MissionDrawOptions = {},
 ): MissionDefinition | null {
   const rng = createRng(seedFor(`${playerId}:reroll:${slot}`, day));
   const pool = MISSIONS.filter(
-    (mission) => mission.kind === 'home' && !currentIds.includes(mission.id),
+    (mission) =>
+      mission.kind === 'home' && !currentIds.includes(mission.id) && drawable(mission, options),
   );
   return pick(pool, rng.next()) ?? null;
 }

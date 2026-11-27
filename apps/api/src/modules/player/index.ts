@@ -12,3 +12,4 @@ import { PlayerService } from './player.service.js';
   providers: [PlayerService],
 })
 export class PlayerModule {}
+export { PlayerService } from './player.service.js';

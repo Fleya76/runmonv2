@@ -56,8 +56,87 @@ const dark: Record<keyof typeof light, string> = {
   ring: '#9bb4f4',
 };
 
+/**
+ * Palette Pixel Art « Crépuscule » (docs/design/direction-artistique.md) :
+ * rampes du jeu mobile, d'où dérivent l'interface, les icônes et les sprites.
+ * Chaque couleur de rôle a une teinte claire (reflet), de base et sombre (ombre).
+ */
+const pixel = {
+  night950: '#0d0e1f',
+  night900: '#16182f',
+  night800: '#1f2346',
+  night700: '#2b3060',
+  night600: '#3e4583',
+  night400: '#9aa0d6',
+  night200: '#c9cdef',
+  paper: '#f6eedb',
+  paperShade: '#e3d3ad',
+  ink: '#2a2238',
+  emberLight: '#ffb26b',
+  ember: '#ff7a2f',
+  emberDark: '#c24a17',
+  goldLight: '#ffe27a',
+  gold: '#ffc93c',
+  goldDark: '#c98a12',
+  leafLight: '#9ff08a',
+  leaf: '#4fcf5a',
+  leafDark: '#2a8f3e',
+  rubyLight: '#ff8a94',
+  ruby: '#ff4d5e',
+  rubyDark: '#b3243a',
+  skyLight: '#8fd3ff',
+  sky: '#3fa9ff',
+  skyDark: '#1d69c4',
+  violetLight: '#d3a6ff',
+  violet: '#a86bff',
+  violetDark: '#6a3bc0',
+  stone: '#a9b0cf',
+  bark: '#8a5a33',
+  /** Couleurs des types de créatures (une icône les double toujours). */
+  typeWater: '#3d8bff',
+  typeFire: '#ff6a2b',
+  typePlant: '#4fcf5a',
+  typeElectric: '#ffd23f',
+  typeEarth: '#b98545',
+  typeWind: '#8fe3d8',
+  typeDark: '#7b4fb8',
+  typeEndurance: '#ff5fa2',
+  typeSocial: '#8f9bff',
+  typeNormal: '#c4c0b4',
+} as const;
+
+/**
+ * Thème unique du jeu mobile (sombre), aux noms sémantiques partagés : les
+ * composants qui utilisent `bg-primary`, `text-muted-foreground`… s'y adaptent.
+ */
+const game: Record<keyof typeof light, string> = {
+  background: pixel.night900,
+  foreground: pixel.paper,
+  card: pixel.night800,
+  cardForeground: pixel.paper,
+  popover: pixel.night800,
+  popoverForeground: pixel.paper,
+  primary: pixel.ember,
+  primaryForeground: pixel.night950,
+  secondary: pixel.night700,
+  secondaryForeground: pixel.paper,
+  muted: pixel.night700,
+  mutedForeground: pixel.night400,
+  accent: pixel.night600,
+  accentForeground: pixel.paper,
+  destructive: pixel.ruby,
+  destructiveForeground: pixel.night950,
+  success: pixel.leaf,
+  border: pixel.night600,
+  input: '#6b72b0',
+  ring: pixel.gold,
+};
+
 export const tokens = {
-  color: { light, dark },
+  color: { light, dark, game },
+  pixel,
+  /** Un pixel d'art d'interface vaut 2 dp (bordures, ombres, crans). */
+  pixelUnit: 2,
   /**
    * Rayons en pixels, aux noms des classes Tailwind (`rounded-md`…). Les
    * espacements, eux, suivent l'échelle par défaut de Tailwind (pas de 4 px).
@@ -76,6 +155,8 @@ export const tokens = {
   minTouchTarget: 44,
 } as const satisfies {
   color: Record<string, Record<string, string>>;
+  pixel: Record<string, string>;
+  pixelUnit: number;
   radius: Record<string, number>;
   fontSize: Record<string, readonly [number, number]>;
   minTouchTarget: number;
@@ -83,6 +164,8 @@ export const tokens = {
 
 export type ColorScheme = keyof typeof tokens.color;
 export type ColorToken = keyof typeof light;
+
+export type PixelColor = keyof typeof pixel;
 
 export const colorTokens = Object.keys(light) as ColorToken[];
 

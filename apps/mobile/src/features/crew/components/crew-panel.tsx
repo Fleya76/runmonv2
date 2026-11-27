@@ -3,7 +3,9 @@ import { useRouter } from 'expo-router';
 import { Alert, View } from 'react-native';
 import { useStartDuel } from '@/features/league';
 import { Banner } from '@/shared/components/banner';
+import { GameIcon } from '@/shared/components/game-icon';
 import { Pill } from '@/shared/components/pill';
+import { PixelFrame } from '@/shared/components/pixel-frame';
 import { ProgressBar } from '@/shared/components/progress-bar';
 import { QueryState } from '@/shared/components/query-state';
 import { Button } from '@/shared/components/ui/button';
@@ -17,9 +19,13 @@ function Raid({ crew }: { crew: Crew }) {
   const claim = useClaimRaid();
   const { raid } = crew;
   return (
-    <View className="bg-card border-border gap-3 rounded-xl border p-4">
-      <Text className="font-bold">Boss de la semaine</Text>
+    <PixelFrame variant="panel" ring="violet" raised contentClassName="gap-3 p-4">
+      <View className="flex-row items-center gap-2">
+        <GameIcon name="sword" size={36} />
+        <Text variant="h4">Boss de la semaine</Text>
+      </View>
       <ProgressBar
+        tone="danger"
         value={raid.hp > 0 ? raid.damage / raid.hp : 0}
         label={`Boss entamé : ${raid.damage} sur ${raid.hp} PV`}
       />
@@ -27,11 +33,11 @@ function Raid({ crew }: { crew: Crew }) {
       <Text variant="muted">{`Récompense pour chaque membre : ${raidRewardText(raid)}.`}</Text>
       {claim.error ? <Banner tone="error" message={describeApiError(claim.error)} /> : null}
       {raid.done && !raid.claimed ? (
-        <Button pending={claim.isPending} onPress={() => claim.mutate()}>
+        <Button variant="reward" pending={claim.isPending} onPress={() => claim.mutate()}>
           <Text>Prendre ma récompense</Text>
         </Button>
       ) : null}
-    </View>
+    </PixelFrame>
   );
 }
 
@@ -76,10 +82,12 @@ function Members({ crew }: { crew: Crew }) {
       {exclusion.error ? <Banner tone="error" message={describeApiError(exclusion.error)} /> : null}
       {exclusion.isSuccess ? <Banner tone="success" message="Membre exclu de l’équipe." /> : null}
       {crew.members.map((member) => (
-        <View key={member.playerId} className="bg-card border-border gap-2 rounded-lg border p-3">
+        <PixelFrame key={member.playerId} variant="panel" contentClassName="gap-2 p-3">
           <View className="flex-row items-center justify-between gap-3">
             <View className="flex-1 flex-row flex-wrap items-center gap-2">
-              <Text className="font-medium">{member.displayName}</Text>
+              <Text variant="label" className="text-paper">
+                {member.displayName}
+              </Text>
               {member.isMe ? <Pill label="Vous" tone="primary" /> : null}
               {member.role === 'owner' ? <Pill label="Responsable" /> : null}
             </View>
@@ -99,7 +107,7 @@ function Members({ crew }: { crew: Crew }) {
                 </Button>
               ) : null}
               <Button
-                variant="outline"
+                variant="secondary"
                 disabled={challenge.isPending}
                 pending={challenge.isPending && challenge.variables.opponentId === member.playerId}
                 onPress={() => defy(member.playerId)}
@@ -108,7 +116,7 @@ function Members({ crew }: { crew: Crew }) {
               </Button>
             </View>
           )}
-        </View>
+        </PixelFrame>
       ))}
     </View>
   );

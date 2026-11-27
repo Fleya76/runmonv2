@@ -543,6 +543,31 @@
           "description"
         ]
       },
+      "BestiaryResponse": {
+        "type": "object",
+        "properties": {
+          "rulesVersion": {
+            "type": "integer"
+          },
+          "seen": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "caught": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "rulesVersion",
+          "seen",
+          "caught"
+        ]
+      },
       "Player": {
         "type": "object",
         "properties": {
@@ -572,6 +597,14 @@
             "type": "integer"
           },
           "streakWeeks": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "runsThisWeek": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "restDays": {
             "type": "integer",
             "minimum": 0
           },
@@ -623,6 +656,8 @@
           "teamMax",
           "reserveMax",
           "streakWeeks",
+          "runsThisWeek",
+          "restDays",
           "totals",
           "essences",
           "foulees",
@@ -3504,6 +3539,112 @@
           "subscription_id",
           "event_time"
         ]
+      },
+      "StepsStatus": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "enabledAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "stepsPerXp": {
+            "type": "integer"
+          },
+          "today": {
+            "type": "object",
+            "properties": {
+              "steps": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "xp": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "xpCap": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "steps",
+              "xp",
+              "xpCap"
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "enabledAt",
+          "stepsPerXp",
+          "today"
+        ]
+      },
+      "UpdateStepsSettingsRequest": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
+      "StepsSyncResponse": {
+        "type": "object",
+        "properties": {
+          "xpGranted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "status": {
+            "$ref": "#/components/schemas/StepsStatus"
+          }
+        },
+        "required": [
+          "xpGranted",
+          "status"
+        ]
+      },
+      "StepsSyncRequest": {
+        "type": "object",
+        "properties": {
+          "hours": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StepHour"
+            },
+            "minItems": 1,
+            "maxItems": 48
+          }
+        },
+        "required": [
+          "hours"
+        ]
+      },
+      "StepHour": {
+        "type": "object",
+        "properties": {
+          "hourStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        "required": [
+          "hourStart",
+          "count"
+        ]
       }
     },
     "parameters": {}
@@ -4363,6 +4504,56 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SpeciesListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bestiary": {
+      "get": {
+        "operationId": "getBestiary",
+        "tags": [
+          "creatures"
+        ],
+        "summary": "Mon Bestiaire : espèces vues et capturées",
+        "description": "Calculé à partir des créatures possédées (et des formes précédentes des créatures évoluées) et de toutes les rencontres, quelle que soit leur issue.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Le Bestiaire.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BestiaryResponse"
                 }
               }
             }
@@ -8067,6 +8258,214 @@
           },
           "400": {
             "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/steps": {
+      "get": {
+        "operationId": "getStepsStatus",
+        "tags": [
+          "steps"
+        ],
+        "summary": "Mes pas du jour",
+        "description": "Activation, pas éligibles et XP accordée aujourd’hui (jour UTC).",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "État des pas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepsStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/steps/settings": {
+      "put": {
+        "operationId": "updateStepsSettings",
+        "tags": [
+          "steps"
+        ],
+        "summary": "Activer ou désactiver les pas",
+        "description": "Désactiver supprime les pas reçus ; l’XP déjà accordée reste acquise. Idempotent. Joueur sans starter → 409.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStepsSettingsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Nouvel état.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepsStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/steps/sync": {
+      "post": {
+        "operationId": "syncSteps",
+        "tags": [
+          "steps"
+        ],
+        "summary": "Envoyer les pas comptés par le téléphone",
+        "description": "Pas par heure, hors saisies manuelles. Les heures qui chevauchent une sortie ne comptent pas. L’XP va à la créature active, dans la limite du sous-plafond des pas et du plafond « Partout » du jour. Rejouable sans double crédit. Pas désactivés → 409 `STEPS_DISABLED` ; joueur sans starter → 409.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepsSyncRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "XP accordée et nouvel état.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepsSyncResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
             "content": {
               "application/json": {
                 "schema": {

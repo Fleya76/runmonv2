@@ -1,0 +1,14 @@
+# Premier lancement : inscription, starter, puis l'app tuée et relancée retrouve la
+# session (jeton dans SecureStore) sans repasser par la connexion ni l'onboarding.
+appId: com.example.runmon
+name: Inscription, starter et session restaurée
+---
+- runFlow: ../subflows/inscription-et-starter.yaml
+- stopApp
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: 'Courir : commencer une sortie'
+    timeout: 20000
+- assertNotVisible: 'Connexion'
+- assertNotVisible: 'Choisissez votre compagnon'

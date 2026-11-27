@@ -4,6 +4,8 @@ import {
   chestText,
   missionProgressText,
   missionRewardText,
+  openRunMissions,
+  runFirst,
   weeklyProgressText,
 } from './mission-text';
 
@@ -62,5 +64,30 @@ describe('missions de la semaine', () => {
     expect(chestText({ ...chest, completed: 2 })).toContain('Encore 1 mission');
     expect(chestText({ ...chest, completed: 3, ready: true })).toBe('Coffre prêt à ouvrir !');
     expect(chestText({ ...chest, ready: true, claimed: true })).toContain('Coffre ouvert');
+  });
+});
+
+describe('runFirst', () => {
+  it('place les quêtes de course en tête sans changer l’ordre du reste', () => {
+    const items = [
+      { id: 'a', kind: 'home' as const },
+      { id: 'b', kind: 'run' as const },
+      { id: 'c', kind: 'home' as const },
+      { id: 'd', kind: 'run' as const },
+    ];
+    expect(runFirst(items).map((item) => item.id)).toEqual(['b', 'd', 'a', 'c']);
+  });
+});
+
+describe('openRunMissions', () => {
+  it('compte les quêtes de course non terminées, du jour et de la semaine', () => {
+    const item = (kind: 'run' | 'home', completed: boolean) => ({ kind, completed });
+    expect(
+      openRunMissions({
+        items: [item('run', false), item('run', true), item('home', false)],
+        weekly: { items: [item('run', false), item('home', false)] },
+      }),
+    ).toBe(2);
+    expect(openRunMissions(undefined)).toBe(0);
   });
 });

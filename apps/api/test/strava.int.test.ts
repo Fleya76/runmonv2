@@ -270,6 +270,24 @@ describe('Import Strava', () => {
     expect(refreshed.expiresAt.getTime()).toBeGreaterThan(Date.now());
   });
 
+  it('répond 503 quand Strava refuse la synchronisation, et délie si le jeton est révoqué', async () => {
+    const ada = await player();
+    await connect(ada, (nextAthlete += 1));
+
+    // Application Strava suspendue (403 « Inactive »), panne… : la liaison reste.
+    strava.failNext = 403;
+    const refused = await ada.post('/api/v1/strava/sync');
+    expect(refused.status).toBe(503);
+    expect(errorCode(refused.body)).toBe('STRAVA_UNAVAILABLE');
+    expect((await status(ada)).connected).toBe(true);
+
+    strava.failNext = 401;
+    const revoked = await ada.post('/api/v1/strava/sync');
+    expect(revoked.status).toBe(409);
+    expect(errorCode(revoked.body)).toBe('STRAVA_NOT_CONNECTED');
+    expect((await status(ada)).connected).toBe(false);
+  });
+
   it('délie le compte à la demande, ou quand Strava confirme une révocation', async () => {
     const ada = await player('Ada');
     const eve = await player('Eve');

@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   type ActivityHistory,
   approximateUtcOffsetSeconds,
+  CLOCK_SKEW_MS,
   decideActivity,
+  isWithinAcceptedWindow,
   localHourAt,
   type TeamMember,
 } from './activity-outcome.js';
@@ -168,5 +170,29 @@ describe('heure locale', () => {
     expect(approximateUtcOffsetSeconds(-73.9)).toBe(-5 * 3600);
     expect(localHourAt(Date.UTC(2026, 10, 13, 21, 30), 3600)).toBe(22);
     expect(localHourAt(Date.UTC(2026, 10, 13, 2), -5 * 3600)).toBe(21);
+  });
+});
+
+describe('fenêtre de dates acceptée', () => {
+  const now = Date.UTC(2026, 10, 17, 12);
+  const span = (startedAt: number, durationMs = 30 * 60_000) => ({
+    startedAt,
+    endedAt: startedAt + durationMs,
+  });
+
+  it('accepte une sortie récente, jusqu’à 30 jours', () => {
+    expect(isWithinAcceptedWindow(span(now - 60 * 60_000), now)).toBe(true);
+    expect(isWithinAcceptedWindow(span(now - 30 * DAY_MS), now)).toBe(true);
+  });
+
+  it('refuse une sortie de plus de 30 jours (plafond quotidien contourné)', () => {
+    expect(isWithinAcceptedWindow(span(now - 30 * DAY_MS - 1), now)).toBe(false);
+    expect(isWithinAcceptedWindow(span(Date.UTC(2020, 0, 1)), now)).toBe(false);
+  });
+
+  it('tolère une horloge un peu en avance, pas une sortie datée dans le futur', () => {
+    expect(isWithinAcceptedWindow(span(now - 30 * 60_000 + CLOCK_SKEW_MS), now)).toBe(true);
+    expect(isWithinAcceptedWindow(span(now - 30 * 60_000 + CLOCK_SKEW_MS + 1), now)).toBe(false);
+    expect(isWithinAcceptedWindow(span(now + DAY_MS), now)).toBe(false);
   });
 });

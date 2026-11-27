@@ -1,30 +1,74 @@
 import type { LeagueProfile } from '@runmon/contracts';
-import { leagueDivision, RULES } from '@runmon/game-core';
+import { LEAGUE_DIVISIONS, leagueDivision, RULES } from '@runmon/game-core';
 import { useRouter } from 'expo-router';
-import { Swords } from 'lucide-react-native';
 import { View } from 'react-native';
 import { Banner } from '@/shared/components/banner';
+import { GameIcon } from '@/shared/components/game-icon';
+import { PixelFrame } from '@/shared/components/pixel-frame';
+import { ProgressBar } from '@/shared/components/progress-bar';
 import { QueryState } from '@/shared/components/query-state';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
 import { describeApiError } from '@/shared/lib/form-errors';
 import { formatNumber } from '@/shared/lib/format';
-import { useColors } from '@/shared/lib/theme';
 import { useDuels, useLeagueProfile, useStartDuel } from '../league-queries';
 import { duelSummary, rankedLeftText, revengeText } from '../league-text';
 
+/** Liseré du blason selon la division : du bronze au maître. */
+const DIVISION_RING = {
+  bronze: 'ember',
+  silver: 'stone',
+  gold: 'gold',
+  platinum: 'sky',
+  master: 'violet',
+} as const;
+
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <View className="bg-card border-border flex-1 gap-1 rounded-lg border p-3">
-      <Text className="text-lg font-bold">{value}</Text>
-      <Text variant="muted">{label}</Text>
-    </View>
+    <PixelFrame variant="panel" className="flex-1" contentClassName="items-center gap-0.5 p-2">
+      <Text variant="number" className="text-paper">
+        {value}
+      </Text>
+      <Text variant="micro">{label}</Text>
+    </PixelFrame>
+  );
+}
+
+/** Blason de division : cote, et chemin vers la division suivante. */
+function DivisionEmblem({ rating }: { rating: number }) {
+  const division = leagueDivision(rating);
+  const next = LEAGUE_DIVISIONS.find((item) => item.minRating > rating);
+  return (
+    <PixelFrame
+      variant="panel"
+      ring={DIVISION_RING[division.id]}
+      raised
+      accessible
+      accessibilityLabel={`Division ${division.name}, cote ${formatNumber(rating)}${next ? `, ${next.name} à ${formatNumber(next.minRating)}` : ''}`}
+      contentClassName="items-center gap-2 p-4"
+    >
+      <GameIcon name="sword" size={48} />
+      <Text variant="micro">Division</Text>
+      <Text variant="display">{division.name}</Text>
+      <Text variant="number" className="text-gold">{`${formatNumber(rating)} pts`}</Text>
+      {next ? (
+        <View className="w-full gap-1">
+          <ProgressBar
+            tone="reward"
+            value={(rating - division.minRating) / (next.minRating - division.minRating)}
+            label={`Vers la division ${next.name}`}
+          />
+          <Text variant="muted" className="text-center">
+            {`${next.name} à ${formatNumber(next.minRating)} pts`}
+          </Text>
+        </View>
+      ) : null}
+    </PixelFrame>
   );
 }
 
 function PlayDuel({ profile }: { profile: LeagueProfile }) {
   const router = useRouter();
-  const colors = useColors();
   const start = useStartDuel();
   const open = useDuels().data?.find((duel) => duel.role === 'attacker' && duel.result === null);
 
@@ -44,7 +88,7 @@ function PlayDuel({ profile }: { profile: LeagueProfile }) {
     <View className="gap-3">
       {start.error ? <Banner tone="error" message={describeApiError(start.error)} /> : null}
       <Button size="lg" pending={start.isPending} onPress={play}>
-        <Swords size={18} color={colors.primaryForeground} aria-hidden />
+        <GameIcon name="sword" size={24} />
         <Text>{open ? 'Reprendre le duel en cours' : 'Lancer un duel'}</Text>
       </Button>
       <Text variant="muted">{rankedLeftText(profile)}</Text>
@@ -69,11 +113,8 @@ export function LeaguePanel() {
   }
   return (
     <View className="gap-4">
+      <DivisionEmblem rating={data.rating} />
       <View className="flex-row gap-3">
-        <Stat
-          label={`Division ${leagueDivision(data.rating).name}`}
-          value={formatNumber(data.rating)}
-        />
         <Stat label="Victoires" value={formatNumber(data.wins)} />
         <Stat label="Défaites" value={formatNumber(data.losses)} />
       </View>
@@ -87,7 +128,12 @@ export function DuelHistory() {
   const { data } = useDuels();
   const revenge = useStartDuel();
   if (!data || data.length === 0) {
-    return <Text variant="muted">Aucun duel pour l’instant.</Text>;
+    return (
+      <PixelFrame variant="inset" contentClassName="items-center gap-2 p-6">
+        <GameIcon name="sword" size={36} />
+        <Text className="text-muted-foreground text-center">Aucun duel pour l’instant.</Text>
+      </PixelFrame>
+    );
   }
   const now = new Date();
   const takeRevenge = (duelId: string) =>
@@ -108,7 +154,7 @@ export function DuelHistory() {
         const battleId = duel.battleId;
         const revengeHint = revengeText(duel, now);
         return (
-          <View key={duel.id} className="bg-card border-border gap-2 rounded-xl border p-4">
+          <PixelFrame key={duel.id} variant="panel" contentClassName="gap-2 p-4">
             <Text>{duel.isRevenge ? `Revanche · ${duelSummary(duel)}` : duelSummary(duel)}</Text>
             {revengeHint ? (
               <>
@@ -124,7 +170,7 @@ export function DuelHistory() {
             ) : null}
             {battleId && duel.result !== null ? (
               <Button
-                variant="outline"
+                variant="secondary"
                 onPress={() =>
                   router.push({ pathname: '/battle/[battleId]', params: { battleId } })
                 }
@@ -132,7 +178,7 @@ export function DuelHistory() {
                 <Text>Revoir le combat</Text>
               </Button>
             ) : null}
-          </View>
+          </PixelFrame>
         );
       })}
     </View>

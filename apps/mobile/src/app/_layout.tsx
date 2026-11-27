@@ -5,19 +5,28 @@ import '../global.css';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/features/auth';
+import { registerRunLocationTask } from '@/features/run';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
+import { useGameFonts } from '@/shared/lib/fonts';
 import { queryClient } from '@/shared/lib/query-client';
 import { ThemeProvider, useColors } from '@/shared/lib/theme';
 import { useUpgradeRequired } from '@/shared/lib/upgrade-required';
 
+// Au chargement du bundle, avant tout rendu : le système peut livrer des positions
+// de sortie à l'application en arrière-plan.
+registerRunLocationTask();
+
 export default function RootLayout() {
+  const fontsReady = useGameFonts();
+  // Quelques millisecondes au démarrage : le fond du thème reste affiché.
+  if (!fontsReady) return <View className="bg-night-900 flex-1" />;
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <ThemeProvider>
-            <StatusBar style="auto" />
+            <StatusBar style="light" />
             <RootNavigator />
           </ThemeProvider>
         </AuthProvider>

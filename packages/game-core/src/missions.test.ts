@@ -45,6 +45,37 @@ describe('rerollMission', () => {
   });
 });
 
+describe('missions de pas (ADR 0028)', () => {
+  const days = Array.from({ length: 120 }, (_, i) => 20_000 + i);
+  const stepIds = MISSIONS.filter((mission) => mission.requiresSteps).map((mission) => mission.id);
+
+  it('ne sont jamais tirées ni proposées en remplacement sans les pas activés', () => {
+    for (const day of days) {
+      const ids = dailyMissions(player, day).map((mission) => mission.id);
+      expect(ids.filter((id) => stepIds.includes(id))).toEqual([]);
+      const next = rerollMission(player, day, 1, ids);
+      expect(stepIds).not.toContain(next?.id);
+    }
+  });
+
+  it('entrent dans le tirage une fois les pas activés, comme missions jouables partout', () => {
+    const drawn = days.flatMap((day) =>
+      dailyMissions(player, day, { stepsEnabled: true }).filter((mission) =>
+        stepIds.includes(mission.id),
+      ),
+    );
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(drawn.every((mission) => mission.kind === 'home')).toBe(true);
+  });
+
+  it('avancent avec les pas éligibles du jour', () => {
+    const mission = findMission('steps-5k');
+    if (!mission) throw new Error('mission absente');
+    expect(missionProgress(mission, { ...EMPTY_DAY_STATS, steps: 3_200 })).toBe(3_200);
+    expect(missionProgress(mission, { ...EMPTY_DAY_STATS, steps: 8_000 })).toBe(5_000);
+  });
+});
+
 describe('missionProgress', () => {
   it('suit la statistique du jour, bornée à la cible', () => {
     const mission = findMission('move-3k');

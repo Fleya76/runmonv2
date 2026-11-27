@@ -1,0 +1,59 @@
+/**
+ * Tâche GPS d'arrière-plan d'une sortie : elle reçoit les positions écran
+ * verrouillé ou application en fond (service de premier plan sur Android, mode
+ * « location » en arrière-plan sur iOS) et les ajoute à la session en cours.
+ *
+ * `TaskManager.defineTask` doit être appelé au chargement du bundle, hors de
+ * tout composant : `registerRunLocationTask` est appelé par la racine de l'app.
+ */
+import * as Location from 'expo-location';
+import * as TaskManager from 'expo-task-manager';
+import type { LocationSample } from './run-session';
+import { runTrackingStore } from './run-tracking-store';
+
+export const RUN_LOCATION_TASK = 'runmon-run-location';
+
+/** Un point toutes les 2 s (Android) ou tous les 5 m : précis sans saturer la batterie ni le tracé. */
+export const RUN_LOCATION_OPTIONS: Location.LocationTaskOptions = {
+  accuracy: Location.Accuracy.BestForNavigation,
+  timeInterval: 2_000,
+  distanceInterval: 5,
+  activityType: Location.ActivityType.Fitness,
+  // Une pause automatique d'iOS (feu rouge, arrêt) couperait la sortie sans la relancer.
+  pausesUpdatesAutomatically: false,
+  showsBackgroundLocationIndicator: true,
+  foregroundService: {
+    notificationTitle: 'Sortie en cours',
+    notificationBody: 'RunMon mesure votre distance.',
+    // Application tuée : pas de service orphelin qui consommerait la batterie.
+    killServiceOnDestroy: true,
+  },
+};
+
+interface LocationTaskData {
+  locations: LocationSample[];
+}
+
+let registered = false;
+
+export function registerRunLocationTask(): void {
+  if (registered) return;
+  registered = true;
+  TaskManager.defineTask<LocationTaskData>(RUN_LOCATION_TASK, async ({ data, error }) => {
+    if (error || !data) return;
+    const full = runTrackingStore.addLocations(data.locations);
+    // Tracé plein (plus de 10 h) : la sortie s'arrête d'elle-même.
+    if (full) await stopRunLocationUpdates();
+  });
+}
+
+/** Arrête la tâche si elle tourne (sans erreur si elle est déjà arrêtée). */
+export async function stopRunLocationUpdates(): Promise<void> {
+  try {
+    if (await Location.hasStartedLocationUpdatesAsync(RUN_LOCATION_TASK)) {
+      await Location.stopLocationUpdatesAsync(RUN_LOCATION_TASK);
+    }
+  } catch {
+    // Tâche inconnue du système (jamais démarrée) : rien à arrêter.
+  }
+}

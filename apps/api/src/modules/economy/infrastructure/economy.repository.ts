@@ -60,6 +60,20 @@ export class EconomyRepository {
     return (await db.ledgerEntry.count({ where: { playerId, key } })) > 0;
   }
 
+  /** Total d'une ressource enregistré sous des clés qui commencent par `prefix`. */
+  async sumByKeyPrefix(
+    playerId: string,
+    resource: LedgerResource,
+    prefix: string,
+    db: Db = this.prisma,
+  ): Promise<number> {
+    const total = await db.ledgerEntry.aggregate({
+      where: { playerId, resource, key: { startsWith: prefix } },
+      _sum: { amount: true },
+    });
+    return total._sum.amount ?? 0;
+  }
+
   /** Total d'une ressource enregistré depuis `since`. */
   async sumSince(
     playerId: string,

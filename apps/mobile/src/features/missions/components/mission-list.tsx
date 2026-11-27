@@ -1,12 +1,11 @@
 import type { Mission } from '@runmon/contracts';
 import { View } from 'react-native';
 import { Banner } from '@/shared/components/banner';
-import { ProgressBar } from '@/shared/components/progress-bar';
-import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
 import { describeApiError } from '@/shared/lib/form-errors';
-import { missionProgressText, missionRewardText } from '../mission-text';
+import { missionProgressText, runFirst } from '../mission-text';
 import { useClaimMission, useMissions, useRerollMission } from '../missions-queries';
+import { QuestScroll } from './quest-scroll';
 import { WeeklyMissions } from './weekly-missions';
 
 function MissionCard({
@@ -20,36 +19,32 @@ function MissionCard({
 }) {
   const claim = useClaimMission();
   const reroll = useRerollMission();
-  const error = claim.error ?? reroll.error;
   const ref = { day: mission.day, slot: mission.slot };
 
   return (
-    <View className="bg-card border-border gap-2 rounded-xl border p-4">
-      <Text className="font-medium">{mission.title}</Text>
-      <ProgressBar
-        value={mission.target > 0 ? mission.progress / mission.target : 0}
-        label={`Avancement : ${missionProgressText(mission)}`}
-      />
-      <View className="flex-row items-center justify-between gap-2">
-        <Text variant="muted">{missionProgressText(mission)}</Text>
-        <Text variant="muted">{missionRewardText(mission)}</Text>
-      </View>
-      {isToday ? null : <Text variant="muted">Mission d’hier : à réclamer aujourd’hui.</Text>}
-      {error ? <Banner tone="error" message={describeApiError(error)} /> : null}
-      {mission.claimed ? (
-        <Text className="text-success font-medium">Récompense reçue</Text>
-      ) : mission.completed ? (
-        <Button pending={claim.isPending} onPress={() => claim.mutate(ref)}>
-          <Text>Réclamer la récompense</Text>
-        </Button>
-      ) : canReroll ? (
-        <Button variant="ghost" pending={reroll.isPending} onPress={() => reroll.mutate(ref)}>
-          <Text>
-            {mission.kind === 'run' ? 'Remplacer par une mission sans sortie' : 'Remplacer'}
-          </Text>
-        </Button>
-      ) : null}
-    </View>
+    <QuestScroll
+      title={mission.title}
+      value={mission.target > 0 ? mission.progress / mission.target : 0}
+      progressText={missionProgressText(mission)}
+      reward={mission.reward}
+      completed={mission.completed}
+      claimed={mission.claimed}
+      note={isToday ? null : 'Mission d’hier : à réclamer aujourd’hui.'}
+      claim={{ onPress: () => claim.mutate(ref), pending: claim.isPending, error: claim.error }}
+      reroll={
+        canReroll
+          ? {
+              label:
+                mission.kind === 'run'
+                  ? 'Remplacer par une mission sans sortie'
+                  : 'Remplacer cette mission',
+              onPress: () => reroll.mutate(ref),
+              pending: reroll.isPending,
+              error: reroll.error,
+            }
+          : null
+      }
+    />
   );
 }
 
@@ -59,12 +54,17 @@ export function MissionList() {
   if (error) return <Banner tone="error" message={describeApiError(error)} />;
   if (!data || data.items.length === 0) return null;
   const today = data.items[0]?.day;
+  // Celles du jour d'abord (celles d'hier attendent seulement d'être réclamées), course en tête.
+  const missions = [
+    ...runFirst(data.items.filter((mission) => mission.day === today)),
+    ...data.items.filter((mission) => mission.day !== today),
+  ];
   return (
     <View className="gap-3">
-      <Text variant="large" role="heading">
-        Missions du jour
+      <Text variant="h4" role="heading">
+        Quêtes du jour
       </Text>
-      {data.items.map((mission) => (
+      {missions.map((mission) => (
         <MissionCard
           key={`${mission.day}-${mission.slot}`}
           mission={mission}

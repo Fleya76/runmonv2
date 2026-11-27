@@ -3,3 +3,4 @@ dist-check/
 expo-env.d.ts
 ios/
 android/
+e2e/output/

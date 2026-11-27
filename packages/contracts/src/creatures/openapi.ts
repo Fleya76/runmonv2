@@ -1,6 +1,7 @@
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { errorResponses, json, sessionSecurity as security } from '../common/openapi.js';
 import {
+  bestiaryResponseSchema,
   chooseStarterRequestSchema,
   creatureIdParamsSchema,
   creatureListResponseSchema,
@@ -28,6 +29,22 @@ export function registerCreaturePaths(registry: OpenAPIRegistry): void {
     security,
     responses: {
       200: { description: 'Toutes les espèces.', content: json(speciesListResponseSchema) },
+      ...errorResponses(401),
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/bestiary',
+    operationId: 'getBestiary',
+    tags: ['creatures'],
+    summary: 'Mon Bestiaire : espèces vues et capturées',
+    description:
+      'Calculé à partir des créatures possédées (et des formes précédentes des créatures ' +
+      'évoluées) et de toutes les rencontres, quelle que soit leur issue.',
+    security,
+    responses: {
+      200: { description: 'Le Bestiaire.', content: json(bestiaryResponseSchema) },
       ...errorResponses(401),
     },
   });

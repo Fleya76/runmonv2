@@ -14,7 +14,7 @@ Optimize for long-term maintainability and safe feature delivery, not merely imp
 - `packages/contracts` — **single source of truth** for API schemas (Zod) → `openapi.json` → typed client.
 - `packages/api-client` — typed client generated from `openapi.json`, plus `ApiError`/`unwrap`.
 - `packages/ui` — design tokens shared by web and mobile (colors, radii, typography, light/dark). Components are **not** shared, on purpose.
-- `docs/` — [architecture](docs/architecture.md), [conventions](docs/conventions.md), [API](docs/api.md), [operations](docs/operations.md), [decisions](docs/decisions/).
+- `docs/` — [architecture](docs/architecture.md), [conventions](docs/conventions.md), [API](docs/api.md), [operations](docs/operations.md), [decisions](docs/decisions/), [launch strategy](docs/strategie/strategie-de-lancement.md) (its § 6 product rules apply: no new game systems before the beta decision, never sell power).
 
 ## Commands
 
@@ -95,17 +95,18 @@ Before completion:
 
 ## UI and design system
 
-Stack (versions and rationale: [ADR 0007](docs/decisions/0007-ui-tailwind-shadcn-nativewind.md)):
+Stack (versions and rationale: [ADR 0007](docs/decisions/0007-ui-tailwind-shadcn-nativewind.md); mobile Pixel Art identity: [ADR 0027](docs/decisions/0027-identite-pixel-art-mobile.md), [art direction](docs/design/direction-artistique.md)):
 
-|            | Web (`apps/web`)                                        | Mobile (`apps/mobile`)                                                      |
-| ---------- | ------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Styling    | Tailwind CSS **v4** (CSS-first, `@tailwindcss/postcss`) | NativeWind **v4** stable + Tailwind CSS **3.4** (required by NativeWind v4) |
-| Components | shadcn/ui, copied into `src/shared/components/ui`       | React Native Reusables, copied into `src/shared/components/ui`              |
-| Icons      | `lucide-react`                                          | `lucide-react-native` (+ `react-native-svg`)                                |
-| Animation  | CSS / `tw-animate-css`                                  | Reanimated, only when CSS-like transitions are not enough                   |
-| Tokens     | `@runmon/ui/theme.css` (generated)                      | `tailwind.config.ts` + `ThemeProvider` (`vars()`)                           |
+|            | Web (`apps/web`)                                        | Mobile (`apps/mobile`)                                                                                    |
+| ---------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Styling    | Tailwind CSS **v4** (CSS-first, `@tailwindcss/postcss`) | NativeWind **v4** stable + Tailwind CSS **3.4** (required by NativeWind v4)                               |
+| Components | shadcn/ui, copied into `src/shared/components/ui`       | React Native Reusables, copied into `src/shared/components/ui`                                            |
+| Icons      | `lucide-react`                                          | Pixel icons `GameIcon` (grids in `src/shared/lib/pixel-art.ts`, SVG); `lucide-react-native` being removed |
+| Animation  | CSS / `tw-animate-css`                                  | Reanimated, only when CSS-like transitions are not enough                                                 |
+| Tokens     | `@runmon/ui/theme.css` (generated)                      | `tailwind.config.ts` + `ThemeProvider` (`vars()`), single `game` theme                                    |
 
 - **Do not unify Tailwind versions** across apps, and do not adopt NativeWind v5 until it is declared production-ready. Check peer dependencies before any styling upgrade, then run the web build and `bundle:check`.
+- **Mobile is a Pixel Art game**: single dark `game` theme, pixel palette `tokens.pixel` (`bg-night-800`, `text-ember-light`…), `PixelFrame` instead of rounded cards, sprites only at 64/128/192 dp (`CreatureAvatar`), new sprites via `pnpm --filter @runmon/mobile sprites`.
 - **Tokens live only in `packages/ui/src/tokens.ts`.** Semantic names (`background`, `foreground`, `primary`, `secondary`, `muted`, `accent`, `destructive`, `success`, `border`, `input`, `ring`, each with `-foreground` where relevant), light and dark. Never hard-code colors (`bg-[#…]`, `text-blue-600`) or repeat arbitrary values when a token or Tailwind scale step exists. Add a token there (contrast tests included) rather than in an app.
 - **Reuse before creating**: use an existing `ui/` component, then add one with the CLI, and only then write a new one. shadcn/RN Reusables components are project code: customize them to the design system (sizes, variants), keep them readable, don't wrap them in extra abstraction layers.
 - Shared, app-level composites (e.g. `TextField`) go in `src/shared/components`; feature-specific UI stays in the feature. Use explicit `cva` variants for components with several appearances or sizes; no catch-all prop soup.

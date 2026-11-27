@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { DayStats, WeekStats } from '@runmon/game-core';
+import { type DayStats, eligibleSteps, type WeekStats } from '@runmon/game-core';
 import { PrismaService } from '../../../common/database/prisma.service.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 
@@ -11,6 +11,15 @@ const DAY_MS = 24 * 3600 * 1000;
 @Injectable()
 export class MissionsRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** Date d'activation des pas (ADR 0028) ; `null` si désactivés. */
+  async stepsEnabledAt(playerId: string, db: Db = this.prisma): Promise<Date | null> {
+    const player = await db.player.findUnique({
+      where: { userId: playerId },
+      select: { stepsEnabledAt: true },
+    });
+    return player?.stepsEnabledAt ?? null;
+  }
 
   /** Crée les missions d'un jour si elles n'existent pas encore (sans écraser un remplacement). */
   async ensureDay(
@@ -73,37 +82,68 @@ export class MissionsRepository {
    */
   async dayStats(playerId: string, day: Date, db: Db = this.prisma): Promise<DayStats> {
     const window = { gte: day, lt: new Date(day.getTime() + DAY_MS) };
-    const [distance, battlesPlayed, battlesWon, duelsPlayed, duelsWon] = await Promise.all([
-      db.activity.aggregate({
-        where: { ownerId: playerId, status: 'accepted', startedAt: window },
-        _sum: { distanceM: true },
-      }),
-      db.battle.count({ where: { ownerId: playerId, status: 'finished', finishedAt: window } }),
-      db.battle.count({
-        where: {
-          ownerId: playerId,
-          status: 'finished',
-          finishedAt: window,
-          result: { in: ['won', 'captured', 'escaped'] },
-        },
-      }),
-      db.duel.count({ where: { attackerId: playerId, resolvedAt: window } }),
-      db.duel.count({ where: { attackerId: playerId, resolvedAt: window, result: 'won' } }),
-    ]);
+    const dayEnd = window.lt;
+    const [distance, battlesPlayed, battlesWon, duelsPlayed, duelsWon, hours, spans] =
+      await Promise.all([
+        db.activity.aggregate({
+          where: { ownerId: playerId, status: 'accepted', startedAt: window },
+          _sum: { distanceM: true },
+        }),
+        db.battle.count({ where: { ownerId: playerId, status: 'finished', finishedAt: window } }),
+        db.battle.count({
+          where: {
+            ownerId: playerId,
+            status: 'finished',
+            finishedAt: window,
+            result: { in: ['won', 'captured', 'escaped'] },
+          },
+        }),
+        db.duel.count({ where: { attackerId: playerId, resolvedAt: window } }),
+        db.duel.count({ where: { attackerId: playerId, resolvedAt: window, result: 'won' } }),
+        // Pas quotidiens (ADR 0028) : heures du jour, moins celles touchées par une sortie.
+        db.stepHour.findMany({
+          where: { playerId, hourStart: window },
+          select: { hourStart: true, count: true },
+        }),
+        db.activity.findMany({
+          where: {
+            ownerId: playerId,
+            status: 'accepted',
+            startedAt: { lt: dayEnd },
+            endedAt: { gt: day },
+          },
+          select: { startedAt: true, endedAt: true },
+        }),
+      ]);
     return {
       distanceM: distance._sum.distanceM ?? 0,
       battlesPlayed,
       battlesWon,
       duelsPlayed,
       duelsWon,
+      steps: eligibleSteps(
+        hours.map((hour) => ({ hourStartMs: hour.hourStart.getTime(), count: hour.count })),
+        spans.map((span) => ({
+          startedAt: span.startedAt.getTime(),
+          endedAt: span.endedAt.getTime(),
+        })),
+      ),
     };
   }
 
-  /** Ce que le joueur a fait depuis `since` (début de la semaine). */
-  async weekStats(playerId: string, since: Date, db: Db = this.prisma): Promise<WeekStats> {
+  /**
+   * Ce que le joueur a fait entre `since` (début de la semaine) et `until` (sa fin).
+   * La borne haute écarte une sortie datée dans le futur par le client.
+   */
+  async weekStats(
+    playerId: string,
+    since: Date,
+    until: Date,
+    db: Db = this.prisma,
+  ): Promise<WeekStats> {
     const [runs, duelsWon, battlesWon] = await Promise.all([
       db.activity.aggregate({
-        where: { ownerId: playerId, status: 'accepted', startedAt: { gte: since } },
+        where: { ownerId: playerId, status: 'accepted', startedAt: { gte: since, lt: until } },
         _sum: { distanceM: true },
         _count: { _all: true },
       }),
