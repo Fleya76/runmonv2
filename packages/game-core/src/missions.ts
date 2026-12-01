@@ -42,6 +42,38 @@ export interface MissionDefinition {
 export interface MissionDrawOptions {
   /** Pas activés avant le début du jour UTC tiré. */
   stepsEnabled?: boolean;
+  /**
+   * Distance habituelle d'une sortie (médiane des 4 semaines avant le jour), ou `null`
+   * sans historique suffisant : la mission de course se cale dessus (règles v6).
+   */
+  typicalRunM?: number | null;
+}
+
+const A = RULES.missions.adaptive;
+
+/**
+ * Missions de course à la mesure du joueur : cible entre 30 % et 120 % de sa sortie
+ * habituelle (1 km toujours permis). Sans historique, la plus courte. Si aucune ne
+ * convient, celle dont la cible est la plus proche.
+ */
+export function fittingRunMissions<T extends { target: number }>(
+  missions: readonly T[],
+  typicalM: number | null | undefined,
+): T[] {
+  const byTarget = [...missions].sort((a, b) => a.target - b.target);
+  if (typicalM === null || typicalM === undefined || typicalM <= 0) return byTarget.slice(0, 1);
+  const max = Math.max(1_000, typicalM * A.maxStretch);
+  const min = typicalM * A.minShare;
+  const fitting = byTarget.filter((mission) => mission.target <= max && mission.target >= min);
+  if (fitting.length > 0) return fitting;
+  const closest = byTarget.reduce<T | undefined>(
+    (best, mission) =>
+      !best || Math.abs(mission.target - typicalM) < Math.abs(best.target - typicalM)
+        ? mission
+        : best,
+    undefined,
+  );
+  return closest ? [closest] : [];
 }
 
 const R = RULES.missions.reward;
@@ -182,7 +214,10 @@ export function dailyMissions(
 ): MissionDefinition[] {
   const rng = createRng(seedFor(playerId, day));
   const run = pick(
-    MISSIONS.filter((mission) => mission.kind === 'run'),
+    fittingRunMissions(
+      MISSIONS.filter((mission) => mission.kind === 'run'),
+      options.typicalRunM,
+    ),
     rng.next(),
   );
   const chosen: MissionDefinition[] = run ? [run] : [];
@@ -307,10 +342,27 @@ export const WEEKLY_MISSIONS: readonly WeeklyMissionDefinition[] = [
  * toutes distinctes. Le coffre s'ouvre à 3 missions sur 4 : il reste accessible
  * sans sortir.
  */
-export function weeklyMissions(playerId: string, week: number): WeeklyMissionDefinition[] {
+export function weeklyMissions(
+  playerId: string,
+  week: number,
+  options: {
+    /**
+     * Distance hebdomadaire moyenne des 4 semaines précédentes, ou `null` sans sortie :
+     * les missions de distance au-delà de 130 % (10 km sans historique) ne sont pas tirées.
+     */
+    typicalWeekM?: number | null;
+  } = {},
+): WeeklyMissionDefinition[] {
   const rng = createRng(seedFor(`${playerId}:week`, week));
+  const limit =
+    options.typicalWeekM === null || options.typicalWeekM === undefined
+      ? A.weeklyDefaultLimitM
+      : options.typicalWeekM * A.weeklyStretch;
   const run = pick(
-    WEEKLY_MISSIONS.filter((mission) => mission.kind === 'run'),
+    WEEKLY_MISSIONS.filter(
+      (mission) =>
+        mission.kind === 'run' && (mission.metric !== 'distanceM' || mission.target <= limit),
+    ),
     rng.next(),
   );
   const chosen: WeeklyMissionDefinition[] = run ? [run] : [];

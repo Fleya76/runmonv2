@@ -161,6 +161,8 @@ describe('Jouer partout : Foulées, ligue de duels et missions', () => {
         result: null,
         ratingDelta: 0,
         opponentName: 'Eve',
+        // Chacun voit la créature active de l'autre (Eve a choisi Flamorce).
+        opponentCreature: { speciesId: 'flamorce', level: 1 },
         opponentRating: rating,
       });
       // Un duel en cours est renvoyé tel quel.
@@ -189,6 +191,8 @@ describe('Jouer partout : Foulées, ligue de duels et missions', () => {
       );
       expect(['won', 'lost']).toContain(done.result);
       const won = done.result === 'won';
+      // Le combat terminé annonce les gains réellement crédités à l'attaquant.
+      expect(done.rewards).toEqual({ foulees: won ? 20 : 5, xp: won ? 600 : 200 });
 
       const mine = duelListResponseSchema.parse(
         (await ada.client.get('/api/v1/league/duels').expect(200)).body,
@@ -210,10 +214,14 @@ describe('Jouer partout : Foulées, ligue de duels et missions', () => {
         opponentName: 'Ada',
         battleId: battle.id,
       });
+      // Le niveau d'Ada a pu monter avec l'XP du duel : seule l'espèce est fixe.
+      expect(theirs?.opponentCreature?.speciesId).toBe('aquajet');
       const replay = battleSchema.parse(
         (await eve.client.get(`/api/v1/battles/${battle.id}`).expect(200)).body,
       );
       expect(replay).toMatchObject({ perspective: 'defender', result: won ? 'lost' : 'won' });
+      // Le défenseur voit ses propres gains : quelques Foulées si sa défense a tenu.
+      expect(replay.rewards).toEqual({ foulees: won ? 0 : 5, xp: 0 });
 
       const adaLeague = leagueProfileSchema.parse(
         (await ada.client.get('/api/v1/league').expect(200)).body,

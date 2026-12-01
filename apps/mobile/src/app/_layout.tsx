@@ -77,7 +77,7 @@ function RootNavigator() {
       {/* L'écran affiché dépend de la session ; l'API reste seule juge des droits.
           `redirectTo` est indispensable : sans lui, expo-router 58 redirige vers la première route
           non protégée, qui est sa route « +not-found » (« Unmatched Route »). */}
-      <Stack.Protected guard={signedIn} redirectTo="/sign-in">
+      <Stack.Protected guard={signedIn} redirectTo="/welcome">
         <Stack.Screen name="(app)" />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn} redirectTo="/">

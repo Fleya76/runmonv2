@@ -1,6 +1,7 @@
 import type { Mission } from '@runmon/contracts';
 import { describe, expect, it } from 'vitest';
 import {
+  splitDailyMissions,
   chestText,
   missionProgressText,
   missionRewardText,
@@ -64,6 +65,21 @@ describe('missions de la semaine', () => {
     expect(chestText({ ...chest, completed: 2 })).toContain('Encore 1 mission');
     expect(chestText({ ...chest, completed: 3, ready: true })).toBe('Coffre prêt à ouvrir !');
     expect(chestText({ ...chest, ready: true, claimed: true })).toContain('Coffre ouvert');
+  });
+});
+
+describe('splitDailyMissions', () => {
+  const quest = (id: string, completed: boolean, claimed = false) => ({ id, completed, claimed });
+
+  it('montre les récompenses à prendre et la première quête à faire, replie le reste', () => {
+    const { shown, folded } = splitDailyMissions([
+      quest('a', false),
+      quest('b', true),
+      quest('c', false),
+      quest('d', true, true),
+    ]);
+    expect(shown.map((mission) => mission.id)).toEqual(['a', 'b']);
+    expect(folded.map((mission) => mission.id)).toEqual(['c', 'd']);
   });
 });
 

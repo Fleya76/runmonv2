@@ -1,6 +1,7 @@
 import { RULES } from '@runmon/game-core';
 import { z } from 'zod';
-import { elementTypeSchema } from '../creatures/schemas.js';
+import { nullable } from '../common/nullable.js';
+import { creaturePreviewSchema, elementTypeSchema } from '../creatures/schemas.js';
 
 export const CrewErrorCode = {
   NotFound: 'CREW_NOT_FOUND',
@@ -19,7 +20,31 @@ export const CrewErrorCode = {
   CannotExcludeSelf: 'CREW_CANNOT_EXCLUDE_SELF',
   /** Exclu de cette équipe récemment : il ne peut pas encore y revenir. */
   Excluded: 'CREW_EXCLUDED',
+  /** Aucune équipe pour ce code d'invitation (404). */
+  InviteNotFound: 'CREW_INVITE_NOT_FOUND',
 } as const;
+
+/**
+ * Alphabet des codes d'invitation (ADR 0034) : ni 0/O, 1/I/L, 5/S ni 8/B, que la
+ * police pixel du jeu confond. Identique à celui de la migration `crew_invite_code`.
+ */
+export const CREW_INVITE_ALPHABET = 'ACDEFGHJKMNPQRTUVWXYZ234679';
+export const CREW_INVITE_LENGTH = 6;
+
+/** Code tapé ou collé : espaces et casse ignorés. */
+export const crewInviteCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .transform((code) => code.replace(/\s+/g, ''))
+  .pipe(
+    z
+      .string()
+      .regex(
+        new RegExp(`^[${CREW_INVITE_ALPHABET}]{${CREW_INVITE_LENGTH}}$`),
+        `Un code d’invitation compte ${CREW_INVITE_LENGTH} caractères.`,
+      ),
+  );
 
 export const CREW_NAME_MIN = 3;
 export const CREW_NAME_MAX = 24;
@@ -56,6 +81,8 @@ export const crewMemberSchema = z
     /** Identifiant du joueur, pour le défier en duel amical. */
     playerId: z.uuid(),
     displayName: z.string(),
+    /** Créature active du membre, montrée à l'équipe ; `null` avant le choix du starter. */
+    activeCreature: nullable(creaturePreviewSchema),
     role: z.enum(['owner', 'member']),
     /** Dégâts au boss de la semaine. */
     raidPoints: z.number().int(),
@@ -79,7 +106,12 @@ export const crewRaidSchema = z
   .meta({ id: 'CrewRaid' });
 
 export const crewSchema = crewSummarySchema
-  .extend({ members: z.array(crewMemberSchema), raid: crewRaidSchema })
+  .extend({
+    /** Code à partager pour faire venir des coureurs (ADR 0034) ; visible des seuls membres. */
+    inviteCode: z.string(),
+    members: z.array(crewMemberSchema),
+    raid: crewRaidSchema,
+  })
   .meta({ id: 'Crew' });
 
 /** L'équipe du joueur ; `null` s'il n'en a pas. */
@@ -98,6 +130,7 @@ export const crewListResponseSchema = z
 
 export const crewIdParamsSchema = z.object({ crewId: z.uuid() });
 export const crewMemberParamsSchema = z.object({ playerId: z.uuid() });
+export const crewInviteParamsSchema = z.object({ code: crewInviteCodeSchema });
 
 export const CREW_MAX_MEMBERS = RULES.crew.maxMembers;
 

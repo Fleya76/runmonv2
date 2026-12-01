@@ -11,6 +11,7 @@ import {
   moveCreatureRequestSchema,
   playerSchema,
   speciesListResponseSchema,
+  updateAnalyticsConsentRequestSchema,
 } from './schemas.js';
 
 const ownership =
@@ -74,6 +75,23 @@ export function registerCreaturePaths(registry: OpenAPIRegistry): void {
     request: { body: { content: json(chooseStarterRequestSchema) } },
     responses: {
       201: { description: 'Starter créé.', content: json(creatureSchema) },
+      ...errorResponses(400, 401, 409),
+    },
+  });
+
+  registry.registerPath({
+    method: 'put',
+    path: '/api/v1/player/analytics',
+    operationId: 'updateAnalyticsConsent',
+    tags: ['player'],
+    summary: 'Accepter ou refuser la mesure de rétention',
+    description:
+      'Accepté : chaque jour d’ouverture de l’app est noté (jour UTC, rien d’autre). Refusé : ' +
+      'les jours déjà notés sont supprimés. Idempotent. Joueur sans starter → 409.',
+    security,
+    request: { body: { content: json(updateAnalyticsConsentRequestSchema) } },
+    responses: {
+      200: { description: 'Le profil à jour.', content: json(playerSchema) },
       ...errorResponses(400, 401, 409),
     },
   });

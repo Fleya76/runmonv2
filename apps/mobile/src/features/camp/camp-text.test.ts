@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { formatNumber } from '../../shared/lib/format';
 import {
+  isFirstVisit,
+  showImportInvite,
   campMessage,
   claimableCount,
   dayPhase,
+  homeXpText,
   nextRunPanel,
   restBonusPercent,
   type RunState,
@@ -18,6 +22,8 @@ const creature = (overrides: { canEvolve?: boolean; xpForNextLevel?: number } = 
 
 const runState = (overrides: Partial<Omit<RunState, 'totals'>> & { activities?: number } = {}) => ({
   streakWeeks: overrides.streakWeeks ?? 0,
+  restWeeks: overrides.restWeeks ?? 0,
+  restWeekUsed: overrides.restWeekUsed ?? false,
   runsThisWeek: overrides.runsThisWeek ?? 2,
   restDays: overrides.restDays ?? 0,
   totals: { activities: overrides.activities ?? 12 },
@@ -121,13 +127,12 @@ describe('restBonusPercent', () => {
 describe('nextRunPanel', () => {
   const base = { active: creature(), activeName: 'Flamorce', runMissions: 0 };
 
-  it('présente la première sortie', () => {
+  it('présente la première sortie sans bonus de repos, encore inconnu du joueur', () => {
     expect(nextRunPanel({ ...base, run: runState({ activities: 0, restDays: 2 }) })).toEqual({
       title: 'Votre première sortie',
       lines: [
         'Flamorce gagne 1 XP par mètre couru.',
         'Une créature sauvage peut vous suivre dès 1 km.',
-        'Bonus de repos : +30 % d’XP.',
       ],
     });
   });
@@ -169,6 +174,57 @@ describe('nextRunPanel', () => {
   });
 });
 
+describe('semaine de repos utilisée (ADR 0035)', () => {
+  it('annonce que la série a tenu', () => {
+    const run = runState({ streakWeeks: 4, restWeekUsed: true, runsThisWeek: 0 });
+    expect(campMessage({ ...calm, run }).text).toBe(
+      'Votre série de 4 semaines tient : semaine de repos utilisée.',
+    );
+  });
+});
+
+describe('homeXpText', () => {
+  it('dit ce qui est gagné, sans plafond à atteindre', () => {
+    expect(homeXpText(1200)).toBe(`${formatNumber(1200)} XP gagnés aujourd’hui sans courir.`);
+  });
+});
+
+describe('jour de repos (ADR 0035)', () => {
+  it('valorise le repos une fois la semaine validée', () => {
+    expect(campMessage({ ...calm, run: runState({ restDays: 2, runsThisWeek: 2 }) })).toEqual({
+      text: 'Flamorce récupère. Prochaine sortie : +30 % d’XP.',
+      hint: null,
+      target: null,
+    });
+  });
+});
+
+describe('arriéré de rencontres (ADR 0035)', () => {
+  it('compte jusqu’à 3, puis n’affiche plus de dette', () => {
+    expect(campMessage({ ...calm, drops: 3 }).text).toBe('3 créatures sauvages vous ont suivi !');
+    expect(campMessage({ ...calm, drops: 10 }).text).toBe(
+      'Des créatures sauvages vous attendent au camp, sans se presser.',
+    );
+  });
+});
+
+describe('semaine de repos en réserve (ADR 0035)', () => {
+  it('ne presse pas de courir quand la série est protégée', () => {
+    const protectedRun = runState({ streakWeeks: 5, restWeeks: 1, runsThisWeek: 0 });
+    expect(campMessage({ ...calm, run: protectedRun }).text).not.toContain('garder votre série');
+    const panel = nextRunPanel({
+      active: creature(),
+      activeName: 'Flamorce',
+      runMissions: 0,
+      run: protectedRun,
+    });
+    expect(panel.lines[0]).toBe(
+      'Série de 5 semaines protégée : une semaine de repos est en réserve.',
+    );
+    expect(streakLabel(protectedRun)).toBe('Série de 5 semaines, semaine de repos en réserve');
+  });
+});
+
 describe('streakLabel', () => {
   it('dit la série et ce qui manque cette semaine', () => {
     expect(streakLabel(runState({ streakWeeks: 1, runsThisWeek: 2 }))).toBe(
@@ -180,5 +236,21 @@ describe('streakLabel', () => {
     expect(streakLabel(runState({ runsThisWeek: 0 }))).toBe(
       'Aucune série en cours, 2 sorties à faire cette semaine',
     );
+  });
+});
+
+describe('isFirstVisit', () => {
+  it('vaut tant que le joueur n’a aucune sortie', () => {
+    expect(isFirstVisit({ totals: { activities: 0 } })).toBe(true);
+    expect(isFirstVisit({ totals: { activities: 1 } })).toBe(false);
+    expect(isFirstVisit(undefined)).toBe(false);
+  });
+});
+
+describe('showImportInvite', () => {
+  it('invite à importer tant qu’aucune sortie n’est enregistrée', () => {
+    expect(showImportInvite({ totals: { activities: 0 } })).toBe(true);
+    expect(showImportInvite({ totals: { activities: 1 } })).toBe(false);
+    expect(showImportInvite(undefined)).toBe(false);
   });
 });

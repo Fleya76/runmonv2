@@ -9,7 +9,7 @@
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import type { LocationSample } from './run-session';
-import { runTrackingStore } from './run-tracking-store';
+import { runTrackingStore } from './run-store';
 
 export const RUN_LOCATION_TASK = 'runmon-run-location';
 
@@ -41,10 +41,22 @@ export function registerRunLocationTask(): void {
   registered = true;
   TaskManager.defineTask<LocationTaskData>(RUN_LOCATION_TASK, async ({ data, error }) => {
     if (error || !data) return;
+    // Application relancée en fond par le système (iOS) : la sortie en cours est
+    // relue sur l'appareil plutôt que de perdre ces positions.
+    runTrackingStore.restore({ tracking: true });
     const full = runTrackingStore.addLocations(data.locations);
     // Tracé plein (plus de 10 h) : la sortie s'arrête d'elle-même.
     if (full) await stopRunLocationUpdates();
   });
+}
+
+/** La tâche GPS d'une sortie tourne-t-elle encore (écran rouvert pendant une sortie) ? */
+export async function isRunLocationActive(): Promise<boolean> {
+  try {
+    return await Location.hasStartedLocationUpdatesAsync(RUN_LOCATION_TASK);
+  } catch {
+    return false;
+  }
 }
 
 /** Arrête la tâche si elle tourne (sans erreur si elle est déjà arrêtée). */

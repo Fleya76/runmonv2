@@ -8,6 +8,8 @@ import {
   weatherSchema,
 } from '@runmon/contracts';
 import {
+  arenaFor,
+  type BattleArena,
   type BattleRun,
   BattleRuleError,
   battleCreature,
@@ -21,6 +23,7 @@ import { AppError } from '../../../common/errors/app-error.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { ActivitiesRepository } from '../../activities/index.js';
 import { CreaturesRepository, playerNotOnboarded, toCreatureState } from '../../creatures/index.js';
+import { EconomyService } from '../../economy/index.js';
 import {
   battleResult,
   type BattleSetup,
@@ -29,6 +32,7 @@ import {
   nextDeadline,
   playCommand,
   replay,
+  rewardKeyPrefix,
 } from '../domain/battle-session.js';
 import {
   type BattleRecord,
@@ -45,6 +49,10 @@ export interface BattleView {
    * combat de l'attaquant (ADR 0013). Absent : le propriétaire, camp `a`.
    */
   viewerSide?: 'a' | 'b';
+  /** Gains du joueur qui consulte, une fois le combat terminé (duel, assaut). */
+  rewards?: { foulees: number; xp: number } | null;
+  /** Décor d'une rencontre sauvage, tiré de la sortie du drop. */
+  arena?: BattleArena | null;
 }
 
 const battleNotFound = () => AppError.notFound(BattleErrorCode.NotFound, 'Combat introuvable.');
@@ -81,6 +89,7 @@ export class BattlesService {
     private readonly battles: BattlesRepository,
     private readonly drops: ActivitiesRepository,
     private readonly creatures: CreaturesRepository,
+    private readonly economy: EconomyService,
   ) {}
 
   /** Une feature (les sièges) déclare la suite de ses combats, sans dépendance circulaire. */
@@ -132,8 +141,8 @@ export class BattlesService {
    * Engage le combat contre la créature d'un drop (rencontre sauvage), ou
    * renvoie celui déjà engagé : un double appel ne crée pas deux combats.
    */
-  startForDrop(ownerId: string, dropId: string, now = new Date()): Promise<BattleView> {
-    return this.creatures.transaction(async (tx) => {
+  async startForDrop(ownerId: string, dropId: string, now = new Date()): Promise<BattleView> {
+    const started = await this.creatures.transaction(async (tx) => {
       if (!(await this.creatures.lockPlayer(tx, ownerId))) throw playerNotOnboarded();
       const drop = await this.drops.findDrop(ownerId, dropId, tx);
       if (!drop) throw dropNotFound();
@@ -170,10 +179,16 @@ export class BattlesService {
         now,
       );
     });
+    return this.withDetails(ownerId, started);
   }
 
   /** Un combat et son journal ; un combat abandonné est d'abord terminé en combat rapide. */
+  /** Combat du joueur (ou défendu par lui), avec ses gains s'il est terminé. */
   async get(ownerId: string, battleId: string, now = new Date()): Promise<BattleView> {
+    return this.withDetails(ownerId, await this.find(ownerId, battleId, now));
+  }
+
+  private async find(ownerId: string, battleId: string, now: Date): Promise<BattleView> {
     const record = await this.battles.findOwned(ownerId, battleId);
     if (!record) {
       // Le défenseur d'un siège ou d'un duel peut revoir le combat, une fois terminé seulement.
@@ -194,13 +209,13 @@ export class BattlesService {
    * Joue l'action du joueur (specs 4.5). `step` rend l'appel idempotent : une
    * action déjà jouée (réseau coupé, double appui) est ignorée.
    */
-  play(
+  async play(
     ownerId: string,
     battleId: string,
     request: BattleTurnRequest,
     now = new Date(),
   ): Promise<BattleView> {
-    return this.creatures.transaction(async (tx) => {
+    const played = await this.creatures.transaction(async (tx) => {
       if (!(await this.creatures.lockPlayer(tx, ownerId))) throw battleNotFound();
       const found = await this.battles.findOwned(ownerId, battleId, tx);
       if (!found) throw battleNotFound();
@@ -230,6 +245,24 @@ export class BattlesService {
       }
       return this.persist(tx, ownerId, record, setup, played.turns, played.state, now);
     });
+    // Lus après la transaction : les gains crédités par la fin du combat y sont validés.
+    return this.withDetails(ownerId, played);
+  }
+
+  /**
+   * Ajoute ce que le combat seul ne dit pas : le décor d'une rencontre (sortie du
+   * drop) et, combat terminé, les gains réellement crédités au joueur qui consulte.
+   */
+  private async withDetails(viewerId: string, battle: BattleView): Promise<BattleView> {
+    const { record } = battle;
+    const prefix = rewardKeyPrefix(record);
+    const [rewards, run] = await Promise.all([
+      record.status === 'finished' && prefix
+        ? this.economy.gainsByKeyPrefix(viewerId, prefix)
+        : null,
+      record.dropId ? this.drops.dropTerrain(viewerId, record.dropId) : null,
+    ]);
+    return { ...battle, rewards, arena: run ? arenaFor(run) : null };
   }
 
   private async settleIfExpired(

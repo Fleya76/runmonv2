@@ -20,6 +20,8 @@ const testEnv: Record<string, string> = {
   PUSH_TRANSPORT: 'memory',
   // Les tests lancent l'envoi des notifications eux-mêmes (PushDispatcher.dispatch).
   PUSH_DISPATCH_INTERVAL_MS: '0',
+  // Les tests lancent le tour des rappels eux-mêmes (RemindersScheduler.run).
+  REMINDER_INTERVAL_MS: '0',
   // Faux Strava en mémoire ; les tests lancent l'import eux-mêmes (StravaImporter.run).
   API_PUBLIC_URL: 'http://api.test',
   STRAVA_CLIENT_ID: '4242',

@@ -186,9 +186,13 @@ export class ActivitiesRepository {
     const dayStart = new Date(Math.floor(span.startedAt / DAY_MS) * DAY_MS);
     const dayEnd = new Date(dayStart.getTime() + DAY_MS);
 
-    const [sameDay, overlapping, recent, pace] = await Promise.all([
+    const [sameDay, imported, overlapping, recent, pace, earlier] = await Promise.all([
       tx.activity.aggregate({
         where: { ...accepted, startedAt: { gte: dayStart, lt: dayEnd } },
+        _sum: { creditedXp: true },
+      }),
+      tx.activity.aggregate({
+        where: { ...accepted, source: 'gpx', startedAt: { gte: dayStart, lt: dayEnd } },
         _sum: { creditedXp: true },
       }),
       tx.activity.findMany({
@@ -222,16 +226,19 @@ export class ActivitiesRepository {
         _sum: { durationS: true, distanceM: true },
         _count: { _all: true },
       }),
+      tx.activity.findFirst({ where: accepted, select: { id: true } }),
     ]);
 
     const paceDistance = pace._sum.distanceM ?? 0;
     return {
       creditedSameDayM: sameDay._sum.creditedXp ?? 0,
+      importedSameDayM: imported._sum.creditedXp ?? 0,
       overlapping: overlapping.map((a) => ({
         startedAt: a.startedAt.getTime(),
         endedAt: a.endedAt.getTime(),
       })),
       recentStarts: recent.map((a) => a.startedAt.getTime()),
+      firstAcceptedRun: earlier === null,
       usualPaceSPerKm:
         pace._count._all >= USUAL_PACE_MIN_ACTIVITIES && paceDistance > 0
           ? (pace._sum.durationS ?? 0) / (paceDistance / 1000)
@@ -321,6 +328,15 @@ export class ActivitiesRepository {
 
   findDrop(ownerId: string, id: string, db: Db = this.prisma) {
     return db.drop.findFirst({ where: { id, ownerId }, include: dropInclude });
+  }
+
+  /** Milieux et dénivelé de la sortie d'un drop (décor du combat) ; `null` si introuvable. */
+  async dropTerrain(ownerId: string, dropId: string, db: Db = this.prisma) {
+    const drop = await db.drop.findFirst({
+      where: { id: dropId, ownerId },
+      select: { activity: { select: { terrain: true, elevationGainM: true } } },
+    });
+    return drop?.activity ?? null;
   }
 
   /** Météo enregistrée de la sortie d'un drop (JSON brut, à valider par l'appelant). */

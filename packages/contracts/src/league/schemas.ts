@@ -1,5 +1,7 @@
 import { LEAGUE_DIVISION_IDS, RULES } from '@runmon/game-core';
 import { z } from 'zod';
+import { nullable } from '../common/nullable.js';
+import { creaturePreviewSchema } from '../creatures/schemas.js';
 import { aiProfileSchema } from '../territories/schemas.js';
 
 export const LeagueErrorCode = {
@@ -77,6 +79,8 @@ export const duelSchema = z
     /** Points de classement gagnés ou perdus par le joueur. */
     ratingDelta: z.number().int(),
     opponentName: z.string(),
+    /** Créature active de l'adversaire ; `null` s'il n'en a pas. */
+    opponentCreature: nullable(creaturePreviewSchema),
     opponentRating: z.number().int(),
     /** Combat du duel : à jouer pour l'attaquant, à revoir une fois terminé pour le défenseur. */
     battleId: z.uuid().nullable(),

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_RUN_METRICS } from './activity/run-context.js';
 import { creatureLevel } from './creature.js';
-import { eloDelta, eloExpected, leagueCreature, leagueDivision } from './league.js';
+import {
+  eloDelta,
+  eloExpected,
+  leagueBattleCreature,
+  leagueCreature,
+  leagueDivision,
+} from './league.js';
 
 describe('leagueCreature', () => {
   it('ramène toute créature au niveau 40, sans toucher au reste', () => {
@@ -38,5 +44,44 @@ describe('classement Elo', () => {
     expect(leagueDivision(1000).id).toBe('bronze');
     expect(leagueDivision(1100).id).toBe('silver');
     expect(leagueDivision(1700).id).toBe('master');
+  });
+});
+
+describe('leagueBattleCreature (règles v6)', () => {
+  const state = (
+    speciesId: string,
+    xp: number,
+    trainingPoints = { hp: 0, atk: 0, spd: 0, def: 0 },
+  ) => ({
+    speciesId,
+    xp,
+    trainingPoints,
+    metrics: EMPTY_RUN_METRICS,
+  });
+  const total = (stats: { hp: number; atk: number; spd: number; def: number }) =>
+    stats.hp + stats.atk + stats.spd + stats.def;
+
+  it('ne donne aucun avantage au stade d’évolution ni aux km courus', () => {
+    // Débutant : forme de base, sans entraînement. Marathonien : stade final, très entraîné.
+    const beginner = leagueBattleCreature('a', state('flamorce', 0));
+    const veteran = leagueBattleCreature(
+      'b',
+      state('salamagma', 5_000_000, { hp: 40, atk: 40, spd: 40, def: 40 }),
+    );
+    // Même total, à l’arrondi de chaque stat près.
+    expect(Math.abs(total(beginner.stats) - total(veteran.stats))).toBeLessThanOrEqual(2);
+    expect(beginner.level).toBe(40);
+    expect(beginner.moves).toEqual(veteran.moves);
+    expect(beginner.moves).toHaveLength(4);
+  });
+
+  it('garde le profil d’entraînement de la créature, sur un budget fixe', () => {
+    const sprinter = leagueBattleCreature(
+      'a',
+      state('flamorce', 0, { hp: 0, atk: 0, spd: 30, def: 0 }),
+    );
+    const plain = leagueBattleCreature('b', state('flamorce', 0));
+    expect(sprinter.stats.spd).toBeGreaterThan(plain.stats.spd);
+    expect(Math.abs(total(sprinter.stats) - total(plain.stats))).toBeLessThanOrEqual(2);
   });
 });

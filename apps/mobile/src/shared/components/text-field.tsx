@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { Text, type TextInputProps, View } from 'react-native';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
@@ -7,6 +8,8 @@ interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   label: string;
   error?: string | undefined;
   hint?: string;
+  /** Pour passer au champ suivant depuis le clavier (`setFocus` de React Hook Form). */
+  ref?: ComponentProps<typeof Input>['ref'];
 }
 
 export function TextField({ label, error, hint, multiline, className, ...props }: TextFieldProps) {

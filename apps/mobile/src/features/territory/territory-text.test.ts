@@ -1,6 +1,12 @@
 import type { Assault } from '@runmon/contracts';
 import { describe, expect, it } from 'vitest';
-import { assaultBlocker, assaultSummary, garrisonText, rentText } from './territory-text';
+import {
+  assaultBlocker,
+  assaultSummary,
+  garrisonText,
+  mapNotice,
+  rentText,
+} from './territory-text';
 
 const cell = { zoneId: 'z', shielded: false, defended: true, garrison: 70 };
 
@@ -60,6 +66,27 @@ describe('assaultSummary', () => {
     );
     expect(assaultSummary({ ...assault, role: 'defender', result: 'won', damage: 0 })).toBe(
       'Assaut repoussé par votre défenseur.',
+    );
+  });
+});
+
+describe('mapNotice', () => {
+  const calm = { zoomedOut: false, error: false, truncated: false, empty: false };
+
+  it('ne dit rien quand des zones sont affichées', () => {
+    expect(mapNotice(calm)).toBeNull();
+  });
+
+  it('explique comment prendre une zone sur une carte vide', () => {
+    expect(mapNotice({ ...calm, empty: true })).toContain('courez au moins 150 m');
+  });
+
+  it('fait passer le zoom et les erreurs avant la carte vide', () => {
+    expect(mapNotice({ ...calm, zoomedOut: true, empty: true })).toBe(
+      'Zoomez pour voir les territoires.',
+    );
+    expect(mapNotice({ ...calm, error: true, empty: true })).toBe(
+      'Territoires indisponibles pour le moment.',
     );
   });
 });

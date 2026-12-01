@@ -57,7 +57,7 @@ export function toBattleDto(battleView: BattleView): Battle {
   };
 }
 
-function ownerBattleDto({ record, run }: BattleView): Battle {
+function ownerBattleDto({ record, run, rewards, arena }: BattleView): Battle {
   const { state } = run;
   const active = record.status === 'active';
   return {
@@ -79,5 +79,7 @@ function ownerBattleDto({ record, run }: BattleView): Battle {
     expiresAt: record.expiresAt?.toISOString() ?? null,
     createdAt: record.createdAt.toISOString(),
     finishedAt: record.finishedAt?.toISOString() ?? null,
+    rewards: rewards ?? null,
+    arena: arena ?? null,
   };
 }

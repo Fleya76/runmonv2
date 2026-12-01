@@ -12,14 +12,27 @@ export const PASSWORD_MIN_LENGTH = 12;
 export const PASSWORD_MAX_LENGTH = 128;
 
 /** Adresse normalisée (espaces retirés, minuscules) : l'unicité est garantie en base. */
-export const emailSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
+export const emailSchema = z
+  .string()
+  .trim()
+  .min(1, 'Saisissez votre adresse e-mail.')
+  .toLowerCase()
+  .pipe(
+    z
+      .email('Saisissez une adresse e-mail valide, par exemple nom@exemple.fr.')
+      .max(254, 'Au plus 254 caractères.'),
+  );
 
 export const newPasswordSchema = z
   .string()
   .min(PASSWORD_MIN_LENGTH, `Au moins ${PASSWORD_MIN_LENGTH} caractères.`)
   .max(PASSWORD_MAX_LENGTH, `Au plus ${PASSWORD_MAX_LENGTH} caractères.`);
 
-export const displayNameSchema = z.string().trim().min(1).max(80);
+export const displayNameSchema = z
+  .string()
+  .trim()
+  .min(1, 'Choisissez un nom affiché.')
+  .max(80, 'Au plus 80 caractères.');
 
 /**
  * Le web reçoit un cookie httpOnly (le jeton n'est jamais lisible en JS).
@@ -41,7 +54,10 @@ export const loginRequestSchema = z
     email: emailSchema,
     // Pas de règle de longueur minimale ici : un mot de passe trop court est
     // simplement incorrect, sans révéler la politique appliquée au compte.
-    password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+    password: z
+      .string()
+      .min(1, 'Saisissez votre mot de passe.')
+      .max(PASSWORD_MAX_LENGTH, `Au plus ${PASSWORD_MAX_LENGTH} caractères.`),
     transport: sessionTransportSchema,
   })
   .meta({ id: 'LoginRequest' });

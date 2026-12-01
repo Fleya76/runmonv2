@@ -7,14 +7,36 @@ import {
 } from '@nestjs/common';
 import { PushSender, type PushMessage } from '../../../common/push/push-sender.js';
 import { ENV, type Env } from '../../../config/env.js';
-import { NotificationsRepository } from '../infrastructure/notifications.repository.js';
+import {
+  CONFLICT_DAILY_CAP,
+  CONFLICT_KINDS,
+  conflictDigest,
+  isConflictKind,
+  isQuietHour,
+  NIGHT_HELD_KINDS,
+} from '../domain/quiet-hours.js';
+import {
+  type ClaimedNotification,
+  NotificationsRepository,
+} from '../infrastructure/notifications.repository.js';
 
 const BATCH = 100;
 /** Au-delà, une notification réservée par un envoi interrompu est reprise. */
 const STALE_MS = 5 * 60 * 1000;
 /** Après autant d'envois ratés (service injoignable), on abandonne. */
 export const MAX_ATTEMPTS = 5;
-const RETENTION_MS = 30 * 24 * 3600 * 1000;
+const DAY_MS = 24 * 3600 * 1000;
+const RETENTION_MS = 30 * DAY_MS;
+
+/** Ce qui part en un message : une notification, ou un résumé de plusieurs alertes de conflit. */
+interface OutgoingGroup {
+  playerId: string;
+  ids: string[];
+  kind: string;
+  title: string;
+  body: string;
+  url: string | null;
+}
 
 export interface DispatchReport {
   sent: number;
@@ -74,28 +96,32 @@ export class PushDispatcher implements OnApplicationBootstrap, OnApplicationShut
   private async dispatchBatch(now: Date): Promise<DispatchReport> {
     const report: DispatchReport = { sent: 0, skipped: 0, retried: 0, failed: 0 };
     await this.notifications.purge(new Date(now.getTime() - RETENTION_MS));
-    const claimed = await this.notifications.claim(now, new Date(now.getTime() - STALE_MS), BATCH);
+    // Heures calmes (ADR 0035) : conflits et nouvelles d'équipe restent en file jusqu'au matin.
+    const held = isQuietHour(now) ? NIGHT_HELD_KINDS : [];
+    const claimed = await this.notifications.claim(
+      now,
+      new Date(now.getTime() - STALE_MS),
+      BATCH,
+      held,
+    );
     if (claimed.length === 0) return report;
 
-    const devices = await this.notifications.devicesOf([
-      ...new Set(claimed.map((n) => n.playerId)),
-    ]);
-    const messages: { notificationId: string; message: PushMessage }[] = [];
+    const groups = await this.groupConflicts(claimed, now);
+    if (groups.length === 0) return report;
+    const devices = await this.notifications.devicesOf([...new Set(groups.map((g) => g.playerId))]);
+    const messages: { notificationIds: string[]; message: PushMessage }[] = [];
     const noDevice: string[] = [];
-    for (const notification of claimed) {
-      const tokens = devices.filter((device) => device.playerId === notification.playerId);
-      if (tokens.length === 0) noDevice.push(notification.id);
+    for (const group of groups) {
+      const tokens = devices.filter((device) => device.playerId === group.playerId);
+      if (tokens.length === 0) noDevice.push(...group.ids);
       for (const { token } of tokens) {
         messages.push({
-          notificationId: notification.id,
+          notificationIds: group.ids,
           message: {
             to: token,
-            title: notification.title,
-            body: notification.body,
-            data: {
-              kind: notification.kind,
-              ...(notification.url ? { url: notification.url } : {}),
-            },
+            title: group.title,
+            body: group.body,
+            data: { kind: group.kind, ...(group.url ? { url: group.url } : {}) },
           },
         });
       }
@@ -104,7 +130,7 @@ export class PushDispatcher implements OnApplicationBootstrap, OnApplicationShut
     report.skipped += noDevice.length;
     if (messages.length === 0) return report;
 
-    const withDevices = [...new Set(messages.map((m) => m.notificationId))];
+    const withDevices = [...new Set(messages.flatMap((m) => m.notificationIds))];
     let tickets;
     try {
       tickets = await this.sender.send(messages.map((m) => m.message));
@@ -127,18 +153,18 @@ export class PushDispatcher implements OnApplicationBootstrap, OnApplicationShut
       return report;
     }
 
-    // Une notification est envoyée si au moins un appareil l'a acceptée.
+    // Une notification est envoyée si au moins un appareil a accepté son message.
     const delivered = new Set<string>();
     const errors = new Map<string, string>();
     const gone: string[] = [];
-    for (const [index, { notificationId, message }] of messages.entries()) {
+    for (const [index, { notificationIds, message }] of messages.entries()) {
       const ticket = tickets[index];
       if (!ticket) continue;
-      if (ticket.ok) delivered.add(notificationId);
-      else {
-        errors.set(notificationId, ticket.error);
-        if (ticket.deviceGone) gone.push(message.to);
+      for (const id of notificationIds) {
+        if (ticket.ok) delivered.add(id);
+        else errors.set(id, ticket.error);
       }
+      if (!ticket.ok && ticket.deviceGone) gone.push(message.to);
     }
     await this.notifications.removeTokens(gone);
     const sent = withDevices.filter((id) => delivered.has(id));
@@ -151,5 +177,60 @@ export class PushDispatcher implements OnApplicationBootstrap, OnApplicationShut
     report.sent += sent.length;
     report.failed += failed.length;
     return report;
+  }
+
+  /**
+   * Un message par notification, sauf pour les alertes de conflit (ADR 0035) :
+   * plusieurs en attente pour un joueur partent en un seul résumé, et celles d'un
+   * joueur qui en a déjà reçu `CONFLICT_DAILY_CAP` en 24 h retournent en file.
+   */
+  private async groupConflicts(
+    claimed: readonly ClaimedNotification[],
+    now: Date,
+  ): Promise<OutgoingGroup[]> {
+    const conflicts = claimed.filter((n) => isConflictKind(n.kind));
+    const sentToday = await this.notifications.sentSinceByPlayer(
+      [...new Set(conflicts.map((n) => n.playerId))],
+      CONFLICT_KINDS,
+      new Date(now.getTime() - DAY_MS),
+    );
+    const capped = conflicts.filter((n) => (sentToday.get(n.playerId) ?? 0) >= CONFLICT_DAILY_CAP);
+    await this.notifications.release(capped.map((n) => n.id));
+
+    const groups: OutgoingGroup[] = claimed
+      .filter((n) => !isConflictKind(n.kind))
+      .map((n) => ({
+        playerId: n.playerId,
+        ids: [n.id],
+        kind: n.kind,
+        title: n.title,
+        body: n.body,
+        url: n.url,
+      }));
+    const byPlayer = new Map<string, ClaimedNotification[]>();
+    for (const notification of conflicts) {
+      if (capped.includes(notification)) continue;
+      byPlayer.set(notification.playerId, [
+        ...(byPlayer.get(notification.playerId) ?? []),
+        notification,
+      ]);
+    }
+    for (const [playerId, items] of byPlayer) {
+      const [only] = items;
+      if (items.length === 1 && only) {
+        groups.push({
+          playerId,
+          ids: [only.id],
+          kind: only.kind,
+          title: only.title,
+          body: only.body,
+          url: only.url,
+        });
+        continue;
+      }
+      const digest = conflictDigest(items.map((n) => n.kind).filter(isConflictKind));
+      groups.push({ playerId, ids: items.map((n) => n.id), kind: 'conflict-digest', ...digest });
+    }
+    return groups;
   }
 }

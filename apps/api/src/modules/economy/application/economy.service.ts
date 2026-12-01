@@ -70,6 +70,22 @@ export class EconomyService {
     return amount;
   }
 
+  /**
+   * Foulées et XP « Partout » réellement créditées sous des clés qui commencent
+   * par `prefix` (ex. `duel:<id>:`) : les gains d'une opération, plafonds compris.
+   */
+  async gainsByKeyPrefix(
+    playerId: string,
+    prefix: string,
+    db?: Prisma.TransactionClient,
+  ): Promise<{ foulees: number; xp: number }> {
+    const [foulees, xp] = await Promise.all([
+      this.economy.sumByKeyPrefix(playerId, 'foulees', prefix, db),
+      this.economy.sumByKeyPrefix(playerId, 'home_xp', prefix, db),
+    ]);
+    return { foulees, xp };
+  }
+
   /** XP « Partout » accordée sous des clés qui commencent par `prefix` (ex. `steps:<jour>:`). */
   homeXpByKeyPrefix(
     playerId: string,

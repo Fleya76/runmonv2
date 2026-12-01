@@ -37,8 +37,13 @@ export default function AppLayout() {
         <Stack.Screen name="creature/[creatureId]" options={{ title: 'Créature' }} />
         <Stack.Screen name="species/[speciesId]" options={{ title: 'Bestiaire' }} />
         <Stack.Screen name="battle/[battleId]" options={{ title: 'Combat' }} />
+        <Stack.Screen
+          name="battle-guide/[battleId]"
+          options={{ title: 'Aide et journal', presentation: 'modal' }}
+        />
         <Stack.Screen name="zones" options={{ title: 'Mes zones' }} />
         <Stack.Screen name="crew" options={{ title: 'Mon équipe' }} />
+        <Stack.Screen name="join-crew" options={{ title: 'Invitation' }} />
         <Stack.Screen name="profile" options={{ title: 'Profil' }} />
         <Stack.Screen name="activities" options={{ title: 'Mes sorties' }} />
         <Stack.Screen name="strava" options={{ headerShown: false }} />

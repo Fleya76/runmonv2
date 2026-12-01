@@ -86,8 +86,14 @@ export class MissionsService {
     day: Date,
     db: Prisma.TransactionClient,
   ): Promise<MissionDrawOptions> {
-    const enabledAt = await this.missions.stepsEnabledAt(playerId, db);
-    return { stepsEnabled: enabledAt !== null && enabledAt.getTime() <= day.getTime() };
+    const [enabledAt, typicalRunM] = await Promise.all([
+      this.missions.stepsEnabledAt(playerId, db),
+      this.missions.typicalRunM(playerId, day, db),
+    ]);
+    return {
+      stepsEnabled: enabledAt !== null && enabledAt.getTime() <= day.getTime(),
+      typicalRunM,
+    };
   }
 
   /** Jours dont les missions sont encore réclamables, du plus récent au plus ancien. */
@@ -167,9 +173,13 @@ export class MissionsService {
     const week = weekIndex(now.getTime());
     const weekStart = new Date(MONDAY_EPOCH_MS + week * WEEK_MS);
     const weekEnd = new Date(weekStart.getTime() + WEEK_MS);
-    const stats = await this.missions.weekStats(playerId, weekStart, weekEnd, db);
+    const [stats, typicalWeekM] = await Promise.all([
+      this.missions.weekStats(playerId, weekStart, weekEnd, db),
+      // Historique d'avant la semaine : les missions ne changent pas en cours de semaine.
+      this.missions.typicalWeekM(playerId, weekStart, db),
+    ]);
     const items = [];
-    for (const [slot, definition] of weeklyMissions(playerId, week).entries()) {
+    for (const [slot, definition] of weeklyMissions(playerId, week, { typicalWeekM }).entries()) {
       const progress = weeklyProgress(definition, stats);
       items.push({
         slot,

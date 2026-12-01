@@ -1,5 +1,5 @@
 import type { Battle, BattleEventDto, BattleSide } from '@runmon/contracts';
-import { findMove, findSpecies, STATUS_RULES } from '@runmon/game-core';
+import { findMove, findSpecies, STATUS_RULES, typeMultiplier } from '@runmon/game-core';
 
 const STAT_SHORT = { atk: 'ATQ', def: 'DEF', spd: 'VIT' } as const;
 
@@ -80,6 +80,39 @@ export function describeEvent(battle: Battle, event: BattleEventDto): string | n
     case 'end':
       return null;
   }
+}
+
+/** Phrases de tout le combat, tour par tour (journal consultable). */
+export function journalTurns(battle: Battle): { turn: number; lines: string[] }[] {
+  const turns: { turn: number; lines: string[] }[] = [];
+  for (const event of battle.events) {
+    const line = describeEvent(battle, event);
+    if (line === null) continue;
+    const current = turns.at(-1);
+    if (current && current.turn === event.turn) current.lines.push(line);
+    else turns.push({ turn: event.turn, lines: [line] });
+  }
+  return turns;
+}
+
+/** Efficacité d'une capacité contre l'adversaire actif. */
+export type Matchup = 'strong' | 'weak' | 'neutral';
+
+/**
+ * Efficacité d'une capacité offensive de la créature active du joueur contre
+ * l'adversaire actif ; `null` pour une capacité de soutien ou une espèce inconnue.
+ */
+export function moveMatchup(battle: Battle, moveId: string): Matchup | null {
+  const me = battle.sides.a.fighters[battle.sides.a.active];
+  const foe = battle.sides.b.fighters[battle.sides.b.active];
+  const move = findMove(moveId);
+  if (!me || !foe || !move || move.power <= 0) return null;
+  const type = move.type ?? findSpecies(me.speciesId)?.type;
+  const foeType = findSpecies(foe.speciesId)?.type;
+  if (!type || !foeType) return null;
+  const multiplier = typeMultiplier(type, foeType);
+  if (multiplier > 1) return 'strong';
+  return multiplier < 1 ? 'weak' : 'neutral';
 }
 
 /** Phrases du dernier tour joué : ce que l'écran annonce après chaque action. */

@@ -1,5 +1,5 @@
 import type { BattleSide } from '@runmon/contracts';
-import { STATUS_RULES } from '@runmon/game-core';
+import { ELEMENT_LABELS, findSpecies, STATUS_RULES } from '@runmon/game-core';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import Animated, {
@@ -8,19 +8,22 @@ import Animated, {
   SlideInDown,
   useAnimatedStyle,
   useReducedMotion,
+  withDelay,
   useSharedValue,
   withRepeat,
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
 import { CreatureAvatar } from '@/features/creatures';
+import { GameIcon } from '@/shared/components/game-icon';
 import { Pill } from '@/shared/components/pill';
 import { PixelFrame } from '@/shared/components/pixel-frame';
 import { Text } from '@/shared/components/ui/text';
+import { ELEMENT_STYLE } from '@/shared/lib/element-style';
 import { pixelColors } from '@/shared/lib/theme';
 import { useStepBob } from '@/shared/lib/use-step-bob';
 import { cn } from '@/shared/lib/utils';
-import type { EffectKind, FighterFrame } from '../battle-playback';
+import type { Callout, CalloutTone, EffectKind, FighterFrame } from '../battle-playback';
 
 const STAGE_LABELS = { atk: 'ATQ', def: 'DEF', spd: 'VIT' } as const;
 
@@ -29,6 +32,19 @@ const CALLOUT_OUTLINE = {
   textShadowOffset: { width: 2, height: 2 },
   textShadowRadius: 0,
 };
+
+/** Couleur et taille du chiffre flottant selon l'efficacité du coup (DA § 4.3). */
+const CALLOUT_TONE: Record<CalloutTone, { color: string; size: string }> = {
+  strong: { color: 'text-gold-light', size: 'text-3xl' },
+  damage: { color: 'text-ruby-light', size: 'text-2xl' },
+  weak: { color: 'text-night-200', size: 'text-xl' },
+  ko: { color: 'text-ruby-light', size: 'text-2xl' },
+  heal: { color: 'text-leaf-light', size: 'text-2xl' },
+  info: { color: 'text-sky-light', size: 'text-xl' },
+};
+
+/** Gel avant l'impact d'un coup critique ou très efficace. */
+const HIT_STOP_MS = 80;
 
 /** Paliers de couleur des PV (vert, puis jaune, puis rouge qui clignote). */
 const HP_WARN = 0.5;
@@ -123,19 +139,22 @@ export function FighterPlate({
   fighter: FighterFrame;
 }) {
   const stages = (['atk', 'def', 'spd'] as const).filter((stat) => fighter.stages[stat] !== 0);
+  const type = findSpecies(fighter.speciesId)?.type ?? null;
+  const typeLabel = type ? `, type ${ELEMENT_LABELS[type]}` : '';
   return (
     <PixelFrame
       variant="paper"
       raised
       accessible
-      accessibilityLabel={`${side === 'a' ? 'Votre créature' : 'Adversaire'} : ${name}, niveau ${fighter.level}, ${fighter.hp} PV sur ${fighter.maxHp}, Souffle ${fighter.breath} sur ${fighter.maxBreath}`}
+      accessibilityLabel={`${side === 'a' ? 'Votre créature' : 'Adversaire'} : ${name}${typeLabel}, niveau ${fighter.level}, ${fighter.hp} PV sur ${fighter.maxHp}, Souffle ${fighter.breath} sur ${fighter.maxBreath}`}
       contentClassName="gap-1.5 px-2.5 pb-2 pt-1.5"
     >
-      <View className="flex-row items-baseline justify-between gap-2">
+      <View className="flex-row items-center gap-1.5">
+        {type ? <GameIcon name={ELEMENT_STYLE[type].icon} size={12} /> : null}
         <Text numberOfLines={1} className="font-pixel-bold text-ink flex-1 text-base">
           {name}
         </Text>
-        <Text variant="micro" className="text-ink text-[10px]">{`Niv ${fighter.level}`}</Text>
+        <Text variant="micro" className="text-ink">{`Niv ${fighter.level}`}</Text>
       </View>
       <HpBar ratio={fighter.maxHp > 0 ? fighter.hp / fighter.maxHp : 0} label={`PV de ${name}`} />
       <View className="flex-row items-center justify-between">
@@ -171,13 +190,16 @@ export function FighterSprite({
   effectKind,
   effectKey,
   callout,
+  rise = false,
 }: {
   side: BattleSide;
   fighter: FighterFrame;
   /** Effet à jouer ; `effectKey` change à chaque évènement pour rejouer le même effet. */
   effectKind: EffectKind | null;
   effectKey: number | null;
-  callout: { text: string; key: number } | null;
+  callout: (Pick<Callout, 'text' | 'tone' | 'label'> & { key: number }) | null;
+  /** Fin de combat perdu : la créature K.O. se relève (pas de punition visuelle). */
+  rise?: boolean;
 }) {
   const reduceMotion = useReducedMotion();
   const bob = useStepBob(3, side === 'a' ? 500 : 600);
@@ -185,7 +207,7 @@ export function FighterSprite({
   const offsetY = useSharedValue(0);
   const scale = useSharedValue(1);
   const opacity = useSharedValue(1);
-  const knockedOut = fighter.hp <= 0;
+  const knockedOut = fighter.hp <= 0 && !rise;
   // Le joueur attaque vers la droite, l'adversaire vers la gauche.
   const forward = side === 'a' ? 1 : -1;
 
@@ -222,10 +244,14 @@ export function FighterSprite({
         offsetX.set(shake(6));
         opacity.set(flash(2));
         break;
+      case 'heavy':
+        offsetX.set(withDelay(HIT_STOP_MS, shake(9)));
+        opacity.set(withDelay(HIT_STOP_MS, flash(2)));
+        break;
       case 'crit':
-        offsetX.set(shake(12));
-        opacity.set(flash(3));
-        scale.set(pulse(0.92));
+        offsetX.set(withDelay(HIT_STOP_MS, shake(12)));
+        opacity.set(withDelay(HIT_STOP_MS, flash(3)));
+        scale.set(withDelay(HIT_STOP_MS, pulse(0.92)));
         break;
       case 'dodge':
         offsetX.set(
@@ -261,8 +287,6 @@ export function FighterSprite({
     ],
   }));
 
-  const negative = callout ? callout.text.startsWith('−') || callout.text === 'K.O.' : false;
-
   return (
     <View importantForAccessibility="no-hide-descendants" className="items-center">
       <Animated.View style={motion}>
@@ -273,14 +297,23 @@ export function FighterSprite({
           key={callout.key}
           entering={reduceMotion ? undefined : SlideInDown.duration(200)}
           exiting={reduceMotion ? FadeOut : FadeOutUp.duration(500)}
-          className="absolute top-0"
+          className="absolute top-0 items-center"
         >
+          {callout.label ? (
+            <Text
+              className={cn('font-pixel-bold text-sm uppercase', CALLOUT_TONE[callout.tone].color)}
+              // Contour dur, lisible sur tous les décors (pas de classe pour l'ombre de texte).
+              style={CALLOUT_OUTLINE}
+            >
+              {callout.label}
+            </Text>
+          ) : null}
           <Text
             className={cn(
-              'font-pixel-bold text-2xl',
-              negative ? 'text-ruby-light' : 'text-leaf-light',
+              'font-pixel-bold',
+              CALLOUT_TONE[callout.tone].color,
+              CALLOUT_TONE[callout.tone].size,
             )}
-            // Contour dur, lisible sur tous les décors (pas de classe pour l'ombre de texte).
             style={CALLOUT_OUTLINE}
           >
             {callout.text}

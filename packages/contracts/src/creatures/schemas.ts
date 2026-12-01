@@ -188,6 +188,10 @@ export const playerSchema = z
     reserveMax: z.number().int(),
     /** Semaines consécutives avec au moins 2 sorties (bonus de drop). */
     streakWeeks: z.number().int().min(0),
+    /** Semaines de repos en réserve (0 ou 1, ADR 0035) : la prochaine semaine manquée ne casse pas la série. */
+    restWeeks: z.number().int().min(0),
+    /** La semaine qui vient de finir a été protégée par une semaine de repos (ADR 0035). */
+    restWeekUsed: z.boolean(),
     /** Sorties acceptées cette semaine (lundi UTC) : une semaine compte pour la série dès 2 sorties. */
     runsThisWeek: z.number().int().min(0),
     /** Jours de repos qu'une sortie commencée maintenant ferait valoir (bonus d'XP, ADR 0013). */
@@ -201,14 +205,24 @@ export const playerSchema = z
     foulees: z.number().int().min(0),
     /** XP gagnée sans courir aujourd'hui (jour UTC), et son plafond quotidien. */
     homeXp: z.object({ today: z.number().int().min(0), cap: z.number().int() }),
+    /**
+     * Mesure de rétention acceptée (ADR 0031) : `null` tant que la question n'a pas été
+     * posée. Seuls les jours d'ouverture de l'app sont comptés, jamais la position.
+     */
+    analyticsConsent: z.boolean().nullable(),
   })
   .meta({ id: 'Player' });
+
+export const updateAnalyticsConsentRequestSchema = z
+  .object({ enabled: z.boolean() })
+  .meta({ id: 'UpdateAnalyticsConsentRequest' });
 
 export const chooseStarterRequestSchema = z
   .object({ speciesId: z.enum(STARTER_IDS) })
   .meta({ id: 'ChooseStarterRequest' });
 
 export type ElementTypeDto = z.infer<typeof elementTypeSchema>;
+export type UpdateAnalyticsConsentRequest = z.infer<typeof updateAnalyticsConsentRequestSchema>;
 export type Species = z.infer<typeof speciesSchema>;
 export type SpeciesListResponse = z.infer<typeof speciesListResponseSchema>;
 export type BestiaryResponse = z.infer<typeof bestiaryResponseSchema>;
@@ -221,3 +235,10 @@ export type EvolveCreatureRequest = z.input<typeof evolveCreatureRequestSchema>;
 export type EssencesDto = z.infer<typeof essencesSchema>;
 export type Player = z.infer<typeof playerSchema>;
 export type ChooseStarterRequest = z.infer<typeof chooseStarterRequestSchema>;
+
+/** Ce qu'on montre de la créature active d'un autre joueur (équipe, duels). */
+export const creaturePreviewSchema = z
+  .object({ speciesId: z.string(), level: z.number().int() })
+  .meta({ id: 'CreaturePreview' });
+
+export type CreaturePreview = z.infer<typeof creaturePreviewSchema>;

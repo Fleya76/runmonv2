@@ -111,3 +111,25 @@ export function nextDeadline(now: Date): Date {
 export function isExpired(expiresAt: Date | null, now: Date): boolean {
   return expiresAt !== null && expiresAt.getTime() <= now.getTime();
 }
+
+/** Modes dont la fin crédite des gains au grand livre (Foulées, XP « Partout »). */
+export type RewardSource = 'duel' | 'assault';
+
+/**
+ * Clé des gains d'un duel ou d'un assaut au grand livre. Partagée par la feature
+ * qui crédite (ligue, territoires) et par la lecture du combat, qui les additionne
+ * par préfixe : `part` absent, la clé est ce préfixe.
+ */
+export function battleRewardKey(source: RewardSource, id: string, part = ''): string {
+  return `${source}:${id}:${part}`;
+}
+
+/** Préfixe des gains d'un combat ; `null` pour un mode sans gain (rencontre, siège). */
+export function rewardKeyPrefix(record: {
+  duelId: string | null;
+  assaultId: string | null;
+}): string | null {
+  if (record.duelId) return battleRewardKey('duel', record.duelId);
+  if (record.assaultId) return battleRewardKey('assault', record.assaultId);
+  return null;
+}

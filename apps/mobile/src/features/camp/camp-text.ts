@@ -1,10 +1,11 @@
 import type { Creature, Player } from '@runmon/contracts';
 import { ACTIVE_WEEK_MIN_RUNS, RULES } from '@runmon/game-core';
+import type { DayPhase } from '../../shared/components/camp-backdrop';
 import { formatDistance, formatNumber } from '../../shared/lib/format';
 
-/** Moment de la journée : le ciel du Camp suit l'heure locale. */
-export type DayPhase = 'dawn' | 'day' | 'dusk' | 'night';
+export type { DayPhase };
 
+/** Moment de la journée : le ciel du Camp suit l'heure locale. */
 export function dayPhase(hour: number): DayPhase {
   if (hour >= 5 && hour < 9) return 'dawn';
   if (hour >= 9 && hour < 17) return 'day';
@@ -46,7 +47,13 @@ export interface CampMessage {
  * utile du moment, par priorité (docs/design/direction-artistique.md § 4.1).
  */
 /** Ce que le Camp lit du joueur pour parler de la prochaine sortie. */
-export type RunState = Pick<Player, 'streakWeeks' | 'runsThisWeek' | 'restDays'> & {
+/** Au-delà, l'arriéré de rencontres s'affiche sans compte précis ni rouge (ADR 0035). */
+export const CALM_DROPS = 3;
+
+export type RunState = Pick<
+  Player,
+  'streakWeeks' | 'restWeeks' | 'restWeekUsed' | 'runsThisWeek' | 'restDays'
+> & {
   totals: Pick<Player['totals'], 'activities'>;
 };
 
@@ -58,8 +65,12 @@ export function runsMissingThisWeek(run: Pick<RunState, 'runsThisWeek'>): number
 }
 
 /** Une série en cours que la semaine peut encore casser. */
+/**
+ * Série en jeu cette semaine. Une semaine de repos en réserve la protège (ADR 0035) :
+ * le Camp ne presse alors pas le joueur de courir.
+ */
 function streakAtRisk(run: RunState): boolean {
-  return run.streakWeeks > 0 && runsMissingThisWeek(run) > 0;
+  return run.streakWeeks > 0 && run.restWeeks === 0 && runsMissingThisWeek(run) > 0;
 }
 
 /** Distance restante avant le niveau suivant (1 XP = 1 m), `null` au niveau maximal. */
@@ -83,6 +94,14 @@ export function campMessage(state: {
 }): CampMessage {
   const { drops, claimable, sieges, active, activeName, run } = state;
   if (drops > 0) {
+    // Au-delà de 3, un compte précis se lit comme une dette (ADR 0035) : elles attendent.
+    if (drops > CALM_DROPS) {
+      return {
+        text: 'Des créatures sauvages vous attendent au camp, sans se presser.',
+        hint: 'Touchez pour voir la plus rare',
+        target: 'drops',
+      };
+    }
     return {
       text:
         drops > 1
@@ -116,6 +135,14 @@ export function campMessage(state: {
       target: 'sieges',
     };
   }
+  // La semaine de repos vient de servir : le dire, une semaine durant (ADR 0035).
+  if (run?.restWeekUsed) {
+    return {
+      text: `Votre série de ${weeksText(run.streakWeeks)} tient : semaine de repos utilisée.`,
+      hint: null,
+      target: null,
+    };
+  }
   if (run && streakAtRisk(run)) {
     const missing = runsMissingThisWeek(run);
     return {
@@ -139,6 +166,14 @@ export function campMessage(state: {
       text: `${activeName} grandit à chaque mètre couru. On y va ?`,
       hint: 'Touchez pour votre première sortie',
       target: 'run',
+    };
+  }
+  // Jour de repos (ADR 0035) : le repos se valorise, il ne se rattrape pas.
+  if (run && run.restDays > 0 && runsMissingThisWeek(run) === 0) {
+    return {
+      text: `${activeName} récupère. Prochaine sortie : +${restBonusPercent(run.restDays)} % d’XP.`,
+      hint: null,
+      target: null,
     };
   }
   const left = metersToNextLevel(active);
@@ -177,8 +212,7 @@ export function nextRunPanel(state: {
   runMissions: number;
 }): NextRunPanel {
   const { run, active, activeName, runMissions } = state;
-  const rest = restBonusPercent(run.restDays);
-
+  // Première sortie : seulement l'essentiel, pas encore de bonus de repos ni de série.
   if (run.totals.activities === 0) {
     return {
       title: 'Votre première sortie',
@@ -187,14 +221,18 @@ export function nextRunPanel(state: {
           ? `${activeName} gagne 1 XP par mètre couru.`
           : 'Votre créature active gagne 1 XP par mètre couru.',
         'Une créature sauvage peut vous suivre dès 1 km.',
-        ...(rest > 0 ? [`Bonus de repos : +${rest} % d’XP.`] : []),
-      ].slice(0, MAX_PERK_LINES),
+      ],
     };
   }
 
+  const rest = restBonusPercent(run.restDays);
   const lines: string[] = [];
   const missing = runsMissingThisWeek(run);
-  if (missing > 0 && run.streakWeeks > 0) {
+  if (missing > 0 && run.streakWeeks > 0 && run.restWeeks > 0) {
+    lines.push(
+      `Série de ${weeksText(run.streakWeeks)} protégée : une semaine de repos est en réserve.`,
+    );
+  } else if (missing > 0 && run.streakWeeks > 0) {
     const runs = missing > 1 ? `${missing} sorties` : '1 sortie';
     lines.push(`Encore ${runs} pour garder votre série de ${weeksText(run.streakWeeks)}.`);
   } else if (missing > 0) {
@@ -228,10 +266,44 @@ export function streakLabel(run: RunState): string {
   const base =
     run.streakWeeks > 0 ? `Série de ${weeksText(run.streakWeeks)}` : 'Aucune série en cours';
   if (missing === 0) return `${base}, semaine validée`;
+  if (run.restWeeks > 0 && run.streakWeeks > 0) return `${base}, semaine de repos en réserve`;
   return missing > 1
     ? `${base}, ${missing} sorties à faire cette semaine`
     : `${base}, 1 sortie à faire cette semaine`;
 }
 
+/**
+ * XP du jour gagnée sans courir (duels, missions, pas), dite comme un fait : pas
+ * de plafond affiché ni de barre à remplir chaque jour (ADR 0035).
+ */
+export function homeXpText(today: number): string {
+  return `${formatNumber(today)} XP gagnés aujourd’hui sans courir.`;
+}
+
 /** XP gagnée en courant : 1 XP par mètre, pour comparer à l'XP du jour sans courir. */
 export const RUN_XP_EXAMPLE = `En courant : 1 XP par mètre, soit ${formatNumber(5000)} XP pour 5 km.`;
+
+/**
+ * Invitation à importer ses sorties récentes (Strava, Apple Santé, Health Connect,
+ * GPX) : tant que le joueur n'a aucune sortie. Un coureur qui a déjà une montre
+ * voit ainsi ses créatures progresser avant même de courir avec l'app.
+ */
+export function showImportInvite(run: Pick<RunState, 'totals'> | undefined): boolean {
+  return run?.totals.activities === 0;
+}
+
+/**
+ * Premier passage au Camp (aucune sortie) : le Camp se limite à la scène, à la
+ * première sortie, à l'import et à la demande de mesure (ADR 0031, qui doit aussi
+ * concerner les joueurs qui ne courront jamais). Quêtes, rencontres, série et XP
+ * sans courir apparaissent après la première sortie, quand ils ont un sens.
+ */
+export function isFirstVisit(run: Pick<RunState, 'totals'> | undefined): boolean {
+  return run?.totals.activities === 0;
+}
+
+export const IMPORT_INVITE = {
+  title: 'Vous courez déjà avec une montre ?',
+  body: `Importez vos sorties des ${RULES.import.maxAgeDays} derniers jours depuis Strava, Apple Santé ou Health Connect : elles comptent tout de suite pour vos créatures.`,
+  action: 'Importer mes sorties',
+} as const;

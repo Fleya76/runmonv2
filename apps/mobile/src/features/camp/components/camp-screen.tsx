@@ -1,27 +1,32 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { type Href, useRouter } from 'expo-router';
-import { type ComponentRef, useRef, useState } from 'react';
+import { type Href, useFocusEffect, useRouter } from 'expo-router';
+import { type ComponentRef, useCallback, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, useWindowDimensions, View } from 'react-native';
 import { speciesInfo, useCreatures } from '@/features/creatures';
 import { PendingDrops, usePendingDrops } from '@/features/drops';
 import { MissionList, openRunMissions, useMissions } from '@/features/missions';
-import { HudBar, usePlayer } from '@/features/player';
+import { AnalyticsConsentCard, HudBar, usePlayer } from '@/features/player';
+import { hasSavedRun } from '@/features/run';
 import { SiegesToPlay, useSieges } from '@/features/territory';
 import { Badge } from '@/shared/components/badge';
+import { Button } from '@/shared/components/ui/button';
 import { GameIcon } from '@/shared/components/game-icon';
 import { PixelFrame } from '@/shared/components/pixel-frame';
-import { ProgressBar } from '@/shared/components/progress-bar';
 import { Text } from '@/shared/components/ui/text';
-import { formatNumber } from '@/shared/lib/format';
 import type { PixelIconName } from '@/shared/lib/pixel-art';
 import { useColors } from '@/shared/lib/theme';
 import {
+  CALM_DROPS,
   campMessage,
   type CampTarget,
   claimableCount,
   dayPhase,
+  homeXpText,
+  IMPORT_INVITE,
+  isFirstVisit,
   nextRunPanel,
   RUN_XP_EXAMPLE,
+  showImportInvite,
   streakLabel,
 } from '../camp-text';
 import { CampScene } from './camp-scene';
@@ -43,6 +48,7 @@ function QuickAction({
   accessibilityLabel,
   count,
   alert,
+  calm,
   onPress,
 }: {
   icon: PixelIconName;
@@ -50,6 +56,8 @@ function QuickAction({
   accessibilityLabel: string;
   count?: number;
   alert?: boolean;
+  /** Compte sans urgence (arriéré) : pastille sombre. */
+  calm?: boolean;
   onPress: () => void;
 }) {
   return (
@@ -61,11 +69,18 @@ function QuickAction({
     >
       <PixelFrame variant="panel" raised contentClassName="items-center gap-1 px-1 py-2">
         <GameIcon name={icon} size={36} />
-        <Text variant="small" className="text-paper">
+        <Text
+          variant="small"
+          className="text-paper"
+          numberOfLines={1}
+          // Quatre tuiles sur un petit écran : le libellé rétrécit plutôt que de passer à la ligne.
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
+        >
           {label}
         </Text>
       </PixelFrame>
-      <Badge count={count} alert={alert} />
+      <Badge count={count} alert={alert} calm={calm} />
     </Pressable>
   );
 }
@@ -82,6 +97,9 @@ export function CampScreen() {
   const { height } = useWindowDimensions();
   const [phase] = useState(currentPhase);
   const [refreshing, setRefreshing] = useState(false);
+  // Sortie interrompue (application tuée pendant l'enregistrement) : relue à chaque retour au Camp.
+  const [savedRun, setSavedRun] = useState(false);
+  useFocusEffect(useCallback(() => setSavedRun(hasSavedRun()), []));
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const offsets = useRef<Record<Section, number>>({ missions: 0, drops: 0, sieges: 0 });
 
@@ -93,6 +111,7 @@ export function CampScreen() {
     useSieges().data?.filter((siege) => siege.role === 'attacker' && siege.status === 'pending') ??
     [];
 
+  const firstVisit = isFirstVisit(player);
   const claimable = claimableCount(missions);
   const activeName = active ? speciesInfo(active.speciesId).name : '';
   const message = campMessage({
@@ -156,33 +175,55 @@ export function CampScreen() {
           onWildPress={() => scrollTo('drops')}
         />
 
-        <View className="flex-row gap-3 px-4">
-          <QuickAction
-            icon="scroll"
-            label="Quêtes"
-            accessibilityLabel={
-              claimable > 0 ? `Quêtes, ${claimable} récompenses à réclamer` : 'Quêtes'
-            }
-            alert={claimable > 0}
-            onPress={() => scrollTo('missions')}
-          />
-          <QuickAction
-            icon="paw"
-            label="Rencontres"
-            accessibilityLabel={
-              drops.length > 0 ? `Rencontres, ${drops.length} en attente` : 'Rencontres'
-            }
-            count={drops.length}
-            onPress={() => scrollTo('drops')}
-          />
-          <QuickAction
-            icon="flag"
-            label="Série"
-            accessibilityLabel={player ? streakLabel(player) : 'Série'}
-            count={player?.streakWeeks}
-            onPress={() => router.push('/profile')}
-          />
-        </View>
+        {firstVisit ? null : (
+          <View className="flex-row gap-2 px-4">
+            <QuickAction
+              icon="scroll"
+              label="Quêtes"
+              accessibilityLabel={
+                claimable > 0 ? `Quêtes, ${claimable} récompenses à réclamer` : 'Quêtes'
+              }
+              alert={claimable > 0}
+              onPress={() => scrollTo('missions')}
+            />
+            <QuickAction
+              icon="paw"
+              label="Rencontres"
+              accessibilityLabel={
+                drops.length > 0 ? `Rencontres, ${drops.length} en attente` : 'Rencontres'
+              }
+              count={drops.length}
+              calm={drops.length > CALM_DROPS}
+              onPress={() => scrollTo('drops')}
+            />
+            <QuickAction
+              icon="flag"
+              label="Série"
+              accessibilityLabel={player ? streakLabel(player) : 'Série'}
+              count={player?.streakWeeks}
+              onPress={() => router.push('/profile')}
+            />
+            <QuickAction
+              icon="social"
+              label="Équipe"
+              accessibilityLabel="Équipe et boss de la semaine"
+              onPress={() => router.push('/crew')}
+            />
+          </View>
+        )}
+
+        {savedRun ? (
+          <View className="px-4">
+            <PixelFrame variant="panel" raised contentClassName="gap-3 p-4">
+              <Text variant="label" className="text-paper">
+                Une sortie interrompue a été retrouvée.
+              </Text>
+              <Button onPress={startRun}>
+                <Text>La reprendre ou l’enregistrer</Text>
+              </Button>
+            </PixelFrame>
+          </View>
+        ) : null}
 
         {panel ? (
           <View className="px-4">
@@ -190,47 +231,59 @@ export function CampScreen() {
           </View>
         ) : null}
 
-        {player ? (
-          <View className="gap-1 px-4">
-            <View className="flex-row items-baseline justify-between">
-              <Text variant="micro">XP du jour sans courir</Text>
-              <Text variant="small" className="text-sky-light">
-                {`${formatNumber(player.homeXp.today)} / ${formatNumber(player.homeXp.cap)}`}
+        {/* Sous la carte de première sortie : l'alternative pour qui court déjà avec une montre. */}
+        {showImportInvite(player) ? (
+          <View className="px-4">
+            <PixelFrame variant="panel" raised contentClassName="gap-3 p-4">
+              <Text variant="label" className="text-paper">
+                {IMPORT_INVITE.title}
               </Text>
-            </View>
-            <ProgressBar
-              tone="xp"
-              value={player.homeXp.cap > 0 ? player.homeXp.today / player.homeXp.cap : 0}
-              label="XP du jour gagnée sans courir"
-            />
+              <Text variant="muted">{IMPORT_INVITE.body}</Text>
+              <Button variant="secondary" onPress={() => router.push('/activities')}>
+                <Text>{IMPORT_INVITE.action}</Text>
+              </Button>
+            </PixelFrame>
+          </View>
+        ) : null}
+
+        {/* Pas de barre à remplir (ADR 0035) : un fait, une fois des XP gagnés sans courir. */}
+        {player && !firstVisit && player.homeXp.today > 0 ? (
+          <View className="gap-1 px-4">
+            <Text className="text-sky-light">{homeXpText(player.homeXp.today)}</Text>
             <Text variant="muted">{RUN_XP_EXAMPLE}</Text>
           </View>
         ) : null}
 
-        <View
-          className="px-4"
-          onLayout={(event) => {
-            offsets.current.drops = event.nativeEvent.layout.y;
-          }}
-        >
-          <PendingDrops />
-        </View>
-        <View
-          className="px-4"
-          onLayout={(event) => {
-            offsets.current.missions = event.nativeEvent.layout.y;
-          }}
-        >
-          <MissionList />
-        </View>
-        <View
-          className="px-4"
-          onLayout={(event) => {
-            offsets.current.sieges = event.nativeEvent.layout.y;
-          }}
-        >
-          <SiegesToPlay />
-        </View>
+        <AnalyticsConsentCard />
+
+        {firstVisit ? null : (
+          <>
+            <View
+              className="px-4"
+              onLayout={(event) => {
+                offsets.current.drops = event.nativeEvent.layout.y;
+              }}
+            >
+              <PendingDrops />
+            </View>
+            <View
+              className="px-4"
+              onLayout={(event) => {
+                offsets.current.missions = event.nativeEvent.layout.y;
+              }}
+            >
+              <MissionList />
+            </View>
+            <View
+              className="px-4"
+              onLayout={(event) => {
+                offsets.current.sieges = event.nativeEvent.layout.y;
+              }}
+            >
+              <SiegesToPlay />
+            </View>
+          </>
+        )}
       </ScrollView>
     </View>
   );

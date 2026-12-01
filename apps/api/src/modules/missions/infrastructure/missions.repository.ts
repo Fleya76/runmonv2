@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type DayStats, eligibleSteps, type WeekStats } from '@runmon/game-core';
+import { type DayStats, eligibleSteps, RULES, type WeekStats } from '@runmon/game-core';
 import { PrismaService } from '../../../common/database/prisma.service.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 
@@ -19,6 +19,43 @@ export class MissionsRepository {
       select: { stepsEnabledAt: true },
     });
     return player?.stepsEnabledAt ?? null;
+  }
+
+  /**
+   * Distance médiane d'une sortie acceptée pendant les 4 semaines avant `before`,
+   * ou `null` avec moins de 3 sorties (missions à la mesure du joueur, règles v6).
+   */
+  async typicalRunM(playerId: string, before: Date, db: Db = this.prisma): Promise<number | null> {
+    const { lookbackDays, minRuns } = RULES.missions.adaptive;
+    const since = new Date(before.getTime() - lookbackDays * DAY_MS);
+    const [row] = await db.$queryRaw<{ runs: bigint; median: number | null }[]>`
+      SELECT count(*) AS runs,
+             percentile_cont(0.5) WITHIN GROUP (ORDER BY distance_m) AS median
+      FROM activities
+      WHERE owner_id = ${playerId}::uuid AND status = 'accepted'
+        AND started_at >= ${since} AND started_at < ${before}`;
+    if (!row || Number(row.runs) < minRuns || row.median === null) return null;
+    return Math.round(row.median);
+  }
+
+  /** Distance hebdomadaire moyenne des 4 semaines avant `weekStart` ; `null` sans sortie. */
+  async typicalWeekM(
+    playerId: string,
+    weekStart: Date,
+    db: Db = this.prisma,
+  ): Promise<number | null> {
+    const weeks = RULES.missions.adaptive.lookbackDays / 7;
+    const total = await db.activity.aggregate({
+      where: {
+        ownerId: playerId,
+        status: 'accepted',
+        startedAt: { gte: new Date(weekStart.getTime() - weeks * 7 * DAY_MS), lt: weekStart },
+      },
+      _sum: { distanceM: true },
+      _count: { _all: true },
+    });
+    if (total._count._all === 0) return null;
+    return Math.round((total._sum.distanceM ?? 0) / weeks);
   }
 
   /** Crée les missions d'un jour si elles n'existent pas encore (sans écraser un remplacement). */

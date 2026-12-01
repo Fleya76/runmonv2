@@ -3,6 +3,7 @@ import { LEAGUE_DIVISIONS, leagueDivision, RULES } from '@runmon/game-core';
 import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { Banner } from '@/shared/components/banner';
+import { CreatureAvatar } from '@/shared/components/creature-avatar';
 import { GameIcon } from '@/shared/components/game-icon';
 import { PixelFrame } from '@/shared/components/pixel-frame';
 import { ProgressBar } from '@/shared/components/progress-bar';
@@ -93,7 +94,7 @@ function PlayDuel({ profile }: { profile: LeagueProfile }) {
       </Button>
       <Text variant="muted">{rankedLeftText(profile)}</Text>
       <Text variant="muted">
-        {`Toutes les créatures se battent au niveau ${profile.level} : c’est l’équipe et la tactique qui comptent. Une victoire rapporte ${RULES.league.win.foulees} Foulées et ${RULES.league.win.xp} XP.`}
+        {`Toutes les créatures se battent au niveau ${profile.level}, avec les mêmes stats de base quel que soit leur stade et toutes leurs capacités : c’est l’équipe et la tactique qui comptent, pas les km courus. Une victoire rapporte ${RULES.league.win.foulees} Foulées et ${RULES.league.win.xp} XP.`}
       </Text>
     </View>
   );
@@ -155,7 +156,14 @@ export function DuelHistory() {
         const revengeHint = revengeText(duel, now);
         return (
           <PixelFrame key={duel.id} variant="panel" contentClassName="gap-2 p-4">
-            <Text>{duel.isRevenge ? `Revanche · ${duelSummary(duel)}` : duelSummary(duel)}</Text>
+            <View className="flex-row items-center gap-3">
+              {duel.opponentCreature ? (
+                <CreatureAvatar speciesId={duel.opponentCreature.speciesId} size={64} />
+              ) : null}
+              <Text className="flex-1">
+                {duel.isRevenge ? `Revanche · ${duelSummary(duel)}` : duelSummary(duel)}
+              </Text>
+            </View>
             {revengeHint ? (
               <>
                 <Text variant="muted">{revengeHint}</Text>

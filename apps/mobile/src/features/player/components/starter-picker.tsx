@@ -9,6 +9,7 @@ import {
 import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import { useCurrentUser } from '@/features/auth';
 import { Banner } from '@/shared/components/banner';
 import { CreatureAvatar } from '@/shared/components/creature-avatar';
 import { PixelFrame } from '@/shared/components/pixel-frame';
@@ -19,7 +20,8 @@ import { ELEMENT_STYLE } from '@/shared/lib/element-style';
 import { describeApiError } from '@/shared/lib/form-errors';
 import { useStepBob } from '@/shared/lib/use-step-bob';
 import { cn } from '@/shared/lib/utils';
-import { useChooseStarter } from '../player-queries';
+import { useChooseStarter, useEnterCamp } from '../player-queries';
+import { StarterReveal } from './starter-reveal';
 
 /** Descriptions centrées sur la stat forte de chaque starter (Bestiaire). */
 const PITCH: Record<StarterId, string> = {
@@ -58,29 +60,45 @@ function Showcase({ id }: { id: StarterId }) {
 
 /**
  * Choix du compagnon (docs/design/direction-artistique.md § 10) : les trois
- * starters en tuiles, celui choisi en grand avec sa présentation en parchemin.
+ * starters en tuiles, celui choisi en grand avec sa présentation en parchemin,
+ * puis son arrivée au Camp (`StarterReveal`).
  */
 export function StarterPicker() {
   const [selected, setSelected] = useState<StarterId>(STARTER_IDS[0]);
+  const [joined, setJoined] = useState<StarterId | null>(null);
+  const user = useCurrentUser();
   const choose = useChooseStarter();
+  const enterCamp = useEnterCamp();
   const alreadyDone =
     choose.error instanceof ApiError && choose.error.code === 'PLAYER_ALREADY_ONBOARDED';
   const species = getSpecies(selected);
+  const strength = STAT_LABELS[species.strongStat];
 
-  // Le starter est présélectionné pour l'aperçu : le choix, définitif, se confirme.
+  if (joined) return <StarterReveal id={joined} />;
+
+  // Le starter est présélectionné pour l'aperçu : le choix, qui ne se change pas, se confirme.
   const confirm = () =>
-    Alert.alert(`Partir avec ${species.name} ?`, 'Ce choix est définitif.', [
-      { text: 'Réfléchir encore', style: 'cancel' },
-      { text: `Choisir ${species.name}`, onPress: () => choose.mutate({ speciesId: selected }) },
-    ]);
+    Alert.alert(
+      `Partir avec ${species.name} ?`,
+      'Votre premier compagnon ne pourra pas être changé. Vous capturerez d’autres créatures en courant.',
+      [
+        { text: 'Réfléchir encore', style: 'cancel' },
+        {
+          text: `Choisir ${species.name}`,
+          onPress: () =>
+            choose.mutate({ speciesId: selected }, { onSuccess: () => setJoined(selected) }),
+        },
+      ],
+    );
 
   return (
     <View className="gap-5">
       <View className="gap-1">
-        <Text variant="micro">Bienvenue, coureur</Text>
-        <Text variant="h1">Choisissez votre compagnon</Text>
+        <Text variant="h1" role="heading">
+          Choisissez votre premier compagnon
+        </Text>
         <Text className="text-muted-foreground">
-          Il grandira avec chaque mètre que vous courez ou marchez. Ce choix est définitif.
+          {`Bienvenue, ${user.displayName}. Il grandit à chaque mètre ; d’autres créatures vous suivront en chemin.`}
         </Text>
       </View>
 
@@ -120,25 +138,32 @@ export function StarterPicker() {
       </View>
 
       <PixelFrame variant="paper" raised contentClassName="gap-2 p-4">
-        <View className="flex-row items-baseline justify-between gap-2">
-          <Text className="font-pixel-bold text-ink text-xl">{species.name}</Text>
-          <Text variant="micro" className="text-ink">
-            {`${STAT_LABELS[species.strongStat].short} forte`}
-          </Text>
-        </View>
+        <Text className="font-pixel-bold text-ink text-xl">{species.name}</Text>
         <Text className="text-ink">{PITCH[selected]}</Text>
-        <Text className="text-ink text-sm opacity-70">{`Inspiré du ${species.animal.toLowerCase()}`}</Text>
+        <View className="gap-0.5">
+          <Text className="text-ink text-sm">{`Atout : ${strength.name} · ${strength.fedBy}`}</Text>
+          <Text className="text-ink text-sm opacity-70">{`Animal réel : ${species.animal}`}</Text>
+        </View>
       </PixelFrame>
 
       {choose.isError ? (
         <Banner
           tone="error"
-          message={alreadyDone ? 'Votre starter est déjà choisi.' : describeApiError(choose.error)}
+          message={
+            alreadyDone ? 'Votre compagnon est déjà choisi.' : describeApiError(choose.error)
+          }
         />
       ) : null}
-      <Button size="lg" pending={choose.isPending} onPress={confirm}>
-        <Text>{`Partir avec ${species.name}`}</Text>
-      </Button>
+      {alreadyDone ? (
+        // Profil en cache resté à « non onboardé » (autre appareil) : on recharge pour ouvrir le camp.
+        <Button size="lg" pending={enterCamp.isPending} onPress={() => enterCamp.mutate()}>
+          <Text>Découvrir le camp</Text>
+        </Button>
+      ) : (
+        <Button size="lg" pending={choose.isPending} onPress={confirm}>
+          <Text>{`Partir avec ${species.name}`}</Text>
+        </Button>
+      )}
     </View>
   );
 }

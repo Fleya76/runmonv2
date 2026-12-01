@@ -1,6 +1,14 @@
 import type { Battle, BattleFighterDto } from '@runmon/contracts';
 import { describe, expect, it } from 'vitest';
-import { benchOf, describeEvent, fighterName, lastTurnLines, resultMessage } from './battle-text';
+import {
+  benchOf,
+  describeEvent,
+  fighterName,
+  journalTurns,
+  lastTurnLines,
+  moveMatchup,
+  resultMessage,
+} from './battle-text';
 
 function fighter(speciesId: string): BattleFighterDto {
   return {
@@ -56,6 +64,8 @@ const battle: Battle = {
   expiresAt: null,
   createdAt: '2026-11-13T18:00:00.000Z',
   finishedAt: null,
+  rewards: null,
+  arena: null,
 };
 
 describe('journal du combat', () => {
@@ -146,5 +156,31 @@ describe('duel de ligue', () => {
       },
     };
     expect(benchOf(hurt).map((item) => item.index)).toEqual([0]);
+  });
+});
+
+describe('journalTurns', () => {
+  it('regroupe les phrases du combat par tour', () => {
+    const turns = journalTurns(battle);
+    expect(turns.map((turn) => turn.turn)).toEqual([...new Set(turns.map((turn) => turn.turn))]);
+    expect(turns.flatMap((turn) => turn.lines)).toEqual(
+      battle.events.map((event) => describeEvent(battle, event)).filter((line) => line !== null),
+    );
+  });
+});
+
+describe('moveMatchup', () => {
+  // Flamorce (Feu) contre Gouttard (Eau) : le Feu est résisté par l'Eau.
+  it('compare le type de la capacité à celui de l’adversaire', () => {
+    expect(moveMatchup(battle, 'elan')).toBe('weak');
+    const reversed: Battle = {
+      ...battle,
+      sides: { a: battle.sides.b, b: battle.sides.a },
+    };
+    expect(moveMatchup(reversed, 'elan')).toBe('strong');
+  });
+
+  it('ne juge pas une capacité de soutien', () => {
+    expect(moveMatchup(battle, 'hydratation')).toBeNull();
   });
 });

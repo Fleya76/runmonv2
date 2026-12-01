@@ -41,6 +41,21 @@ export function runFirst<T extends { kind: 'run' | 'home' }>(items: readonly T[]
   ];
 }
 
+/**
+ * Quêtes du jour à montrer d'emblée (ADR 0035) : celles qui ont une récompense à
+ * prendre, plus la première encore à faire. Les autres sont un bonus, repliées :
+ * le Camp ne doit pas devenir une liste de corvées quotidiennes.
+ */
+export function splitDailyMissions<T extends { completed: boolean; claimed: boolean }>(
+  ordered: readonly T[],
+): { shown: T[]; folded: T[] } {
+  const firstOpen = ordered.find((mission) => !mission.completed && !mission.claimed);
+  const shown = ordered.filter(
+    (mission) => (mission.completed && !mission.claimed) || mission === firstOpen,
+  );
+  return { shown, folded: ordered.filter((mission) => !shown.includes(mission)) };
+}
+
 /** Quêtes de course pas encore terminées (jour et semaine). */
 export function openRunMissions(
   missions:

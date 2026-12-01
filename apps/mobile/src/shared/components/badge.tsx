@@ -17,7 +17,16 @@ import { cn } from '@/shared/lib/utils';
  * qui sautille (`alert`, une récompense attend). Décorative : l'action porteuse
  * annonce la même information dans son libellé accessible.
  */
-export function Badge({ count, alert = false }: { count?: number; alert?: boolean }) {
+export function Badge({
+  count,
+  alert = false,
+  calm = false,
+}: {
+  count?: number;
+  alert?: boolean;
+  /** Compte sans urgence (un arriéré, pas une alerte) : pastille sombre plutôt que rouge. */
+  calm?: boolean;
+}) {
   const reduceMotion = useReducedMotion();
   const offset = useSharedValue(0);
 
@@ -48,10 +57,13 @@ export function Badge({ count, alert = false }: { count?: number; alert?: boolea
       <View
         className={cn(
           'border-night-950 h-6 min-w-6 items-center justify-center border-2 px-1',
-          alert ? 'bg-gold' : 'bg-ruby',
+          alert ? 'bg-gold' : calm ? 'bg-night-600' : 'bg-ruby',
         )}
       >
-        <Text variant="small" className="font-pixel-bold text-night-950 text-xs">
+        <Text
+          variant="small"
+          className={cn('font-pixel-bold text-xs', calm ? 'text-paper' : 'text-night-950')}
+        >
           {alert ? '!' : String(count)}
         </Text>
       </View>

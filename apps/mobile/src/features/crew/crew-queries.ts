@@ -21,6 +21,16 @@ export function useCrewList(search: string) {
   });
 }
 
+/** L'équipe d'un code d'invitation (ADR 0034), avant de la rejoindre. */
+export function useCrewInvite(code: string) {
+  return useQuery({
+    queryKey: gameKeys.crewInvite(code),
+    queryFn: () => unwrap(api.GET('/api/v1/crews/invites/{code}', { params: { path: { code } } })),
+    // Un code inconnu ne devient pas valide en réessayant.
+    retry: false,
+  });
+}
+
 /** Entrer dans une équipe ou en sortir change aussi la carte (alliés). */
 function useCrewChange<TInput, TResult>(mutationFn: (input: TInput) => Promise<TResult>) {
   const queryClient = useQueryClient();

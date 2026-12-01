@@ -14,6 +14,7 @@ import {
   nextDeadline,
   playCommand,
   replay,
+  rewardKeyPrefix,
 } from './battle-session.js';
 
 function setup(turns: BattleSetup['turns'] = []): BattleSetup {
@@ -85,5 +86,13 @@ describe('session de combat', () => {
     expect(isExpired(deadline, now)).toBe(false);
     expect(isExpired(deadline, new Date('2026-11-13T18:05:00Z'))).toBe(true);
     expect(isExpired(null, now)).toBe(false);
+  });
+});
+
+describe('rewardKeyPrefix', () => {
+  it('retrouve les gains d’un duel ou d’un assaut, pas ceux d’une rencontre', () => {
+    expect(rewardKeyPrefix({ duelId: 'd1', assaultId: null })).toBe('duel:d1:');
+    expect(rewardKeyPrefix({ duelId: null, assaultId: 'a1' })).toBe('assault:a1:');
+    expect(rewardKeyPrefix({ duelId: null, assaultId: null })).toBeNull();
   });
 });

@@ -55,13 +55,21 @@ export function RunRecorder() {
   const { status, session } = tracker;
   const stats = session ? liveStats(session, tracker.now) : null;
   const running = status.kind === 'running';
+  const paused = status.kind === 'paused';
+  /** Sortie en cours, en pause ou non : pas de retour arrière ni d'abandon par geste. */
+  const recording = running || paused;
   const [voice, setVoice] = useState(true);
   useRunCues(running && stats ? stats.distanceM : null, stats?.elapsedS ?? 0, voice);
 
   const send = () => {
     if (!session) return;
     submit.mutate(
-      { clientId: session.clientId, kind: session.kind, points: session.points },
+      {
+        clientId: session.clientId,
+        kind: session.kind,
+        points: session.points,
+        ...(session.pauses.length > 0 ? { pauses: session.pauses } : {}),
+      },
       {
         onSuccess: (result) =>
           router.replace({
@@ -89,9 +97,9 @@ export function RunRecorder() {
       {/* Pas de retour arrière accidentel pendant l'enregistrement ou l'envoi. */}
       <Stack.Screen
         options={{
-          title: running ? 'Sortie en cours' : 'Nouvelle sortie',
-          headerBackVisible: !running && session === null,
-          gestureEnabled: !running && session === null,
+          title: recording ? 'Sortie en cours' : 'Nouvelle sortie',
+          headerBackVisible: !recording && session === null,
+          gestureEnabled: !recording && session === null,
         }}
       />
       <Companion running={running} />
@@ -177,14 +185,16 @@ export function RunRecorder() {
             >
               {formatDistance(stats.distanceM)}
             </Text>
-            <Text variant="muted">{running ? 'GPS actif' : 'Sortie terminée'}</Text>
+            <Text variant="muted">
+              {running ? 'GPS actif' : paused ? 'En pause' : 'Sortie terminée'}
+            </Text>
           </View>
           <View className="flex-row gap-3">
             <BigStat label="Durée" value={formatDuration(stats.elapsedS)} />
             <BigStat label="Allure" value={formatPace(stats.elapsedS, stats.distanceM)} />
             <BigStat label="D+" value={`${stats.elevationGainM} m`} />
           </View>
-          {status.kind === 'running' && !status.background ? (
+          {(status.kind === 'running' || status.kind === 'paused') && !status.background ? (
             <Banner
               tone="error"
               message="Suivi en arrière-plan indisponible sur cette version de l’application : gardez-la ouverte, écran allumé."
@@ -205,8 +215,33 @@ export function RunRecorder() {
         </View>
       ) : null}
 
-      {running ? (
+      {status.kind === 'recovered' ? (
+        <Banner
+          tone="success"
+          message="Sortie interrompue retrouvée : l’application avait été fermée. Reprenez-la ou enregistrez-la telle quelle."
+        />
+      ) : null}
+
+      {status.kind === 'recovered' ? (
+        <Button size="lg" variant="secondary" onPress={() => void tracker.continueRecovered()}>
+          <Text>Reprendre la sortie</Text>
+        </Button>
+      ) : null}
+
+      {recording ? (
         <>
+          <Button
+            size="lg"
+            variant="secondary"
+            accessibilityHint={
+              paused
+                ? 'Le temps et la distance comptent de nouveau'
+                : 'Le temps et la distance ne comptent plus jusqu’à la reprise'
+            }
+            onPress={paused ? tracker.resume : tracker.pause}
+          >
+            <Text>{paused ? 'Reprendre' : 'Pause'}</Text>
+          </Button>
           <Button
             variant="secondary"
             accessibilityRole="switch"
@@ -221,7 +256,7 @@ export function RunRecorder() {
         </>
       ) : null}
 
-      {status.kind === 'stopped' && stats ? (
+      {(status.kind === 'stopped' || status.kind === 'recovered') && stats ? (
         <View className="gap-3">
           {stats.tooShort ? (
             <Banner tone="error" message="Sortie trop courte pour être enregistrée." />

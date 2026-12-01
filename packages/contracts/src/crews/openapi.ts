@@ -3,10 +3,12 @@ import { errorResponses, json, sessionSecurity as security } from '../common/ope
 import {
   createCrewRequestSchema,
   crewIdParamsSchema,
+  crewInviteParamsSchema,
   crewListResponseSchema,
   crewMemberParamsSchema,
   crewRaidSchema,
   crewSchema,
+  crewSummarySchema,
   listCrewsQuerySchema,
   myCrewResponseSchema,
 } from './schemas.js';
@@ -41,6 +43,23 @@ export function registerCrewPaths(registry: OpenAPIRegistry): void {
     responses: {
       201: { description: 'Équipe créée.', content: json(crewSchema) },
       ...errorResponses(400, 401, 409),
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/crews/invites/{code}',
+    operationId: 'getCrewByInvite',
+    tags: ['crews'],
+    summary: 'L’équipe d’un code d’invitation',
+    description:
+      'Pour l’afficher avant de la rejoindre (`POST /crews/{crewId}/join`). Espaces et casse ' +
+      'ignorés. Code inconnu → 404 `CREW_INVITE_NOT_FOUND`. Limite stricte de débit.',
+    security,
+    request: { params: crewInviteParamsSchema },
+    responses: {
+      200: { description: 'L’équipe.', content: json(crewSummarySchema) },
+      ...errorResponses(400, 401, 404, 429),
     },
   });
 

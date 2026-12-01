@@ -1,7 +1,7 @@
 import type { TerritoryCell } from '@runmon/contracts';
 import * as Location from 'expo-location';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import MapView, { Polygon } from 'react-native-maps';
 import { GameIcon } from '@/shared/components/game-icon';
@@ -11,7 +11,14 @@ import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
 import { pixelColors } from '@/shared/lib/theme';
 import { cn } from '@/shared/lib/utils';
-import { boxOfRegion, initialRegion, type MapRegion, withAlpha } from '../map-geometry';
+import {
+  boxOfRegion,
+  farFromPilot,
+  initialRegion,
+  type MapRegion,
+  PILOT_CITY,
+  withAlpha,
+} from '../map-geometry';
 import { GAME_MAP_STYLE } from '../map-style';
 import {
   showsZoneMarkers,
@@ -20,6 +27,7 @@ import {
   zoneState,
 } from '../map-zones';
 import { useTerritoryCells, useZones } from '../territory-queries';
+import { mapNotice } from '../territory-text';
 import { AssaultCard } from './assault-card';
 import { RentButton } from './rent-card';
 import { ZoneMarker } from './zone-marker';
@@ -63,44 +71,67 @@ function LegendSwatch({ className, label }: { className: string; label: string }
   );
 }
 
-/** Légende et règles de la carte, derrière le bouton « ? ». */
+/**
+ * Légende de la carte, derrière le bouton « ? » : les trois couleurs d'abord, les
+ * symboles et les règles ensuite, à la demande.
+ */
 export function MapLegend() {
+  const [more, setMore] = useState(false);
   return (
     <View accessibilityRole="text" className="gap-2">
       <LegendSwatch className="border-night-950 bg-sky" label="Vos zones" />
       <LegendSwatch className="border-night-950 bg-leaf" label="Zones alliées" />
       <LegendSwatch className="border-night-950 bg-ruby" label="Zones rivales" />
-      <LegendSwatch className="border-stone bg-stone" label="Pleine : défendue par une créature" />
-      <LegendSwatch className="border-stone" label="Creuse : se prend en courant, sans combat" />
-      <View className="flex-row items-center gap-2">
-        <GameIcon name="shield" size={24} />
-        <Text variant="small" className="text-paper flex-1">
-          Défenseur à battre ; la barre montre la garnison.
-        </Text>
-      </View>
-      <View className="flex-row items-center gap-2">
-        <GameIcon name="shoe" size={24} />
-        <Text variant="small" className="text-paper flex-1">
-          Sans défenseur ou garnison tombée : traversez-la en courant.
-        </Text>
-      </View>
-      <View className="flex-row items-center gap-2">
-        <GameIcon name="alert" size={24} />
-        <Text variant="small" className="text-paper flex-1">
-          Une de vos zones à renforcer : touchez pour changer sa défense.
-        </Text>
-      </View>
-      <Text variant="muted">Contour en tirets : protégée par un bouclier.</Text>
-      <Text variant="muted">
-        Courez au moins 150 m dans un hexagone pour le prendre. Traversez 30 % d’une zone rivale
-        pour l’assiéger. Touchez une zone rivale pour l’attaquer à distance.
-      </Text>
+      <Text variant="muted">Courez au moins 150 m dans un hexagone pour le prendre.</Text>
+      {more ? (
+        <>
+          <LegendSwatch
+            className="border-stone bg-stone"
+            label="Pleine : défendue par une créature"
+          />
+          <LegendSwatch
+            className="border-stone"
+            label="Creuse : se prend en courant, sans combat"
+          />
+          <View className="flex-row items-center gap-2">
+            <GameIcon name="shield" size={24} />
+            <Text variant="small" className="text-paper flex-1">
+              Défenseur à battre ; la barre montre la garnison.
+            </Text>
+          </View>
+          <View className="flex-row items-center gap-2">
+            <GameIcon name="shoe" size={24} />
+            <Text variant="small" className="text-paper flex-1">
+              Sans défenseur ou garnison tombée : traversez-la en courant.
+            </Text>
+          </View>
+          <View className="flex-row items-center gap-2">
+            <GameIcon name="alert" size={24} />
+            <Text variant="small" className="text-paper flex-1">
+              Une de vos zones à renforcer : touchez pour changer sa défense.
+            </Text>
+          </View>
+          <Text variant="muted">Contour en tirets : protégée par un bouclier.</Text>
+          <Text variant="muted">
+            Traversez 30 % d’une zone rivale pour l’assiéger. Touchez une zone rivale pour
+            l’attaquer à distance.
+          </Text>
+        </>
+      ) : null}
+      <Button
+        variant="link"
+        accessibilityState={{ expanded: more }}
+        onPress={() => setMore((open) => !open)}
+      >
+        <Text>{more ? 'Moins de détails' : 'Plus de détails'}</Text>
+      </Button>
     </View>
   );
 }
 
-function TerritoryMapView({ start }: { start: MapRegion }) {
+function TerritoryMapView({ start, hasZone }: { start: MapRegion; hasZone: boolean }) {
   const router = useRouter();
+  const map = useRef<MapView>(null);
   const [region, setRegion] = useState(start);
   const [helpOpen, setHelpOpen] = useState(false);
   const box = boxOfRegion(region);
@@ -123,17 +154,31 @@ function TerritoryMapView({ start }: { start: MapRegion }) {
       (cell) => cell.h3 === selectedH3 && cell.owner === 'rival' && !cell.ally,
     ) ?? null;
 
-  const notice = !box
-    ? 'Zoomez pour voir les territoires.'
-    : cells.error
-      ? 'Territoires indisponibles pour le moment.'
-      : cells.data?.truncated
-        ? 'Trop de cellules ici : zoomez pour tout voir.'
-        : null;
+  // Sans zone, la carte part de la ville pilote ; si la position est déjà permise,
+  // elle rejoint le joueur (aucune demande d'autorisation ici).
+  useEffect(() => {
+    if (hasZone || !showsUserLocation) return;
+    void Location.getLastKnownPositionAsync().then((position) => {
+      if (!position) return;
+      map.current?.animateToRegion(
+        initialRegion({ lat: position.coords.latitude, lon: position.coords.longitude }),
+      );
+    });
+  }, [hasZone, showsUserLocation]);
+
+  const empty = cells.data !== undefined && cells.data.items.length === 0;
+  const notice = mapNotice({
+    zoomedOut: !box,
+    error: Boolean(cells.error),
+    truncated: Boolean(cells.data?.truncated),
+    empty,
+  });
+  const showPilot = empty && farFromPilot(region);
 
   return (
     <View className="flex-1">
       <MapView
+        ref={map}
         // MapView n'accepte pas de classe NativeWind : la taille passe par `style`.
         style={{ flex: 1 }}
         initialRegion={start}
@@ -198,8 +243,21 @@ function TerritoryMapView({ start }: { start: MapRegion }) {
           </Button>
         </View>
         {notice ? (
-          <PixelFrame variant="paper" accessibilityLiveRegion="polite" contentClassName="px-3 py-2">
+          <PixelFrame
+            variant="paper"
+            accessibilityLiveRegion="polite"
+            contentClassName="items-center gap-2 px-3 py-2"
+          >
             <Text className="text-ink text-center text-sm">{notice}</Text>
+            {showPilot ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                onPress={() => map.current?.animateToRegion(initialRegion(null))}
+              >
+                <Text>{`Voir ${PILOT_CITY.name}, ville pilote`}</Text>
+              </Button>
+            ) : null}
           </PixelFrame>
         ) : null}
         {helpOpen ? (
@@ -233,6 +291,7 @@ export function TerritoryMap() {
       </View>
     );
   }
-  // Une erreur sur les zones n'empêche pas d'afficher la carte : on part de Paris.
-  return <TerritoryMapView start={initialRegion(zones.data?.[0]?.center ?? null)} />;
+  // Une erreur sur les zones n'empêche pas d'afficher la carte : on part de la ville pilote.
+  const center = zones.data?.[0]?.center ?? null;
+  return <TerritoryMapView start={initialRegion(center)} hasZone={center !== null} />;
 }

@@ -67,6 +67,22 @@ describe('notices', () => {
     expect(first.dedupeKey).not.toBe(again.dedupeKey);
   });
 
+  it('annonce le boss vaincu une fois par équipe et par semaine', () => {
+    const notice = notices.crewRaidDone({
+      playerId: 'p',
+      crewId: 'c',
+      crewName: 'Les Foulées',
+      week: 2913,
+      bossType: 'water',
+    });
+    expect(notice).toMatchObject({ kind: 'crew-raid-done', url: '/crew', cooldownMs: 0 });
+    expect(notice.body).toBe(
+      'Les Foulées a battu le boss de type Eau. Votre récompense vous attend.',
+    );
+    // Clé unique dans toute la table : une par membre.
+    expect(notice.dedupeKey).toBe('crew:c:raid:2913:p');
+  });
+
   it('pousse à courir quand la garnison tombe', () => {
     expect(notices.garrisonHit({ assaultId: 'a', garrison: 40, max: 100 }).body).toContain(
       'Garnison à 40/100',

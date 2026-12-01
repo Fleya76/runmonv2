@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { addLocation, liveStats, type LocationSample, startSession } from './run-session';
+import {
+  addLocation,
+  liveStats,
+  type LocationSample,
+  pauseSession,
+  resumeSession,
+  startSession,
+} from './run-session';
 
 const t0 = Date.UTC(2026, 10, 13, 8);
 
@@ -51,5 +58,32 @@ describe('session de course', () => {
     let car = startSession('id', 'run', t0);
     for (let i = 0; i <= 20; i += 1) car = addLocation(car, sample(i * 100, i * 5));
     expect(liveStats(car, t0 + 100_000).tooFast).toBe(true);
+  });
+});
+
+describe('pause', () => {
+  it('ne compte ni le temps ni le chemin de la pause', () => {
+    let session = startSession('id', 'run', t0);
+    for (let i = 0; i <= 60; i += 1) session = addLocation(session, sample(i * 14, i * 5));
+    session = pauseSession(session, t0 + 301_000);
+    // Positions reçues pendant la pause, y compris livrées en retard : ignorées.
+    session = addLocation(session, sample(1_500, 400));
+    session = resumeSession(session, t0 + 901_000);
+    session = addLocation(session, sample(1_000, 350));
+    for (let i = 0; i <= 60; i += 1)
+      session = addLocation(session, sample(2_000 + i * 14, 905 + i * 5));
+
+    expect(session.pauses).toEqual([{ from: t0 + 301_000, to: t0 + 901_000 }]);
+    const stats = liveStats(session, t0 + 1_205_000);
+    // 600 s actives, pas les 1 205 s écoulées.
+    expect(stats.elapsedS).toBe(605);
+    // 2 × 840 m ; le saut de 1 160 m pendant la pause ne compte pas.
+    expect(stats.distanceM).toBeGreaterThan(1_670);
+    expect(stats.distanceM).toBeLessThan(1_690);
+  });
+
+  it('arrête le chronomètre pendant la pause', () => {
+    const session = pauseSession(startSession('id', 'run', t0), t0 + 60_000);
+    expect(liveStats(session, t0 + 600_000).elapsedS).toBe(60);
   });
 });

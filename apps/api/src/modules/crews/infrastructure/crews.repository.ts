@@ -7,13 +7,27 @@ type Db = PrismaService | Prisma.TransactionClient;
 const crewInclude = {
   members: {
     orderBy: { joinedAt: 'asc' },
-    include: { player: { select: { user: { select: { displayName: true } } } } },
+    include: {
+      player: {
+        select: {
+          user: {
+            select: {
+              displayName: true,
+              // Au plus une (index unique `creatures_one_active_per_owner`) : pas de N+1.
+              creatures: { where: { isActive: true }, select: { speciesId: true, level: true } },
+            },
+          },
+        },
+      },
+    },
   },
 } satisfies Prisma.CrewInclude;
 
 export type CrewRecord = Prisma.CrewGetPayload<{ include: typeof crewInclude }>;
 
 export class CrewNameTakenError extends Error {}
+/** Code d'invitation déjà tiré par une autre équipe : en tirer un autre. */
+export class CrewInviteCodeTakenError extends Error {}
 
 /** Ce que chaque membre a fait depuis le début de la semaine, pour le raid. */
 export interface MemberWeek {
@@ -31,7 +45,11 @@ export class CrewsRepository {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`runmon:crew:${crewId}`}))`;
   }
 
-  async create(tx: Prisma.TransactionClient, ownerId: string, data: { name: string; tag: string }) {
+  async create(
+    tx: Prisma.TransactionClient,
+    ownerId: string,
+    data: { name: string; tag: string; inviteCode: string },
+  ) {
     try {
       // Un nom déjà pris fait échouer toute la transaction : c'est voulu, rien n'est créé.
       const crew = await tx.crew.create({
@@ -40,6 +58,9 @@ export class CrewsRepository {
       return crew.id;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        // Deux contraintes uniques : le code d'invitation, ou le nom.
+        const detail = `${error.message} ${JSON.stringify(error.meta ?? {})}`;
+        if (detail.includes('invite_code')) throw new CrewInviteCodeTakenError();
         throw new CrewNameTakenError();
       }
       // Index fonctionnel `lower(name)` : Prisma remonte une erreur brute.
@@ -109,10 +130,18 @@ export class CrewsRepository {
     await tx.crew.deleteMany({ where: { id: crewId } });
   }
 
-  /** Équipes dont le nom contient `search`, ou les plus fournies, 30 au plus. */
+  /** Équipes dont le nom contient `search` ou dont le sigle vaut `search`, ou les plus fournies, 30 au plus. */
   async list(search: string | undefined) {
     const crews = await this.prisma.crew.findMany({
-      where: search ? { name: { contains: search, mode: 'insensitive' } } : {},
+      where: search
+        ? {
+            OR: [
+              { name: { contains: search, mode: 'insensitive' } },
+              // Le sigle est stocké en majuscules : un club le communique à ses membres.
+              { tag: search.toUpperCase() },
+            ],
+          }
+        : {},
       include: { _count: { select: { members: true } } },
       orderBy: [{ members: { _count: 'desc' } }, { id: 'asc' }],
       take: 30,
@@ -123,6 +152,17 @@ export class CrewsRepository {
       tag: crew.tag,
       memberCount: crew._count.members,
     }));
+  }
+
+  /** L'équipe d'un code d'invitation (déjà normalisé), ou `null`. */
+  async findByInviteCode(inviteCode: string) {
+    const crew = await this.prisma.crew.findUnique({
+      where: { inviteCode },
+      include: { _count: { select: { members: true } } },
+    });
+    return crew
+      ? { id: crew.id, name: crew.name, tag: crew.tag, memberCount: crew._count.members }
+      : null;
   }
 
   /**
@@ -159,10 +199,11 @@ export class CrewsRepository {
     playerIds: readonly string[],
     since: Date,
     until: Date,
+    db: Db = this.prisma,
   ): Promise<Map<string, MemberWeek>> {
     const ids = [...playerIds];
     const [runs, duels, assaults] = await Promise.all([
-      this.prisma.activity.groupBy({
+      db.activity.groupBy({
         by: ['ownerId'],
         where: {
           ownerId: { in: ids },
@@ -171,13 +212,13 @@ export class CrewsRepository {
         },
         _sum: { distanceM: true },
       }),
-      this.prisma.duel.groupBy({
+      db.duel.groupBy({
         by: ['attackerId'],
         // Classés seulement : les duels hors quota et les défis amicaux sont illimités.
         where: { attackerId: { in: ids }, ranked: true, result: 'won', resolvedAt: { gte: since } },
         _count: { _all: true },
       }),
-      this.prisma.assault.groupBy({
+      db.assault.groupBy({
         by: ['attackerId'],
         where: { attackerId: { in: ids }, result: 'won', resolvedAt: { gte: since } },
         _count: { _all: true },

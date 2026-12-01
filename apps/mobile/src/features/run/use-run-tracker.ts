@@ -3,12 +3,13 @@ import * as Crypto from 'expo-crypto';
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
+  isRunLocationActive,
   RUN_LOCATION_OPTIONS,
   RUN_LOCATION_TASK,
   stopRunLocationUpdates,
 } from './run-location-task';
 import { isFull, startSession } from './run-session';
-import { runTrackingStore } from './run-tracking-store';
+import { runTrackingStore } from './run-store';
 
 export type TrackerStatus =
   | { kind: 'idle' }
@@ -17,7 +18,11 @@ export type TrackerStatus =
   | { kind: 'services-off' }
   /** `background` : le suivi continue écran verrouillé ; sinon, l'application doit rester ouverte. */
   | { kind: 'running'; background: boolean }
-  | { kind: 'stopped' };
+  /** En pause : le GPS reste allumé, mais ni le temps ni le chemin ne comptent. */
+  | { kind: 'paused'; background: boolean }
+  | { kind: 'stopped' }
+  /** Sortie retrouvée sur l'appareil après la fermeture de l'application : à reprendre ou envoyer. */
+  | { kind: 'recovered' };
 
 /**
  * Suivi GPS d'une sortie, y compris écran verrouillé et application en fond :
@@ -55,10 +60,36 @@ export function useRunTracker() {
     [stopTracking],
   );
 
+  // Écran rouvert : une sortie sauvegardée (application tuée par le système) ou
+  // encore suivie par la tâche GPS est retrouvée au lieu d'être perdue.
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const existing =
+        runTrackingStore.getSession() ?? runTrackingStore.restore({ tracking: false })?.session;
+      if (!existing) return;
+      const live = await isRunLocationActive();
+      if (cancelled) return;
+      if (live && runTrackingStore.getSession()?.pausedAt === null) {
+        setStatus({ kind: 'running', background: true });
+      } else if (live) {
+        setStatus({ kind: 'paused', background: true });
+      } else {
+        runTrackingStore.finish();
+        setStatus({ kind: 'recovered' });
+      }
+      setNow(Date.now());
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Tracé plein (plus de 10 h) : la sortie est terminée. La tâche d'arrière-plan
   // s'arrête d'elle-même, le repli au premier plan dans son callback.
   const full = session !== null && isFull(session);
-  const current: TrackerStatus = status.kind === 'running' && full ? { kind: 'stopped' } : status;
+  const current: TrackerStatus =
+    (status.kind === 'running' || status.kind === 'paused') && full ? { kind: 'stopped' } : status;
 
   // Chronomètre affiché : une mise à jour par seconde pendant la sortie (rattrapée au retour au premier plan).
   useEffect(() => {
@@ -67,35 +98,71 @@ export function useRunTracker() {
     return () => clearInterval(timer);
   }, [current.kind]);
 
+  /** Démarre le GPS d'arrière-plan, ou le repli au premier plan. */
+  const launchUpdates = useCallback(async () => {
+    try {
+      await Location.startLocationUpdatesAsync(RUN_LOCATION_TASK, RUN_LOCATION_OPTIONS);
+      setStatus({ kind: 'running', background: true });
+    } catch {
+      foreground.current = await Location.watchPositionAsync(RUN_LOCATION_OPTIONS, (location) => {
+        if (runTrackingStore.addLocations([location])) void stopTracking();
+      });
+      setStatus({ kind: 'running', background: false });
+    }
+  }, [stopTracking]);
+
+  /** Autorisation et services de localisation ; `false` (et l'état affiché) s'ils manquent. */
+  const ensureLocation = useCallback(async () => {
+    setStatus({ kind: 'requesting' });
+    const permission = await Location.requestForegroundPermissionsAsync();
+    if (permission.status !== Location.PermissionStatus.GRANTED) {
+      setStatus({ kind: 'denied', canAskAgain: permission.canAskAgain });
+      return false;
+    }
+    if (!(await Location.hasServicesEnabledAsync())) {
+      setStatus({ kind: 'services-off' });
+      return false;
+    }
+    return true;
+  }, []);
+
   const start = useCallback(
     async (kind: ActivityKind) => {
-      setStatus({ kind: 'requesting' });
-      const permission = await Location.requestForegroundPermissionsAsync();
-      if (permission.status !== Location.PermissionStatus.GRANTED) {
-        setStatus({ kind: 'denied', canAskAgain: permission.canAskAgain });
-        return;
-      }
-      if (!(await Location.hasServicesEnabledAsync())) {
-        setStatus({ kind: 'services-off' });
-        return;
-      }
+      if (!(await ensureLocation())) return;
       // Une tâche restée active (sortie précédente interrompue) ne doit pas alimenter la nouvelle.
       await stopTracking();
       const startedAt = Date.now();
       runTrackingStore.begin(startSession(Crypto.randomUUID(), kind, startedAt));
       setNow(startedAt);
-      try {
-        await Location.startLocationUpdatesAsync(RUN_LOCATION_TASK, RUN_LOCATION_OPTIONS);
-        setStatus({ kind: 'running', background: true });
-      } catch {
-        foreground.current = await Location.watchPositionAsync(RUN_LOCATION_OPTIONS, (location) => {
-          if (runTrackingStore.addLocations([location])) void stopTracking();
-        });
-        setStatus({ kind: 'running', background: false });
-      }
+      await launchUpdates();
     },
-    [stopTracking],
+    [ensureLocation, launchUpdates, stopTracking],
   );
+
+  /** Reprend une sortie retrouvée : le temps passé application fermée devient une pause. */
+  const continueRecovered = useCallback(async () => {
+    if (!(await ensureLocation())) {
+      setStatus({ kind: 'recovered' });
+      return;
+    }
+    runTrackingStore.continueRecovered(Date.now());
+    setNow(Date.now());
+    await launchUpdates();
+  }, [ensureLocation, launchUpdates]);
+
+  const pause = useCallback(() => {
+    if (status.kind !== 'running') return;
+    runTrackingStore.pause(Date.now());
+    setNow(Date.now());
+    setStatus({ kind: 'paused', background: status.background });
+  }, [status]);
+
+  const resume = useCallback(() => {
+    if (status.kind !== 'paused') return;
+    runTrackingStore.resume(Date.now());
+    setNow(Date.now());
+    setStatus({ kind: 'running', background: status.background });
+  }, [status]);
 
   const stop = useCallback(() => {
     void stopTracking();
@@ -109,5 +176,5 @@ export function useRunTracker() {
     setStatus({ kind: 'idle' });
   }, [stopTracking]);
 
-  return { status: current, session, now, start, stop, reset };
+  return { status: current, session, now, start, stop, reset, pause, resume, continueRecovered };
 }

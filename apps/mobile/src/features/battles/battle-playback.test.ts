@@ -37,6 +37,8 @@ function battleWith(a: BattleFighterDto, b: BattleFighterDto, events: Battle['ev
     expiresAt: null,
     createdAt: '2026-11-13T18:00:00.000Z',
     finishedAt: null,
+    rewards: null,
+    arena: null,
   };
 }
 
@@ -85,7 +87,7 @@ describe('rejeu d’un tour', () => {
     expect(frames[0]?.effect).toEqual({ side: 'a', kind: 'act' });
     expect(frames[1]).toMatchObject({
       effect: { side: 'b', kind: 'crit' },
-      callout: { side: 'b', text: '−30' },
+      callout: { side: 'b', text: '−30', label: 'Critique !' },
     });
     expect(frames[4]).toMatchObject({
       effect: { side: 'a', kind: 'dodge' },
@@ -115,5 +117,39 @@ describe('rejeu d’un tour', () => {
     );
     const long = buildFrames(snapshotOf(before), many, 0);
     expect(long[0]?.durationMs).toBeLessThan(frames[0]?.durationMs ?? 0);
+  });
+});
+
+describe('buildFrames, efficacité', () => {
+  const hit = (effectiveness: number) =>
+    buildFrames(
+      snapshotOf(before),
+      battleWith(fighter('flamorce', 60), fighter('gouttard', 40), [
+        {
+          kind: 'damage',
+          turn: 1,
+          side: 'b',
+          fighter: 0,
+          amount: 20,
+          hpAfter: 40,
+          source: 'move',
+          crit: false,
+          effectiveness,
+        },
+      ]),
+      0,
+    )[0];
+
+  it('colore le chiffre selon l’efficacité et nomme le coup', () => {
+    expect(hit(1.3)).toMatchObject({
+      effect: { side: 'b', kind: 'heavy' },
+      callout: { tone: 'strong', label: 'Efficace !' },
+    });
+    expect(hit(0.75)?.callout).toMatchObject({ tone: 'weak', label: 'Résisté' });
+    expect(hit(1)?.callout).toMatchObject({ tone: 'damage', label: null });
+  });
+
+  it('laisse un coup très efficace plus longtemps à l’écran', () => {
+    expect(hit(1.3)?.durationMs).toBeGreaterThan(hit(1)?.durationMs ?? 0);
   });
 });

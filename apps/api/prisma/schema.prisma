@@ -115,6 +115,14 @@ model Player {
   /// Pas quotidiens activés (ADR 0028) ; `null` : désactivés.
   stepsEnabledAt DateTime? @map("steps_enabled_at") @db.Timestamptz(3)
 
+  /// Mesure de rétention (ADR 0031) : `null` pas encore demandé, `true` accepté, `false` refusé.
+  analyticsConsent   Boolean?  @map("analytics_consent")
+  analyticsConsentAt DateTime? @map("analytics_consent_at") @db.Timestamptz(3)
+
+  /// Catégories de notifications coupées par le joueur (ADR 0033) : `battles`, `territory`,
+  /// `crew`, `imports`, `reminders`.
+  pushMuted String[] @default([]) @map("push_muted")
+
   user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   essences         PlayerEssence[]
   ledger           LedgerEntry[]
@@ -127,6 +135,7 @@ model Player {
   notifications    PushNotification[]
   strava           StravaConnection?
   stravaAuthStates StravaAuthState[]
+  activeDays       PlayerActiveDay[]
   stravaImports    StravaImport[]
   stepHours        StepHour[]
 
@@ -289,11 +298,15 @@ enum CrewRole {
 
 /// Équipe de joueurs (ADR 0019). Index unique sur `lower(name)` ajouté en SQL (migration).
 model Crew {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  name      String
+  id         String   @id @default(uuid(7)) @db.Uuid
+  name       String
   /// Sigle de 2 à 4 caractères, affiché sur la carte.
-  tag       String
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  tag        String
+  /// Code d'invitation (ADR 0034) : 6 caractères d'un alphabet sans ambiguïté
+  /// (`CREW_INVITE_ALPHABET`), partagé par les membres. Les équipes existantes
+  /// reçoivent le leur dans la migration.
+  inviteCode String   @unique @map("invite_code")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   members    CrewMember[]
   exclusions CrewExclusion[]
@@ -446,6 +459,19 @@ model DailyMission {
 
 /// Essences d'un type (ADR 0013), gagnées en courant, dépensées pour évoluer.
 /// CHECK (migration) : `amount` positif ou nul, `type` parmi les types de créatures.
+/// Jours (UTC) où le joueur a ouvert l'application, avec son accord seulement (ADR 0031).
+/// Sert aux cohortes D1, D7 et D30 ; supprimés quand le joueur retire son accord.
+model PlayerActiveDay {
+  playerId String   @map("player_id") @db.Uuid
+  day      DateTime @db.Date
+
+  player Player @relation(fields: [playerId], references: [userId], onDelete: Cascade)
+
+  @@id([playerId, day])
+  @@index([day])
+  @@map("player_active_days")
+}
+
 model PlayerEssence {
   playerId String @map("player_id") @db.Uuid
   /// Type de créature (`ElementType` de game-core).

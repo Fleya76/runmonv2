@@ -54,6 +54,11 @@ export function PlayerSummary({ player }: { player: Player }) {
           value={`${formatNumber(player.homeXp.today)} / ${formatNumber(player.homeXp.cap)}`}
         />
       </View>
+      <Text variant="muted">
+        {player.restWeeks > 0
+          ? 'Semaine de repos en réserve : la prochaine semaine sans sortie ne cassera pas votre série.'
+          : 'Toutes les 4 semaines actives, vous gagnez une semaine de repos qui protège votre série.'}
+      </Text>
       <EssenceBalance essences={player.essences} />
     </View>
   );

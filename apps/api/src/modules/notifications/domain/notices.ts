@@ -1,3 +1,5 @@
+import type { NotificationCategory } from '@runmon/contracts';
+import { ELEMENT_LABELS, type ElementType } from '@runmon/game-core';
 /**
  * Notifications push du jeu (ADR 0022) : ce qui arrive au joueur pendant qu'il
  * n'a pas l'app ouverte, avec de quoi y répondre. Fonctions pures : le texte
@@ -22,9 +24,27 @@ export type NoticeKind =
   | 'siege-held'
   | 'garrison-hit'
   | 'crew-excluded'
-  | 'strava-import';
+  | 'crew-raid-done'
+  | 'strava-import'
+  | 'streak-reminder'
+  | 'rest-reminder';
+
+/** Catégorie que le joueur peut couper (ADR 0033), pour chaque genre de notification. */
+export const NOTICE_CATEGORY: Record<NoticeKind, NotificationCategory> = {
+  'duel-defense': 'battles',
+  'friendly-challenge': 'battles',
+  'territory-lost': 'territory',
+  'siege-held': 'territory',
+  'garrison-hit': 'territory',
+  'crew-excluded': 'crew',
+  'crew-raid-done': 'crew',
+  'strava-import': 'imports',
+  'streak-reminder': 'reminders',
+  'rest-reminder': 'reminders',
+};
 
 const HOUR = 3600 * 1000;
+const DAY = 24 * HOUR;
 /** Un joueur populaire en ligue peut être attaqué souvent : une notification toutes les 3 h. */
 const DEFENSE_COOLDOWN = 3 * HOUR;
 
@@ -132,6 +152,67 @@ export const notices = {
       body: `Le responsable de ${input.crewName} vous a exclu. Rejoignez une autre équipe pour continuer les raids.`,
       url: '/crew',
       cooldownMs: 0,
+    };
+  },
+
+  /**
+   * Le boss de la semaine vient de tomber : chaque membre a une récompense à
+   * prendre. Une fois par membre, par équipe et par semaine : la clé de
+   * déduplication est unique dans toute la table, elle porte donc le joueur.
+   */
+  crewRaidDone(input: {
+    playerId: string;
+    crewId: string;
+    crewName: string;
+    week: number;
+    bossType: ElementType;
+  }): Notice {
+    return {
+      kind: 'crew-raid-done',
+      dedupeKey: `crew:${input.crewId}:raid:${input.week}:${input.playerId}`,
+      title: 'Boss vaincu !',
+      body: `${input.crewName} a battu le boss de type ${ELEMENT_LABELS[input.bossType]}. Votre récompense vous attend.`,
+      url: '/crew',
+      cooldownMs: 0,
+    };
+  },
+
+  /**
+   * Rappel du samedi (ADR 0033) : la série tient si la semaine compte encore 2 sorties.
+   * Une fois par semaine au plus.
+   */
+  streakAtRisk(input: {
+    playerId: string;
+    week: number;
+    streakWeeks: number;
+    missing: number;
+  }): Notice {
+    const weeks = input.streakWeeks > 1 ? `${input.streakWeeks} semaines` : 'une semaine';
+    return {
+      kind: 'streak-reminder',
+      dedupeKey: `reminder:streak:${input.playerId}:${input.week}`,
+      title: 'Votre série est en jeu',
+      body:
+        input.missing > 1
+          ? `Encore ${input.missing} sorties d’ici dimanche pour garder votre série de ${weeks}.`
+          : `Une sortie d’ici dimanche suffit pour garder votre série de ${weeks}.`,
+      url: '/run',
+      cooldownMs: 6 * DAY,
+    };
+  },
+
+  /**
+   * Créature reposée (ADR 0033) : le bonus de repos est à son maximum. Une fois par
+   * période de repos (clé : la dernière sortie), deux jours d'écart au moins.
+   */
+  rested(input: { playerId: string; lastActivityId: string; bonusPercent: number }): Notice {
+    return {
+      kind: 'rest-reminder',
+      dedupeKey: `reminder:rested:${input.playerId}:${input.lastActivityId}`,
+      title: 'Votre créature est reposée',
+      body: `Le repos a payé : +${input.bonusPercent} % d’XP sur votre prochaine sortie.`,
+      url: '/run',
+      cooldownMs: 2 * DAY,
     };
   },
 

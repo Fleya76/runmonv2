@@ -50,3 +50,22 @@ export function assaultSummary(assault: Assault): string {
     ? 'Assaut repoussé par votre défenseur.'
     : `Votre zone a perdu ${assault.damage} points de garnison.`;
 }
+
+/**
+ * Bandeau de la carte : pourquoi rien ne s'affiche, ou comment commencer. Une
+ * carte vide n'est pas une erreur : c'est l'endroit où prendre sa première zone.
+ */
+export function mapNotice(state: {
+  zoomedOut: boolean;
+  error: boolean;
+  truncated: boolean;
+  empty: boolean;
+}): string | null {
+  if (state.zoomedOut) return 'Zoomez pour voir les territoires.';
+  if (state.error) return 'Territoires indisponibles pour le moment.';
+  if (state.truncated) return 'Trop de cellules ici : zoomez pour tout voir.';
+  if (state.empty) {
+    return 'Aucune zone dans ce coin : courez au moins 150 m dans un hexagone pour prendre la première.';
+  }
+  return null;
+}

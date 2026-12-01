@@ -16,8 +16,25 @@ export interface FighterFrame {
 
 export type BattleSnapshot = Record<BattleSide, { active: number; fighters: FighterFrame[] }>;
 
-/** Effet visuel joué sur le panneau d'une créature. */
-export type EffectKind = 'act' | 'hit' | 'crit' | 'dodge' | 'heal' | 'ko' | 'capture';
+/**
+ * Effet visuel joué sur le sprite d'une créature. `heavy` : coup très efficace,
+ * marqué d'un court gel avant la secousse, comme le coup critique.
+ */
+export type EffectKind = 'act' | 'hit' | 'heavy' | 'crit' | 'dodge' | 'heal' | 'ko' | 'capture';
+
+/**
+ * Ton du texte flottant : la couleur dit l'efficacité du coup (DA § 4.3).
+ * `strong` très efficace, `weak` résisté, `damage` coup normal.
+ */
+export type CalloutTone = 'damage' | 'strong' | 'weak' | 'heal' | 'info' | 'ko';
+
+export interface Callout {
+  side: BattleSide;
+  text: string;
+  tone: CalloutTone;
+  /** Mention au-dessus du chiffre (« Critique ! », « Efficace ! »). */
+  label: string | null;
+}
 
 export interface PlaybackFrame {
   /** Position de l'évènement dans le journal : clé stable de l'animation. */
@@ -25,15 +42,19 @@ export interface PlaybackFrame {
   line: string;
   snapshot: BattleSnapshot;
   effect: { side: BattleSide; kind: EffectKind } | null;
-  /** Texte bref affiché sur le panneau touché (« −12 », « Esquive ! »). */
-  callout: { side: BattleSide; text: string } | null;
+  /** Texte bref affiché sur le sprite touché (« −12 », « Esquive ! »). */
+  callout: Callout | null;
   durationMs: number;
 }
 
 const DURATION_MS = {
   short: 650,
   impact: 900,
+  /** Critique ou coup très efficace : le temps de lire la mention. */
+  heavy: 1050,
 } as const;
+
+type Pace = keyof typeof DURATION_MS;
 
 /** Au-delà, le rejeu (bouton « Auto ») accélère pour ne pas durer une minute. */
 const LONG_PLAYBACK_FRAMES = 12;
@@ -79,8 +100,14 @@ function otherSide(side: BattleSide): BattleSide {
 function apply(
   snapshot: BattleSnapshot,
   event: BattleEventDto,
-): Pick<PlaybackFrame, 'effect' | 'callout'> & { impact: boolean } {
-  const none = { effect: null, callout: null, impact: false };
+): Pick<PlaybackFrame, 'effect' | 'callout'> & { pace: Pace } {
+  const none = { effect: null, callout: null, pace: 'short' as const };
+  const callout = (
+    side: BattleSide,
+    text: string,
+    tone: CalloutTone,
+    label: string | null = null,
+  ) => ({ side, text, tone, label }) satisfies Callout;
   if (event.kind === 'end') return none;
   const fighterOf = (side: BattleSide, index: number) => snapshot[side].fighters[index];
 
@@ -98,25 +125,33 @@ function apply(
     case 'damage': {
       const fighter = fighterOf(event.side, event.fighter);
       if (fighter) fighter.hp = event.hpAfter;
+      const strong = event.source === 'move' && event.effectiveness > 1;
+      const weak = event.source === 'move' && event.effectiveness < 1;
+      const label = event.crit ? 'Critique !' : strong ? 'Efficace !' : weak ? 'Résisté' : null;
       return {
-        effect: { side: event.side, kind: event.crit ? 'crit' : 'hit' },
-        callout: { side: event.side, text: `−${event.amount}` },
-        impact: true,
+        effect: { side: event.side, kind: event.crit ? 'crit' : strong ? 'heavy' : 'hit' },
+        callout: callout(
+          event.side,
+          `−${event.amount}`,
+          strong ? 'strong' : weak ? 'weak' : 'damage',
+          label,
+        ),
+        pace: event.crit || strong ? 'heavy' : 'impact',
       };
     }
     case 'heal': {
       const fighter = fighterOf(event.side, event.fighter);
       if (fighter) fighter.hp = event.hpAfter;
       return {
+        ...none,
         effect: { side: event.side, kind: 'heal' },
-        callout: { side: event.side, text: `+${event.amount} PV` },
-        impact: false,
+        callout: callout(event.side, `+${event.amount} PV`, 'heal'),
       };
     }
     case 'breath': {
       const fighter = fighterOf(event.side, event.fighter);
       if (fighter) fighter.breath = event.breathAfter;
-      return { ...none, callout: { side: event.side, text: `+${event.amount} Souffle` } };
+      return { ...none, callout: callout(event.side, `+${event.amount} Souffle`, 'info') };
     }
     case 'stage': {
       const fighter = fighterOf(event.side, event.fighter);
@@ -135,25 +170,27 @@ function apply(
     }
     case 'dodge':
       return {
+        ...none,
         effect: { side: event.side, kind: 'dodge' },
-        callout: { side: event.side, text: 'Esquive !' },
-        impact: false,
+        callout: callout(event.side, 'Esquive !', 'info'),
       };
     case 'ko': {
       const fighter = fighterOf(event.side, event.fighter);
       if (fighter) fighter.hp = 0;
       return {
         effect: { side: event.side, kind: 'ko' },
-        callout: { side: event.side, text: 'K.O.' },
-        impact: true,
+        callout: callout(event.side, 'K.O.', 'ko'),
+        pace: 'impact',
       };
     }
     case 'capture': {
       const target = otherSide(event.side);
       return {
         effect: { side: target, kind: 'capture' },
-        callout: { side: target, text: event.success ? 'Capturé !' : 'Raté !' },
-        impact: true,
+        callout: event.success
+          ? callout(target, 'Capturé !', 'heal')
+          : callout(target, 'Raté !', 'damage'),
+        pace: 'impact',
       };
     }
     case 'cramp':
@@ -176,7 +213,7 @@ export function buildFrames(
   const frames: PlaybackFrame[] = [];
   battle.events.forEach((event, eventIndex) => {
     if (eventIndex < fromEvent) return;
-    const { effect, callout, impact } = apply(snapshot, event);
+    const { effect, callout, pace } = apply(snapshot, event);
     const line = describeEvent(battle, event);
     if (line === null) return;
     frames.push({
@@ -185,7 +222,7 @@ export function buildFrames(
       snapshot: cloneSnapshot(snapshot),
       effect,
       callout,
-      durationMs: impact ? DURATION_MS.impact : DURATION_MS.short,
+      durationMs: DURATION_MS[pace],
     });
   });
   if (frames.length > LONG_PLAYBACK_FRAMES) {

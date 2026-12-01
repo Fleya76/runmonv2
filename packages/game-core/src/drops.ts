@@ -69,6 +69,18 @@ export function rollDrop(
   return rng.weighted(eligibleSpecies(context), (s) => RARITY_DROP_WEIGHT[s.rarity]) ?? null;
 }
 
+/**
+ * Première sortie du joueur (règles v6) : une rencontre garantie, toujours commune,
+ * pour que la première capture soit à sa portée. Repli sur toute espèce éligible
+ * si aucune commune ne l'est.
+ */
+function firstRunDrop(context: RunContext, rng: Rng): SpeciesDefinition | null {
+  const eligible = eligibleSpecies(context);
+  const commons = eligible.filter((species) => species.rarity === 'common');
+  const pool = commons.length > 0 ? commons : eligible;
+  return rng.weighted(pool, (s) => RARITY_DROP_WEIGHT[s.rarity]) ?? null;
+}
+
 /** Nombre de tirages de rencontre d'une sortie : un, plus un par tranche complète de 5 km. */
 export function dropRolls(distanceM: number): number {
   const { extraRollEveryM, maxPerRun } = RULES.drop;
@@ -83,9 +95,12 @@ export function dropRolls(distanceM: number): number {
 export function rollDrops(
   context: RunContext,
   rng: Rng,
-  options: { streakWeeks: number },
+  options: { streakWeeks: number; firstRun?: boolean },
 ): SpeciesDefinition[] {
-  const first = rollDrop(context, rng, options);
+  const first =
+    options.firstRun === true && context.distanceM >= RULES.drop.firstRunMinDistanceM
+      ? firstRunDrop(context, rng)
+      : rollDrop(context, rng, options);
   const drops = first ? [first] : [];
   const extraChance = dropChance(RULES.drop.extraRollEveryM, options.streakWeeks);
   for (let roll = 1; roll < dropRolls(context.distanceM); roll += 1) {

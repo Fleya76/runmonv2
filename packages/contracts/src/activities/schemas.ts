@@ -45,6 +45,16 @@ export const trackPointSchema = z
   })
   .meta({ id: 'TrackPoint' });
 
+export const ACTIVITY_MAX_PAUSES = 200;
+
+export const trackPauseSchema = z
+  .object({
+    from: z.number().int().positive(),
+    to: z.number().int().positive(),
+  })
+  .refine((pause) => pause.to > pause.from, { message: 'Une pause finit après son début.' })
+  .meta({ id: 'TrackPause' });
+
 export const createActivityRequestSchema = z
   .object({
     /**
@@ -59,6 +69,12 @@ export const createActivityRequestSchema = z
      * d'un fichier ; elle ne capture pas de territoire.
      */
     source: z.enum(['app', 'gpx']).default('app'),
+    /**
+     * Pauses de la sortie (millisecondes depuis l'époque Unix). Leur durée est retirée
+     * de la durée de la sortie et le chemin fait pendant une pause ne compte pas. Une
+     * pause qui contient des points GPS est ignorée. Absent des anciennes versions.
+     */
+    pauses: z.array(trackPauseSchema).max(ACTIVITY_MAX_PAUSES).optional(),
   })
   .meta({ id: 'CreateActivityRequest' });
 

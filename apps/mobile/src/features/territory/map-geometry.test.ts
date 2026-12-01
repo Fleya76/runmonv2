@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { boxKey, boxOfRegion, initialRegion, withAlpha } from './map-geometry';
+import {
+  boxKey,
+  boxOfRegion,
+  distanceKm,
+  farFromPilot,
+  initialRegion,
+  PILOT_CITY,
+  withAlpha,
+} from './map-geometry';
 
 describe('géométrie de la carte', () => {
   it('aligne la zone demandée sur une grille, pour réutiliser le cache', () => {
@@ -32,6 +40,27 @@ describe('géométrie de la carte', () => {
 
   it('centre la carte sur la zone du joueur, sinon sur Paris', () => {
     expect(initialRegion({ lat: 45, lon: 3 })).toMatchObject({ latitude: 45, longitude: 3 });
-    expect(initialRegion(null).latitude).toBeCloseTo(48.86, 1);
+    // Sans zone : la ville pilote, Rouen.
+    expect(initialRegion(null)).toMatchObject({
+      latitude: PILOT_CITY.lat,
+      longitude: PILOT_CITY.lon,
+    });
+  });
+});
+
+describe('farFromPilot', () => {
+  const region = (latitude: number, longitude: number) => ({
+    latitude,
+    longitude,
+    latitudeDelta: 0.02,
+    longitudeDelta: 0.02,
+  });
+
+  it('distingue Rouen et ses campus de Paris', () => {
+    // Paris–Rouen : environ 110 km à vol d'oiseau.
+    expect(distanceKm({ lat: 48.8566, lon: 2.3522 }, PILOT_CITY)).toBeGreaterThan(100);
+    expect(farFromPilot(region(48.8566, 2.3522))).toBe(true);
+    // Campus du Madrillet, à environ 7 km du centre.
+    expect(farFromPilot(region(49.383, 1.07))).toBe(false);
   });
 });

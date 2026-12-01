@@ -82,7 +82,7 @@ export function QuestScroll({
           {reward.xp ? (
             <>
               <GameIcon name="orb" size={24} />
-              <Text className="font-pixel text-ink text-base">{formatNumber(reward.xp)}</Text>
+              <Text className="font-pixel text-ink text-base">{`${formatNumber(reward.xp)} XP`}</Text>
             </>
           ) : null}
         </View>

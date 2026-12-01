@@ -4,6 +4,7 @@ export {
   type AcceptedRunHook,
   ActivitiesService,
   type IngestedActivity,
+  type RecordedRunListener,
 } from './application/activities.service.js';
 export {
   ActivitiesRepository,

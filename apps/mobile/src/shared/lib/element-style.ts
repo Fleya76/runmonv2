@@ -17,6 +17,8 @@ export const ELEMENT_STYLE: Record<
     shadeClass: string;
     /** Bande de couleur à gauche (capacités). */
     stripeClass: string;
+    /** Remplissage dans la couleur du type (étincelles, pastilles). */
+    fillClass: string;
   }
 > = {
   water: {
@@ -25,6 +27,7 @@ export const ELEMENT_STYLE: Record<
     shade: 'skyDark',
     shadeClass: 'bg-sky-dark',
     stripeClass: 'border-l-type-water',
+    fillClass: 'bg-type-water',
   },
   fire: {
     icon: 'fire',
@@ -32,6 +35,7 @@ export const ELEMENT_STYLE: Record<
     shade: 'emberDark',
     shadeClass: 'bg-ember-dark',
     stripeClass: 'border-l-type-fire',
+    fillClass: 'bg-type-fire',
   },
   plant: {
     icon: 'plant',
@@ -39,6 +43,7 @@ export const ELEMENT_STYLE: Record<
     shade: 'leafDark',
     shadeClass: 'bg-leaf-dark',
     stripeClass: 'border-l-type-plant',
+    fillClass: 'bg-type-plant',
   },
   electric: {
     icon: 'electric',
@@ -46,6 +51,7 @@ export const ELEMENT_STYLE: Record<
     shade: 'goldDark',
     shadeClass: 'bg-gold-dark',
     stripeClass: 'border-l-type-electric',
+    fillClass: 'bg-type-electric',
   },
   earth: {
     icon: 'earth',
@@ -53,6 +59,7 @@ export const ELEMENT_STYLE: Record<
     shade: 'bark',
     shadeClass: 'bg-bark',
     stripeClass: 'border-l-type-earth',
+    fillClass: 'bg-type-earth',
   },
   wind: {
     icon: 'wind',
@@ -60,6 +67,7 @@ export const ELEMENT_STYLE: Record<
     shade: 'night600',
     shadeClass: 'bg-night-600',
     stripeClass: 'border-l-type-wind',
+    fillClass: 'bg-type-wind',
   },
   dark: {
     icon: 'dark',
@@ -67,6 +75,7 @@ export const ELEMENT_STYLE: Record<
     shade: 'violetDark',
     shadeClass: 'bg-violet-dark',
     stripeClass: 'border-l-type-dark',
+    fillClass: 'bg-type-dark',
   },
   endurance: {
     icon: 'endurance',
@@ -74,6 +83,7 @@ export const ELEMENT_STYLE: Record<
     shade: 'rubyDark',
     shadeClass: 'bg-ruby-dark',
     stripeClass: 'border-l-type-endurance',
+    fillClass: 'bg-type-endurance',
   },
   social: {
     icon: 'social',
@@ -81,6 +91,7 @@ export const ELEMENT_STYLE: Record<
     shade: 'skyDark',
     shadeClass: 'bg-sky-dark',
     stripeClass: 'border-l-type-social',
+    fillClass: 'bg-type-social',
   },
   normal: {
     icon: 'normal',
@@ -88,5 +99,6 @@ export const ELEMENT_STYLE: Record<
     shade: 'night600',
     shadeClass: 'bg-night-600',
     stripeClass: 'border-l-type-normal',
+    fillClass: 'bg-type-normal',
   },
 };

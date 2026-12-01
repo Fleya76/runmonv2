@@ -1,4 +1,4 @@
-import { BattleErrorCode as EngineErrorCode, STATUS_KINDS } from '@runmon/game-core';
+import { BATTLE_ARENAS, BattleErrorCode as EngineErrorCode, STATUS_KINDS } from '@runmon/game-core';
 import { z } from 'zod';
 import { nullable } from '../common/nullable.js';
 
@@ -121,6 +121,21 @@ export const battleResultSchema = z
   .enum(['captured', 'escaped', 'lost', 'fled', 'won'])
   .meta({ id: 'BattleResult' });
 
+/** Décor d'une rencontre sauvage, tiré de la sortie qui l'a fait apparaître. */
+export const battleArenaSchema = z.enum(BATTLE_ARENAS).meta({ id: 'BattleArena' });
+
+/**
+ * Gains réellement crédités au joueur qui consulte, une fois le combat terminé
+ * (plafond quotidien d'XP compris).
+ */
+export const battleRewardsSchema = z
+  .object({
+    foulees: z.number().int(),
+    /** XP « Partout » donnée à la créature active. */
+    xp: z.number().int(),
+  })
+  .meta({ id: 'BattleRewards' });
+
 /**
  * Combat, du point de vue de l'appelant : son camp est toujours `a`. Le défenseur
  * d'un siège peut revoir le combat une fois terminé ; les camps et l'issue sont
@@ -163,6 +178,16 @@ export const battleSchema = z
     expiresAt: z.iso.datetime().nullable(),
     createdAt: z.iso.datetime(),
     finishedAt: z.iso.datetime().nullable(),
+    /**
+     * Gains du joueur qui consulte (duel, assaut), une fois le combat terminé ;
+     * `null` en cours de combat ou pour un mode sans gain (rencontre, siège).
+     */
+    rewards: nullable(battleRewardsSchema),
+    /**
+     * Décor d'une rencontre sauvage (route, ville, forêt, montagne, berge) ; `null`
+     * pour les autres modes, qui ont le leur (arène de ligue, ville assiégée).
+     */
+    arena: nullable(battleArenaSchema),
   })
   .meta({ id: 'Battle' });
 
@@ -196,5 +221,7 @@ export type BattleFighterDto = z.infer<typeof battleFighterSchema>;
 export type BattleEventDto = z.infer<typeof battleEventSchema>;
 export type BattleResultDto = z.infer<typeof battleResultSchema>;
 export type Battle = z.infer<typeof battleSchema>;
+export type BattleArena = z.infer<typeof battleArenaSchema>;
+export type BattleRewards = z.infer<typeof battleRewardsSchema>;
 export type BattleActionDto = z.infer<typeof battleActionSchema>;
 export type BattleTurnRequest = z.infer<typeof battleTurnRequestSchema>;

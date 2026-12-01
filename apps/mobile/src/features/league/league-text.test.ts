@@ -9,6 +9,7 @@ const duel: Duel = {
   result: 'won',
   ratingDelta: 16,
   opponentName: 'Eve',
+  opponentCreature: { speciesId: 'flamorce', level: 12 },
   opponentRating: 1_000,
   battleId: null,
   createdAt: '2026-11-14T10:00:00.000Z',

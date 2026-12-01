@@ -1,6 +1,7 @@
 import type { Battle, BattleFighterDto } from '@runmon/contracts';
 import {
   ELEMENT_LABELS,
+  ELEMENT_TYPES,
   type ElementType,
   findMove,
   findSpecies,
@@ -80,6 +81,27 @@ export function coachTip(battle: Battle): string | null {
     return `Votre adversaire est un ${role.name} : ${lowerFirst(role.passive)}`;
   }
   return null;
+}
+
+/**
+ * Conseil après une défaite : quel type aurait mieux frappé l'adversaire.
+ * `null` quand il n'y a pas de défaite ou rien de précis à dire.
+ */
+export function defeatTip(battle: Battle): string | null {
+  if (battle.status !== 'finished' || battle.result !== 'lost') return null;
+  const foe = battle.sides.b.fighters[battle.sides.b.active];
+  const foeType = foe ? typeOf(foe) : null;
+  if (!foe || !foeType) return null;
+  const counters = ELEMENT_TYPES.filter((type) => typeMultiplier(type, foeType) > 1).map(
+    (type) => ELEMENT_LABELS[type],
+  );
+  if (counters.length === 0) return null;
+  return `${nameOf(foe)} est de type ${ELEMENT_LABELS[foeType]}. Une créature de type ${joinOr(counters)} frapperait plus fort.`;
+}
+
+function joinOr(items: string[]): string {
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(', ')} ou ${items.at(-1) ?? ''}`;
 }
 
 function typeOf(fighter: BattleFighterDto): ElementType | null {

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
+  missionListResponseSchema,
   activityListResponseSchema,
   bestiaryResponseSchema,
   activityResultSchema,
@@ -243,14 +244,58 @@ describe('Jeu : starter, sorties, créatures, rencontres', () => {
       expect(player.restDays).toBe(1);
     });
 
-    it('crédite des Essences par type activé, visibles sur le profil', async () => {
+    it('crédite des Essences par type activé et d’affinité, visibles sur le profil', async () => {
       const ada = await signUp(app);
       await onboard(ada);
       const first = await run(ada, track({ km: 4.2, start: morning(2) }));
-      expect(first.essences).toEqual({ normal: 20 });
+      // Starter Eau : 1 Essence Eau par km, même sans pluie (règles v6).
+      expect(first.essences).toEqual({ normal: 20, water: 4 });
       await run(ada, track({ km: 3.5, start: morning(1) }));
       const player = playerSchema.parse((await ada.get('/api/v1/player').expect(200)).body);
-      expect(player.essences).toEqual({ normal: 35 });
+      expect(player.essences).toEqual({ normal: 35, water: 7 });
+    });
+
+    it('retire les pauses déclarées de la durée et de la distance', async () => {
+      const ada = await signUp(app);
+      await onboard(ada);
+      const first = track({ km: 2, start: morning(1) });
+      const lastFirst = first.at(-1)?.t ?? 0;
+      const pause = { from: lastFirst + 1_000, to: lastFirst + 601_000 };
+      // Reprise ailleurs (même longitude décalée) : le chemin de la pause ne compte pas.
+      const second = track({ km: 2, start: pause.to + 1_000 }).map((point) => ({
+        ...point,
+        lon: first[0]?.lon ?? point.lon,
+      }));
+      const res = await ada
+        .post('/api/v1/activities')
+        .send({
+          clientId: randomUUID(),
+          kind: 'run',
+          points: [...first, ...second],
+          pauses: [pause],
+        })
+        .expect(200);
+      const result = activityResultSchema.parse(res.body);
+      const span = (second.at(-1)?.t ?? 0) - (first[0]?.t ?? 0);
+      expect(result.activity.durationS).toBe(Math.round((span - 600_000) / 1000));
+      expect(result.activity.distanceM).toBeGreaterThan(3_950);
+      expect(result.activity.distanceM).toBeLessThan(4_050);
+    });
+
+    it('cale la mission de course sur la sortie habituelle du joueur (règles v6)', async () => {
+      const ada = await signUp(app);
+      await onboard(ada);
+      // 8 à 10 jours avant : toujours avant le lundi de la semaine en cours.
+      for (const daysAgo of [10, 9, 8]) await run(ada, track({ km: 6, start: morning(daysAgo) }));
+      const missions = missionListResponseSchema.parse(
+        (await ada.get('/api/v1/missions').expect(200)).body,
+      );
+      const runMission = missions.items.find((item) => item.kind === 'run');
+      expect(['move-3k', 'move-5k']).toContain(runMission?.missionId);
+      // 18 km sur les 4 semaines d'avant : 4,5 km par semaine, pas de mission de 10 km.
+      expect(missions.weekly.items.find((item) => item.kind === 'run')?.missionId).toBe(
+        'week-runs-3',
+      );
     });
 
     it('importe une trace GPX : XP et ressources, mais aucun territoire', async () => {
@@ -329,7 +374,7 @@ describe('Jeu : starter, sorties, créatures, rencontres', () => {
       // Eve envoie la sienne ensuite : même parcours, 30 s plus tard.
       const second = await run(eve, together(30));
       expect(second.activity.categories).toEqual(['social']);
-      expect(second.essences).toEqual({ social: 20 });
+      expect(second.essences).toMatchObject({ social: 20 });
 
       // Ada reçoit sa sortie de groupe après coup : type, compteur, Essences.
       const updated = activityResultSchema.parse(
@@ -517,7 +562,10 @@ describe('Jeu : starter, sorties, créatures, rencontres', () => {
           expecting: 'action',
           result: null,
           events: [],
+          // Pas de gain en rencontre ; le décor vient de la sortie du drop.
+          rewards: null,
         });
+        expect(battle.arena).not.toBeNull();
         const mine = battle.sides.a.fighters[0];
         const wild = battle.sides.b.fighters[0];
         expect(mine).toMatchObject({ creatureId: starter.id });

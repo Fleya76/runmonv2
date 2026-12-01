@@ -21,9 +21,9 @@ import {
 import { polygonToCells } from 'h3-js';
 import { AppError } from '../../../common/errors/app-error.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
-import { type BattleRecord, BattlesService } from '../../battles/index.js';
+import { type BattleRecord, BattlesService, battleRewardKey } from '../../battles/index.js';
 import { CreaturesRepository, playerNotOnboarded, toCreatureState } from '../../creatures/index.js';
-import { CrewsRepository } from '../../crews/index.js';
+import { CrewRaidWatcher, CrewsRepository } from '../../crews/index.js';
 import { EconomyService, utcDayStart } from '../../economy/index.js';
 import { notices, NotificationsService } from '../../notifications/index.js';
 import { crossedCells } from '../domain/cells.js';
@@ -63,6 +63,7 @@ export class TerritoriesService {
     private readonly battles: BattlesService,
     private readonly economy: EconomyService,
     private readonly crews: CrewsRepository,
+    private readonly raids: CrewRaidWatcher,
     private readonly notifications: NotificationsService,
   ) {}
 
@@ -556,6 +557,8 @@ export class TerritoriesService {
     ) {
       return;
     }
+    // Un assaut gagné entame le boss d'équipe de l'attaquant.
+    if (won) await this.raids.afterContribution(tx, assault.attackerId, { wins: 1, at: now }, now);
     if (damage > 0) {
       await this.notifications.notify(
         tx,
@@ -570,14 +573,14 @@ export class TerritoriesService {
       assault.attackerId,
       reward.foulees,
       'assault',
-      `assault:${assault.id}:foulees`,
+      battleRewardKey('assault', assault.id, 'foulees'),
     );
     await this.economy.grantHomeXp(
       tx,
       assault.attackerId,
       reward.xp,
       'assault',
-      `assault:${assault.id}:xp`,
+      battleRewardKey('assault', assault.id, 'xp'),
       now,
     );
   }

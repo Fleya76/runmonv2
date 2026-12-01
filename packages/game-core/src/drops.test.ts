@@ -157,3 +157,33 @@ describe('rollDrops (ADR 0013)', () => {
     expect(rollDrops(runContext({ distanceM: 800 }), createRng(1), { streakWeeks: 0 })).toEqual([]);
   });
 });
+
+describe('rollDrops, première sortie (règles v6)', () => {
+  const rain = { condition: 'rain', temperatureC: 12, windKmh: 5 } as const;
+
+  it('garantit une rencontre commune dès 500 m, quelle que soit la graine', () => {
+    const context = runContext({ distanceM: 800, weather: rain, terrain: ['pond', 'river'] });
+    for (let seed = 0; seed < 50; seed += 1) {
+      const [first] = rollDrops(context, createRng(seed), { streakWeeks: 0, firstRun: true });
+      expect(first?.rarity).toBe('common');
+    }
+  });
+
+  it('ne garantit rien sous 500 m', () => {
+    const context = runContext({ distanceM: 400 });
+    expect(rollDrops(context, createRng(1), { streakWeeks: 0, firstRun: true })).toEqual([]);
+  });
+
+  it('garde les tirages supplémentaires d’une sortie longue', () => {
+    const counts = Array.from(
+      { length: 50 },
+      (_, seed) =>
+        rollDrops(runContext({ distanceM: 12_000 }), createRng(seed), {
+          streakWeeks: 0,
+          firstRun: true,
+        }).length,
+    );
+    expect(counts.every((count) => count >= 1)).toBe(true);
+    expect(counts.some((count) => count > 1)).toBe(true);
+  });
+});

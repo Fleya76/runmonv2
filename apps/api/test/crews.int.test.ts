@@ -4,7 +4,9 @@ import {
   activityResultSchema,
   crewListResponseSchema,
   crewRaidSchema,
+  crewInviteCodeSchema,
   crewSchema,
+  crewSummarySchema,
   myCrewResponseSchema,
   playerSchema,
   territoryCellsResponseSchema,
@@ -83,7 +85,15 @@ describe('Équipes : création, raid de la semaine et alliés sur la carte', () 
     const crew = await createCrew(ada, name, 'lf1');
     expect(crew).toMatchObject({ name, tag: 'LF1', memberCount: 1, maxMembers: 30 });
     expect(crew.members).toEqual([
-      { playerId: ada.user.id, displayName: 'Ada', role: 'owner', raidPoints: 0, isMe: true },
+      {
+        playerId: ada.user.id,
+        displayName: 'Ada',
+        // Créature active montrée à l'équipe : le starter choisi, au niveau 1.
+        activeCreature: { speciesId: 'aquajet', level: 1 },
+        role: 'owner',
+        raidPoints: 0,
+        isMe: true,
+      },
     ]);
 
     // Même nom à la casse près, ou seconde équipe : refusés.
@@ -102,6 +112,26 @@ describe('Équipes : création, raid de la semaine et alliés sur la carte', () 
         .body,
     );
     expect(listed.items).toEqual([expect.objectContaining({ id: crew.id, memberCount: 1 })]);
+    // Invitation (ADR 0034) : le code, visible des membres, retrouve l'équipe ; la liste
+    // publique ne le montre pas.
+    expect(crewInviteCodeSchema.parse(crew.inviteCode)).toBe(crew.inviteCode);
+    expect(listed.items[0]).not.toHaveProperty('inviteCode');
+    const spaced = `${crew.inviteCode.slice(0, 3)} ${crew.inviteCode.slice(3)}`.toLowerCase();
+    const invited = crewSummarySchema.parse(
+      (await eve.get(`/api/v1/crews/invites/${encodeURIComponent(spaced)}`).expect(200)).body,
+    );
+    expect(invited).toMatchObject({ id: crew.id, name, memberCount: 1, maxMembers: 30 });
+    const unknownCode = crew.inviteCode === 'AAAAAA' ? 'CCCCCC' : 'AAAAAA';
+    const unknown = await eve.get(`/api/v1/crews/invites/${unknownCode}`);
+    expect(unknown.status).toBe(404);
+    expect(errorCode(unknown.body)).toBe('CREW_INVITE_NOT_FOUND');
+    expect((await eve.get('/api/v1/crews/invites/SSSSSS')).status).toBe(400);
+
+    // Le sigle, tapé en minuscules, retrouve aussi l'équipe.
+    const byTag = crewListResponseSchema.parse(
+      (await eve.get('/api/v1/crews?search=lf1').expect(200)).body,
+    );
+    expect(byTag.items.map((item) => item.id)).toContain(crew.id);
 
     const joined = crewSchema.parse(
       (await eve.post(`/api/v1/crews/${crew.id}/join`).expect(200)).body,
@@ -227,6 +257,45 @@ describe('Équipes : création, raid de la semaine et alliés sur la carte', () 
     await ada.post('/api/v1/crews/raid/claim').expect(200);
     expect((await profile()).foulees).toBe(foulees + 150);
     expect((await myCrew(ada))?.raid.claimed).toBe(true);
+  });
+
+  it('prévient chaque membre une seule fois quand le boss tombe', async () => {
+    const ada = await player('Ada');
+    const eve = await player('Eve');
+    const crew = await createCrew(ada, uniqueName('Alerte'));
+    await eve.post(`/api/v1/crews/${crew.id}/join`).expect(200);
+    for (const [client, token] of [
+      [ada, 'ExponentPushToken[raid-ada]'],
+      [eve, 'ExponentPushToken[raid-eve]'],
+    ] as const) {
+      await client
+        .put('/api/v1/notifications/devices')
+        .send({ token, platform: 'android' })
+        .expect(204);
+    }
+    const raidNotices = (playerId: string) =>
+      prisma.pushNotification.count({ where: { playerId, kind: 'crew-raid-done' } });
+
+    const before = await myCrew(ada);
+    const hp = before?.raid.hp ?? 0;
+    const weekStart = Date.parse(`${before?.raid.weekStart ?? ''}T00:00:00Z`);
+    // Juste assez de kilomètres pour le boss (10 dégâts par km entamé), d'une seule sortie.
+    const km = hp / 10 + 0.5;
+    const start = Math.max(weekStart + 60_000, Date.now() - (km / 12 + 0.3) * 3600_000);
+    await run(ada, line(freshLon(), km, start));
+    expect((await myCrew(ada))?.raid.done).toBe(true);
+    expect(await raidNotices(ada.user.id)).toBe(1);
+    expect(await raidNotices(eve.user.id)).toBe(1);
+    expect(
+      await prisma.pushNotification.findFirst({
+        where: { playerId: eve.user.id, kind: 'crew-raid-done' },
+      }),
+    ).toMatchObject({ title: 'Boss vaincu !', url: '/crew' });
+
+    // Boss déjà tombé : une autre sortie de la semaine ne renotifie pas.
+    await run(eve, line(freshLon(), 1.5, Date.now() - 10 * 60_000));
+    expect(await raidNotices(ada.user.id)).toBe(1);
+    expect(await raidNotices(eve.user.id)).toBe(1);
   });
 
   it('n’assiège ni n’attaque la zone d’un allié, et montre le sigle de l’équipe', async () => {

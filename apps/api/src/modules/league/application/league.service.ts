@@ -6,17 +6,17 @@ import {
   type StartDuelRequest,
   type UpdateLeagueDefenseRequest,
 } from '@runmon/contracts';
-import { battleCreature, eloDelta, leagueCreature, RULES } from '@runmon/game-core';
+import { eloDelta, leagueBattleCreature, RULES } from '@runmon/game-core';
 import { AppError } from '../../../common/errors/app-error.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
-import { type BattleRecord, BattlesService } from '../../battles/index.js';
+import { type BattleRecord, BattlesService, battleRewardKey } from '../../battles/index.js';
 import {
   type CreatureRecord,
   CreaturesRepository,
   playerNotOnboarded,
   toCreatureState,
 } from '../../creatures/index.js';
-import { CrewsRepository } from '../../crews/index.js';
+import { CrewRaidWatcher, CrewsRepository } from '../../crews/index.js';
 import { EconomyService, utcDayStart } from '../../economy/index.js';
 import { notices, NotificationsService } from '../../notifications/index.js';
 import { revengeDeadline } from '../domain/revenge.js';
@@ -55,6 +55,7 @@ export class LeagueService {
     private readonly battles: BattlesService,
     private readonly economy: EconomyService,
     private readonly crews: CrewsRepository,
+    private readonly raids: CrewRaidWatcher,
     private readonly notifications: NotificationsService,
   ) {}
 
@@ -187,7 +188,7 @@ export class LeagueService {
         revengeOfId: revenge?.id ?? null,
       });
       const fighter = (creature: CreatureRecord) =>
-        battleCreature(creature.id, leagueCreature(toCreatureState(creature)));
+        leagueBattleCreature(creature.id, toCreatureState(creature));
       await this.battles.create(
         tx,
         attackerId,
@@ -252,6 +253,8 @@ export class LeagueService {
     if (!(await this.league.resolveDuel(tx, duel.id, won ? 'won' : 'lost', delta, now))) return;
     await this.notifyDefender(tx, duel, record.id, won, delta, now);
     if (!duel.ranked) return;
+    // Un duel classé gagné entame le boss d'équipe de l'attaquant.
+    if (won) await this.raids.afterContribution(tx, duel.attackerId, { wins: 1, at: now }, now);
 
     // Toujours dans l'ordre des identifiants : deux duels croisés ne s'interbloquent pas.
     const updates = [
@@ -268,14 +271,14 @@ export class LeagueService {
       duel.attackerId,
       reward.foulees,
       'duel',
-      `duel:${duel.id}:foulees`,
+      battleRewardKey('duel', duel.id, 'foulees'),
     );
     await this.economy.grantHomeXp(
       tx,
       duel.attackerId,
       reward.xp,
       'duel',
-      `duel:${duel.id}:xp`,
+      battleRewardKey('duel', duel.id, 'xp'),
       now,
     );
     if (!won) {
@@ -284,7 +287,7 @@ export class LeagueService {
         duel.defenderId,
         L.defenseWinFoulees,
         'duel-defense',
-        `duel:${duel.id}:defense`,
+        battleRewardKey('duel', duel.id, 'defense'),
       );
     }
   }

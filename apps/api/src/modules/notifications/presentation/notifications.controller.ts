@@ -1,5 +1,7 @@
-import { Body, Controller, Delete, HttpCode, Param, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Put } from '@nestjs/common';
 import {
+  type NotificationSettings,
+  notificationSettingsSchema,
   pushDeviceParamsSchema,
   type RegisterPushDeviceRequest,
   registerPushDeviceRequestSchema,
@@ -11,6 +13,19 @@ import { NotificationsService } from '../application/notifications.service.js';
 @Controller({ path: 'notifications', version: '1' })
 export class NotificationsController {
   constructor(private readonly notifications: NotificationsService) {}
+
+  @Get('settings')
+  settings(@CurrentUser() user: AuthenticatedUser): Promise<NotificationSettings> {
+    return this.notifications.settings(user.id);
+  }
+
+  @Put('settings')
+  updateSettings(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(notificationSettingsSchema)) body: NotificationSettings,
+  ): Promise<NotificationSettings> {
+    return this.notifications.updateSettings(user.id, body);
+  }
 
   @Put('devices')
   @HttpCode(204)

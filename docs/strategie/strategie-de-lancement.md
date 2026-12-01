@@ -103,19 +103,19 @@ Ces règles s'appliquent au développement tant que ce document ne dit pas le co
 
 ### Checklist « Avant la bêta »
 
-| Élément                                                                                                  | État                                                                             |
-| -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Suivi GPS écran verrouillé (iOS et Android)                                                              | Fait dans le code (18/11/2026) ; **à valider sur appareils**, 10 sorties réelles |
-| Analytics produit (événements et cohortes D1, D7, D30, avec consentement)                                | À faire                                                                          |
-| Builds TestFlight et Android en test fermé ; vrais identifiants d'app (`com.example.runmon` aujourd'hui) | À faire                                                                          |
-| Politique de confidentialité et suppression de compte                                                    | À faire                                                                          |
-| Onboarding de 60 secondes jusqu'à la première récompense                                                 | À faire                                                                          |
-| 40 créatures illustrées (19 aujourd'hui)                                                                 | En cours                                                                         |
-| Import Apple Santé et Health Connect                                                                     | Fait dans le code (23/11/2026) ; **à valider sur appareils**                     |
-| Feature flag pour limiter les territoires et les équipes à la ville pilote                               | À faire                                                                          |
-| Sauvegarde locale de la sortie en cours (si le système tue l'app)                                        | À faire                                                                          |
-| Disponibilité de la marque « RunMon » (INPI, EUIPO, stores)                                              | À vérifier                                                                       |
-| Réponse écrite de Strava sur l'affichage des territoires                                                 | À demander                                                                       |
+| Élément                                                                                                  | État                                                                                      |
+| -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Suivi GPS écran verrouillé (iOS et Android)                                                              | Fait dans le code (18/11/2026) ; **à valider sur appareils**, 10 sorties réelles          |
+| Analytics produit (événements et cohortes D1, D7, D30, avec consentement)                                | Cohortes D1, D7, D30 faites dans le code (27/11/2026, ADR 0031) ; événements fins à faire |
+| Builds TestFlight et Android en test fermé ; vrais identifiants d'app (`com.example.runmon` aujourd'hui) | À faire                                                                                   |
+| Politique de confidentialité et suppression de compte                                                    | À faire                                                                                   |
+| Onboarding de 60 secondes jusqu'à la première récompense                                                 | À faire                                                                                   |
+| 40 créatures illustrées (61 espèces ont un sprite au 27/11/2026)                                         | En cours                                                                                  |
+| Import Apple Santé et Health Connect                                                                     | Fait dans le code (23/11/2026) ; **à valider sur appareils**                              |
+| Feature flag pour limiter les territoires et les équipes à la ville pilote                               | À faire                                                                                   |
+| Sauvegarde locale de la sortie en cours (si le système tue l'app)                                        | Fait dans le code (27/11/2026, ADR 0032) ; **à valider sur appareils**                    |
+| Disponibilité de la marque « RunMon » (INPI, EUIPO, stores)                                              | À vérifier                                                                                |
+| Réponse écrite de Strava sur l'affichage des territoires                                                 | À demander                                                                                |
 
 **Contraintes des stores** : sur Google Play, un compte développeur personnel récent doit faire un
 test fermé avec au moins 12 testeurs pendant 14 jours avant la production (seuil à revérifier). Sur

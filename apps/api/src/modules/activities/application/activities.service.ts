@@ -53,6 +53,8 @@ export interface IngestedActivity {
   externalId: string;
   kind: ActivityKind;
   points: readonly TrackPointDto[];
+  /** Pauses déclarées par l'application (ignorées si invalides). */
+  pauses?: readonly { from: number; to: number }[];
 }
 
 export type AcceptedRunHook = (
@@ -60,9 +62,24 @@ export type AcceptedRunHook = (
   run: AcceptedRun,
 ) => Promise<TerritoryOutcome>;
 
+/** Sortie acceptée, quelle que soit sa source (app ou import). */
+export type RecordedRunListener = (
+  tx: Prisma.TransactionClient,
+  run: { ownerId: string; distanceM: number; startedAt: Date; now: Date },
+) => Promise<void>;
+
 @Injectable()
 export class ActivitiesService {
   private acceptedRunHook: AcceptedRunHook | null = null;
+  private readonly recordedRunListeners: RecordedRunListener[] = [];
+
+  /**
+   * Les modules qui comptent les sorties acceptées (boss d'équipe) s'abonnent ici.
+   * Appelés dans la transaction, après l'écriture de la sortie ; imports compris.
+   */
+  onRecordedRun(listener: RecordedRunListener): void {
+    this.recordedRunListeners.push(listener);
+  }
 
   /** La carte s'enregistre ici : ce module ne dépend pas des territoires. */
   onAcceptedRun(hook: AcceptedRunHook): void {
@@ -91,6 +108,7 @@ export class ActivitiesService {
         externalId: request.clientId,
         kind: request.kind,
         points: request.points,
+        pauses: request.pauses,
       },
       now,
     );
@@ -111,7 +129,7 @@ export class ActivitiesService {
     if (existing) return existing;
     if (!(await this.creatures.playerExists(ownerId))) throw playerNotOnboarded();
 
-    const summary = summarizeTrack(input.points);
+    const summary = summarizeTrack(input.points, { pauses: input.pauses });
     // Toutes les sources : les horodatages viennent du client (ADR 0015).
     if (!summary.rejection && !isWithinAcceptedWindow(summary, now.getTime())) {
       throw AppError.conflict(
@@ -159,6 +177,7 @@ export class ActivitiesService {
           weather: lookup?.weather ?? null,
           terrain,
           groupSize: 1 + partners.length,
+          fileImport: source === 'gpx',
           localHour: localHourAt(summary.startedAt, utcOffset),
           history,
           team: {
@@ -203,6 +222,16 @@ export class ActivitiesService {
         const drops: DropRecord[] = [];
         for (const speciesId of outcome.dropSpeciesIds) {
           drops.push(await this.activities.createDrop(tx, ownerId, activity.id, speciesId));
+        }
+        if (outcome.status === 'accepted') {
+          for (const listener of this.recordedRunListeners) {
+            await listener(tx, {
+              ownerId,
+              distanceM: activity.distanceM,
+              startedAt: activity.startedAt,
+              now,
+            });
+          }
         }
         // Une trace importée ne touche pas à la carte (ADR 0015).
         if (outcome.status !== 'accepted' || !this.acceptedRunHook || source !== 'app') {

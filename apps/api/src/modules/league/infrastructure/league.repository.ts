@@ -6,9 +6,17 @@ import type { RevengeFacts } from '../domain/revenge.js';
 
 type Db = PrismaService | Prisma.TransactionClient;
 
+/** Nom et créature active (au plus une : index unique) de chaque joueur du duel. */
+const duelPlayer = {
+  select: {
+    displayName: true,
+    creatures: { where: { isActive: true }, select: { speciesId: true, level: true } },
+  },
+} satisfies Prisma.UserDefaultArgs;
+
 const duelInclude = {
-  attacker: { select: { displayName: true } },
-  defender: { select: { displayName: true } },
+  attacker: duelPlayer,
+  defender: duelPlayer,
   battle: { select: { id: true, status: true } },
   revenge: { select: { id: true } },
 } satisfies Prisma.DuelInclude;

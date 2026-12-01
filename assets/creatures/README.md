@@ -39,7 +39,7 @@ pixel pour pixel (`CreatureAvatar`, `src/shared/components`).
 
 Une espèce sans sprite s'affiche en silhouette teintée par son type.
 
-## Avancement (29 / 89)
+## Avancement (47 / 89)
 
 - Starters, lignes complètes : Flamorce, Pyrandre, Salamagma ; Aquajet, Castorrent,
   Castorage ; Florace, Hérissylve, Bogueron.
@@ -48,12 +48,29 @@ Une espèce sans sprite s'affiche en silhouette teintée par son type.
 - Stade 2 des communes, complet : Rainefoulée, Mulotrail, Chirofoulée, Ocelézard (flamme de
   queue effacée à la main : trop proche d'une créature de franchise), Bourdonvolt, Taupetrail,
   Hirondelan, Galopace, Louvrelais, Moinarun.
+- Stade 3 des communes, complet : Crapaulan, Sylvamulot, Noctaile, Varambre, Frelondre,
+  Taupemont, Hirondrafale, Étalongue, Loupeloton, Piafbitume. Varambre, Taupemont et Étalongue
+  repartent du stade 2 en `init_image` (force 90) : le premier jet de Varambre (lézard orange
+  dressé sur ses pattes arrière) était trop proche d'une créature de franchise, ceux de Taupemont
+  (golem-gorille) et d'Étalongue (poney) ne ressemblaient pas à l'animal.
 - Astuces de génération : passer le sprite du stade précédent en `color_image` garde la
   palette de la ligne ; quand le texte seul échoue (visage humain, bandeau changé en licol),
   partir du stade précédent en `init_image` (force 90) : c'est ce qui a marché pour Bourdonvolt
-  et Galopace.
-- Prochaines : les stades 3 des communes (Sylvamulot, Frelondre, Taupemont, Hirondrafale,
-  Étalongue, Loupeloton, Piafbitume…), puis les rares, épiques et légendaires.
+  et Galopace. À force 90, le sprite reste parfois trop proche du stade précédent (essai
+  Sylvamulot écarté) : préférer le texte seul quand il donne un animal reconnaissable.
+- Le compte d'essai ne lance qu'une génération à la fois : les enchaîner avec `wait_for_jobs`.
+- Formes de base des rares : Écurelan, Hulotin, Dardillon, Blairelet, Goélet, Pigeolet,
+  Étourniot, Matouflet. Écartés : Tritonnet (petit reptile debout à ventre orange, trop proche
+  d'un starter de franchise : le refaire à plat, à quatre pattes), Martinelle (silhouette
+  illisible : essayer la vue `side`), premier jet de Dardillon (bestiole jaune à poils ; décrire
+  l'arachnide pièce par pièce avec `text_guidance_scale` 12 a suffi).
+- Prochaines : Tritonnet et Martinelle, puis les stades 2 des rares (Tritonrun, Noisetrail,
+  Hulorun, Scorpiste…, avec le stade 1 en `color_image`), puis les épiques et les légendaires.
 - À revoir : Taupiot (museau peu lisible), Chirofoulée (silhouette un peu draconique),
-  Galopace (à peine plus grand que Trottinon), Louvrelais (bandana bleu, celui de Louvelet est
-  violet).
+  Galopace (à peine plus grand que Trottinon) ; stades 3 sans bandeau visible ou pas plus grands
+  que leur stade 2 : Sylvamulot, Varambre, Hirondrafale, Étalongue ; Frelondre (pattes avant en
+  pointes, à éloigner d'une créature de franchise). Dardillon reste sans bandeau : un scorpion
+  n'a pas de front où le poser.
+- Retouches à la main (gratuites, `pixelart_workbench edit`, `map_colors` limité à une zone) :
+  bandana de Louvrelais passé du bleu au violet de Louvelet ; bandeaux ajoutés sur le front de
+  Blairelet (brun) et Matouflet (gris), deux rangées de pixels, contour conservé.

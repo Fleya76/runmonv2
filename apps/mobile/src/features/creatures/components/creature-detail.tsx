@@ -1,4 +1,4 @@
-import type { Creature } from '@runmon/contracts';
+import type { Creature, ElementTypeDto } from '@runmon/contracts';
 import {
   ELEMENT_LABELS,
   findSpecies,
@@ -9,10 +9,11 @@ import {
   STAT_KEYS,
   STAT_LABELS,
 } from '@runmon/game-core';
-import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import * as Crypto from 'expo-crypto';
+import { useRef, useState } from 'react';
+import { Alert, Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
-import { usePlayer } from '@/features/player';
+import { useBuyEssences, usePlayer } from '@/features/player';
 import { Banner } from '@/shared/components/banner';
 import { CreatureAvatar } from '@/shared/components/creature-avatar';
 import { Pill } from '@/shared/components/pill';
@@ -202,6 +203,59 @@ function Role({ creature }: { creature: Creature }) {
   );
 }
 
+/**
+ * Essences manquantes achetées avec des Foulées (boutique, règles v6) : la
+ * monnaie gagnée en jouant débloque une évolution que le climat ou le milieu
+ * empêcheraient sinon.
+ */
+function BuyMissingEssences({
+  type,
+  missing,
+  foulees,
+}: {
+  type: ElementTypeDto;
+  missing: number;
+  foulees: number;
+}) {
+  const buy = useBuyEssences();
+  // Même identifiant pour une nouvelle tentative après un échec : un seul débit.
+  const clientId = useRef(Crypto.randomUUID());
+  const price = missing * RULES.foulees.essencePrice;
+  const affordable = foulees >= price;
+  const label = `${missing} Essences ${ELEMENT_LABELS[type]}`;
+
+  const confirm = () =>
+    Alert.alert(`Acheter ${label} ?`, `Pour ${formatNumber(price)} Foulées.`, [
+      { text: 'Annuler', style: 'cancel' },
+      {
+        text: 'Acheter',
+        onPress: () =>
+          buy.mutate(
+            { clientId: clientId.current, type, amount: missing },
+            {
+              onSuccess: () => {
+                clientId.current = Crypto.randomUUID();
+              },
+            },
+          ),
+      },
+    ]);
+
+  return (
+    <View className="gap-2">
+      {buy.isError ? <Banner tone="error" message={describeApiError(buy.error)} /> : null}
+      <Button variant="secondary" disabled={!affordable} pending={buy.isPending} onPress={confirm}>
+        <Text>{`Acheter ${label} (${formatNumber(price)} Foulées)`}</Text>
+      </Button>
+      {!affordable ? (
+        <Text variant="muted">
+          {`Il vous manque ${formatNumber(price - foulees)} Foulées : courses, duels et quêtes en rapportent.`}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 function Evolution({ creature }: { creature: Creature }) {
   const evolve = useEvolveCreature(creature.id);
   const player = usePlayer();
@@ -240,6 +294,18 @@ function Evolution({ creature }: { creature: Creature }) {
           value={evolution.progress ?? 0}
           label="Progression de la condition d’évolution"
         />
+        {cost && !evolution.canEvolve && balance < cost.amount ? (
+          <BuyMissingEssences
+            type={cost.type}
+            missing={cost.amount - balance}
+            foulees={player.data?.foulees ?? 0}
+          />
+        ) : null}
+        {cost && !canPay ? (
+          <Text variant="muted">
+            {`Autre voie : ${cost.amount} Essences ${ELEMENT_LABELS[cost.type]} (vous en avez ${balance}). Chaque km couru avec une créature ${ELEMENT_LABELS[cost.type]} active en rapporte une.`}
+          </Text>
+        ) : null}
       </View>
 
       {evolve.isError ? <Banner tone="error" message={describeApiError(evolve.error)} /> : null}

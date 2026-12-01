@@ -42,6 +42,33 @@ describe('registerRequestSchema', () => {
   });
 });
 
+describe('messages de validation', () => {
+  /** Message affiché sous le champ : en français, sans jargon de validation. */
+  const messageFor = (
+    result: { success: boolean; error?: { issues: { path: PropertyKey[]; message: string }[] } },
+    field: string,
+  ) => result.error?.issues.find((issue) => issue.path[0] === field)?.message;
+
+  it('explique en français un formulaire d’inscription vide', () => {
+    const result = registerRequestSchema.safeParse({ email: '', password: '', displayName: '' });
+    expect(messageFor(result, 'displayName')).toBe('Choisissez un nom affiché.');
+    expect(messageFor(result, 'email')).toBe('Saisissez votre adresse e-mail.');
+    expect(messageFor(result, 'password')).toBe(`Au moins ${PASSWORD_MIN_LENGTH} caractères.`);
+  });
+
+  it('donne un exemple seulement pour une adresse mal formée', () => {
+    const result = registerRequestSchema.safeParse({ ...base, email: 'ada@' });
+    expect(messageFor(result, 'email')).toBe(
+      'Saisissez une adresse e-mail valide, par exemple nom@exemple.fr.',
+    );
+  });
+
+  it('explique en français une connexion sans mot de passe', () => {
+    const result = loginRequestSchema.safeParse({ email: base.email, password: '' });
+    expect(messageFor(result, 'password')).toBe('Saisissez votre mot de passe.');
+  });
+});
+
 describe('loginRequestSchema', () => {
   it('ne révèle pas la politique de mot de passe', () => {
     expect(loginRequestSchema.safeParse({ email: base.email, password: 'court' }).success).toBe(

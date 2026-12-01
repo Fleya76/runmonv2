@@ -15,6 +15,7 @@ import {
   type Essences,
   essencesForRun,
   fouleesForRun,
+  getSpecies,
   isLinearTrack,
   restBonusXp,
   restDays,
@@ -42,6 +43,10 @@ export interface ActivityHistory {
   recentStarts: number[];
   /** Allure moyenne habituelle (s/km) sur ce type d'activité, si l'historique suffit. */
   usualPaceSPerKm: number | null;
+  /** Aucune sortie acceptée avant celle-ci : sa première rencontre est garantie (règles v6). */
+  firstAcceptedRun?: boolean;
+  /** XP déjà créditée le même jour par des traces importées d'un fichier (GPX, santé). */
+  importedSameDayM?: number;
 }
 
 export type TeamMember = CreatureState & { id: string };
@@ -70,6 +75,11 @@ export function decideActivity(input: {
   terrain?: readonly TerrainTag[];
   /** Coureurs de la sortie, soi compris (1 : seul). */
   groupSize?: number;
+  /**
+   * Trace importée d'un fichier ou d'une application de santé : son propre plafond
+   * quotidien, plus bas (règles v6), en plus du plafond général.
+   */
+  fileImport?: boolean;
   localHour: number;
   history: ActivityHistory;
   team: { active: TeamMember | null; others: TeamMember[] };
@@ -115,11 +125,14 @@ export function decideActivity(input: {
       pace < history.usualPaceSPerKm * FASTER_THAN_USUAL_RATIO,
   };
   const categories = runCategories(context);
-  const creditedXp = creditableXp({
+  const generalXp = creditableXp({
     validDistanceM: summary.validDistanceM,
     kind: input.kind,
     alreadyCreditedTodayM: history.creditedSameDayM,
   });
+  const creditedXp = input.fileImport
+    ? Math.min(generalXp, Math.max(0, RULES.import.dailyXpCapM - (history.importedSameDayM ?? 0)))
+    : generalXp;
 
   const active = input.team.active;
   if (creditedXp === 0 || !active) {
@@ -147,6 +160,7 @@ export function decideActivity(input: {
 
   const drops = rollDrops(context, createRng(input.seed), {
     streakWeeks: streakWeeks([...history.recentStarts, summary.startedAt], summary.startedAt),
+    firstRun: history.firstAcceptedRun === true,
   });
 
   return {
@@ -161,7 +175,7 @@ export function decideActivity(input: {
     ],
     dropSpeciesIds: drops.map((species) => species.id),
     restBonus: { days, xp: bonusXp },
-    essences: essencesForRun(categories, creditedXp),
+    essences: essencesForRun(categories, creditedXp, getSpecies(active.speciesId).type),
     foulees: fouleesForRun(creditedXp),
   };
 }

@@ -1,6 +1,6 @@
 import type { Battle, BattleFighterDto } from '@runmon/contracts';
 import { describe, expect, it } from 'vitest';
-import { coachTip } from './battle-coach';
+import { coachTip, defeatTip } from './battle-coach';
 
 function fighter(speciesId: string, overrides: Partial<BattleFighterDto> = {}): BattleFighterDto {
   return {
@@ -42,6 +42,8 @@ function battle(
     expiresAt: null,
     createdAt: '2026-11-13T18:00:00.000Z',
     finishedAt: null,
+    rewards: null,
+    arena: null,
     ...overrides,
   };
 }
@@ -96,5 +98,30 @@ describe('coachTip', () => {
     expect(
       coachTip(battle([fighter('aquajet')], [fighter('flamorce')], { status: 'finished' })),
     ).toBeNull();
+  });
+});
+
+describe('defeatTip', () => {
+  const finished = { status: 'finished', expecting: null } as const;
+
+  it('nomme les types qui auraient frappé plus fort', () => {
+    const tip = defeatTip(
+      battle([fighter('florace', { hp: 0 })], [fighter('flamorce')], {
+        ...finished,
+        result: 'lost',
+      }),
+    );
+    expect(tip).toBe(
+      'Flamorce est de type Feu. Une créature de type Eau ou Terre frapperait plus fort.',
+    );
+  });
+
+  it('se tait après une victoire ou pendant le combat', () => {
+    expect(
+      defeatTip(
+        battle([fighter('aquajet')], [fighter('flamorce')], { ...finished, result: 'won' }),
+      ),
+    ).toBeNull();
+    expect(defeatTip(battle([fighter('aquajet')], [fighter('flamorce')]))).toBeNull();
   });
 });

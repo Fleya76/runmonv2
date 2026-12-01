@@ -10,6 +10,7 @@ import { registerMissionPaths } from './missions/openapi.js';
 import { registerNotificationPaths } from './notifications/openapi.js';
 import { registerProjectPaths } from './projects/openapi.js';
 import { registerSeasonPaths } from './seasons/openapi.js';
+import { registerShopPaths } from './shop/openapi.js';
 import { registerStepsPaths } from './steps/openapi.js';
 import { registerStravaPaths } from './strava/openapi.js';
 import { registerTerritoryPaths } from './territories/openapi.js';
@@ -37,6 +38,7 @@ export function buildOpenApiDocument(): OpenApiDocument {
   registerSeasonPaths(registry);
   registerNotificationPaths(registry);
   registerStravaPaths(registry);
+  registerShopPaths(registry);
   registerStepsPaths(registry);
 
   const config: DocumentConfig = {

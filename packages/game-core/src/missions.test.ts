@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   dailyMissions,
+  fittingRunMissions,
   EMPTY_DAY_STATS,
   findMission,
   missionProgress,
@@ -109,5 +110,56 @@ describe('missions de la semaine (ADR 0021)', () => {
     const stats = { distanceM: 0, runs: 0, duelsWon: 7, battlesWon: 9 };
     expect(weeklyProgress(mission, stats)).toBe(5);
     expect(weeklyProgress(mission, { ...stats, duelsWon: 2 })).toBe(2);
+  });
+});
+
+describe('missions de course à la mesure du joueur (règles v6)', () => {
+  const runIds = (typicalRunM: number | null) =>
+    new Set(
+      Array.from(
+        { length: 60 },
+        (_, day) =>
+          dailyMissions('joueur', 20_000 + day, { typicalRunM }).find((m) => m.kind === 'run')?.id,
+      ),
+    );
+
+  it('donne 1 km à un joueur sans historique', () => {
+    expect(runIds(null)).toEqual(new Set(['move-1k']));
+  });
+
+  it('ne demande pas 5 km à un débutant à 2 km par sortie', () => {
+    expect(runIds(2_000)).toEqual(new Set(['move-1k']));
+  });
+
+  it('varie entre 3 et 5 km pour une sortie habituelle de 5 km', () => {
+    expect(runIds(5_000)).toEqual(new Set(['move-3k', 'move-5k']));
+  });
+
+  it('propose la plus proche à un marathonien, jamais 1 km', () => {
+    expect(runIds(15_000)).toEqual(new Set(['move-5k']));
+  });
+
+  it('borne les missions de distance de la semaine à la moyenne habituelle', () => {
+    const weeklyRunIds = (typicalWeekM: number | null) =>
+      new Set(
+        Array.from(
+          { length: 80 },
+          (_, week) =>
+            weeklyMissions('joueur', 2_900 + week, { typicalWeekM }).find((m) => m.kind === 'run')
+              ?.id,
+        ),
+      );
+    expect(weeklyRunIds(5_000)).toEqual(new Set(['week-runs-3']));
+    expect(weeklyRunIds(null)).toEqual(new Set(['week-move-10k', 'week-runs-3']));
+    expect(weeklyRunIds(40_000)).toEqual(
+      new Set(['week-move-10k', 'week-move-20k', 'week-runs-3']),
+    );
+  });
+});
+
+describe('fittingRunMissions', () => {
+  it('retient la plus proche quand aucune ne convient', () => {
+    const missions = [{ target: 1_000 }, { target: 3_000 }];
+    expect(fittingRunMissions(missions, 30_000)).toEqual([{ target: 3_000 }]);
   });
 });

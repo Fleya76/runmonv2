@@ -115,6 +115,20 @@ describe('decideActivity', () => {
     });
   });
 
+  it('plafonne plus bas les traces importées d’un fichier (règles v6)', () => {
+    const long = { ...summary, validDistanceM: 40_000, rawDistanceM: 40_000 };
+    expect(decideActivity({ ...base, summary: long, fileImport: true }).creditedXp).toBe(30_000);
+    const later = decideActivity({
+      ...base,
+      summary: long,
+      fileImport: true,
+      history: { ...history, creditedSameDayM: 25_000, importedSameDayM: 25_000 },
+    });
+    expect(later.creditedXp).toBe(5_000);
+    // Enregistrée par l'app : plafond général seulement.
+    expect(decideActivity({ ...base, summary: long }).creditedXp).toBe(40_000);
+  });
+
   it('ajoute 15 % d’XP par jour de repos, 2 au plus, sans toucher au plafond', () => {
     const rested = decideActivity({
       ...base,
@@ -135,7 +149,7 @@ describe('decideActivity', () => {
   it('active Plante en forêt et Sociable en groupe (ADR 0016)', () => {
     const forest = decideActivity({ ...base, terrain: ['forest'] });
     expect(forest.categories).toEqual(['plant']);
-    expect(forest.essences).toEqual({ plant: 25 });
+    expect(forest.essences).toMatchObject({ plant: 25 });
     expect(forest.updatedCreatures[0]?.metrics.trailDistanceM).toBe(5_000);
 
     const group = decideActivity({ ...base, groupSize: 2 });
@@ -143,10 +157,11 @@ describe('decideActivity', () => {
     expect(group.updatedCreatures[0]?.metrics.groupRuns).toBe(1);
   });
 
-  it('donne 5 Essences par km crédité pour chaque type activé', () => {
-    expect(decideActivity(base).essences).toEqual({ normal: 25 });
+  it('donne 5 Essences par km crédité pour chaque type activé, plus l’affinité de l’active', () => {
+    // Créature active de type Feu : 1 Essence Feu par km (règles v6).
+    expect(decideActivity(base).essences).toEqual({ normal: 25, fire: 5 });
     const night = decideActivity({ ...base, localHour: 22 });
-    expect(night.essences).toEqual({ dark: 25 });
+    expect(night.essences).toEqual({ dark: 25, fire: 5 });
   });
 
   it('tire les mêmes rencontres pour la même graine, jusqu’à 2 pour 5 km', () => {
@@ -161,6 +176,15 @@ describe('decideActivity', () => {
     expect(drops.some((ids) => ids.length === 0)).toBe(true);
     expect(drops.some((ids) => ids.length === 2)).toBe(true);
     expect(drops.every((ids) => ids.length <= 2)).toBe(true);
+  });
+
+  it('garantit une rencontre à la première sortie acceptée (règles v6)', () => {
+    const first = { ...history, recentStarts: [], firstAcceptedRun: true };
+    for (let seed = 0; seed < 40; seed += 1) {
+      expect(
+        decideActivity({ ...base, history: first, seed }).dropSpeciesIds.length,
+      ).toBeGreaterThan(0);
+    }
   });
 });
 

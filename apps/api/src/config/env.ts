@@ -64,6 +64,8 @@ const envSchema = z
     EXPO_ACCESS_TOKEN: z.string().min(1).optional(),
     /** Intervalle d'envoi de la file des notifications ; 0 le coupe (tests). */
     PUSH_DISPATCH_INTERVAL_MS: z.coerce.number().int().min(0).default(10_000),
+    /** Intervalle du tour des rappels (série en danger, créature reposée, ADR 0033) ; 0 le coupe. */
+    REMINDER_INTERVAL_MS: z.coerce.number().int().min(0).default(1_800_000),
 
     /**
      * URL publique de l'API (sans `/api/v1`), vue par Strava et par le navigateur du

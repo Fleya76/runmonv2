@@ -9,20 +9,21 @@ import {
   weekIndex,
 } from '@runmon/game-core';
 import { AppError } from '../../../common/errors/app-error.js';
+import { raidWeek } from '../domain/raid-week.js';
 import { CreaturesRepository, playerNotOnboarded } from '../../creatures/index.js';
 import { EconomyService } from '../../economy/index.js';
 import { notices, NotificationsService } from '../../notifications/index.js';
+import { generateInviteCode } from '../domain/invite-code.js';
 import {
+  CrewInviteCodeTakenError,
   CrewNameTakenError,
   type CrewRecord,
   CrewsRepository,
 } from '../infrastructure/crews.repository.js';
 
 const C = RULES.crew;
+const INVITE_CODE_ATTEMPTS = 3;
 const DAY_MS = 24 * 3600 * 1000;
-const WEEK_MS = 7 * DAY_MS;
-/** Le 5 janvier 1970 était un lundi : origine des semaines (voir `weekIndex`). */
-const MONDAY_EPOCH_MS = 4 * 24 * 3600 * 1000;
 
 const notMember = () =>
   AppError.conflict(CrewErrorCode.NotMember, 'Vous n’êtes dans aucune équipe.');
@@ -71,12 +72,11 @@ export class CrewsService {
 
   /** L'équipe, les points de chacun et l'état du boss de la semaine, pour `viewerId`. */
   private async view(crew: CrewRecord, viewerId: string, now: Date): Promise<CrewView> {
-    const week = weekIndex(now.getTime());
-    const weekStart = new Date(MONDAY_EPOCH_MS + week * WEEK_MS);
+    const { index: week, start: weekStart, end: weekEnd } = raidWeek(now);
     const weeks = await this.crews.weekOf(
       crew.members.map((member) => member.playerId),
       weekStart,
-      new Date(weekStart.getTime() + WEEK_MS),
+      weekEnd,
     );
     const points = new Map([...weeks].map(([playerId, stats]) => [playerId, raidPoints(stats)]));
     const hp = raidHp(crew.members.length);
@@ -106,11 +106,7 @@ export class CrewsService {
   async create(ownerId: string, request: CreateCrewRequest, now = new Date()): Promise<CrewView> {
     let crewId: string;
     try {
-      crewId = await this.creatures.transaction(async (tx) => {
-        if (!(await this.creatures.lockPlayer(tx, ownerId))) throw playerNotOnboarded();
-        if (await this.crews.membership(ownerId, tx)) throw alreadyMember();
-        return this.crews.create(tx, ownerId, { name: request.name, tag: request.tag });
-      });
+      crewId = await this.createWithFreshCode(ownerId, request);
     } catch (error) {
       if (error instanceof CrewNameTakenError) {
         throw AppError.conflict(CrewErrorCode.NameTaken, 'Ce nom d’équipe est déjà pris.');
@@ -118,6 +114,42 @@ export class CrewsService {
       throw error;
     }
     return this.loaded(crewId, ownerId, now);
+  }
+
+  /**
+   * Création avec un code d'invitation neuf : sur 27⁶ codes, une collision est
+   * rarissime ; on retire alors un code, quelques fois au plus.
+   */
+  private async createWithFreshCode(ownerId: string, request: CreateCrewRequest): Promise<string> {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await this.creatures.transaction(async (tx) => {
+          if (!(await this.creatures.lockPlayer(tx, ownerId))) throw playerNotOnboarded();
+          if (await this.crews.membership(ownerId, tx)) throw alreadyMember();
+          return this.crews.create(tx, ownerId, {
+            name: request.name,
+            tag: request.tag,
+            inviteCode: generateInviteCode(),
+          });
+        });
+      } catch (error) {
+        if (!(error instanceof CrewInviteCodeTakenError) || attempt >= INVITE_CODE_ATTEMPTS) {
+          throw error;
+        }
+      }
+    }
+  }
+
+  /** L'équipe d'un code d'invitation, pour l'afficher avant de la rejoindre. */
+  async byInviteCode(inviteCode: string) {
+    const crew = await this.crews.findByInviteCode(inviteCode);
+    if (!crew) {
+      throw AppError.notFound(
+        CrewErrorCode.InviteNotFound,
+        'Aucune équipe pour ce code : vérifiez-le auprès de votre club.',
+      );
+    }
+    return crew;
   }
 
   async join(playerId: string, crewId: string, now = new Date()): Promise<CrewView> {

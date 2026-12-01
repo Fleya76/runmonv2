@@ -21,3 +21,8 @@ Une décision par fichier, numérotée, jamais réécrite : une décision rempla
 | [0028](0028-pas-quotidiens.md)                    | Pas quotidiens : XP « Partout » plafonnée, missions de pas                   | Acceptée |
 | [0029](0029-import-apple-sante-health-connect.md) | Import depuis Apple Santé et Health Connect                                  | Acceptée |
 | [0030](0030-bestiaire-joueur.md)                  | Bestiaire du joueur : espèces vues et capturées, sans nouvelle table         | Acceptée |
+| [0031](0031-mesure-de-retention.md)               | Mesure de rétention D1, D7, D30 avec consentement                            | Acceptée |
+| [0032](0032-regles-v6.md)                         | Règles v6 : premier jour, Essences, boutique, pauses, ligue, anti-triche     | Acceptée |
+| [0033](0033-rappels-et-reglages-notifications.md) | Rappels push et catégories de notifications                                  | Acceptée |
+| [0034](0034-invitation-equipe-et-boss-vaincu.md)  | Code d'invitation d'équipe et notification « boss vaincu »                   | Acceptée |
+| [0035](0035-recurrence-saine.md)                  | Récurrence saine : semaine de repos, heures calmes, Camp apaisé              | Acceptée |

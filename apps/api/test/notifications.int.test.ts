@@ -21,6 +21,16 @@ type Client = Awaited<ReturnType<typeof signUp>>;
 
 const DAY_MS = 24 * 3600 * 1000;
 
+/**
+ * Midi à Paris aujourd'hui : en dehors des heures calmes (ADR 0035), pour que les
+ * envois ne dépendent pas de l'heure à laquelle les tests tournent.
+ */
+function daytime(): Date {
+  const noon = new Date();
+  noon.setUTCHours(11, 0, 0, 0);
+  return noon;
+}
+
 function token(): string {
   return `ExponentPushToken[${randomUUID()}]`;
 }
@@ -52,7 +62,7 @@ describe('Notifications push', () => {
 
   beforeEach(async () => {
     // Chaque test part d'une file vide.
-    await dispatcher.dispatch();
+    await dispatcher.dispatch(daytime());
   });
 
   afterAll(async () => {
@@ -147,7 +157,7 @@ describe('Notifications push', () => {
       const { ada, eve } = await rivals();
       const device = await withDevice(eve);
       const first = await duel(ada);
-      expect(await dispatcher.dispatch()).toMatchObject({ sent: 1 });
+      expect(await dispatcher.dispatch(daytime())).toMatchObject({ sent: 1 });
       const [message] = pushes.to(device);
       expect(message).toMatchObject({
         title: first.won ? 'Votre défense est tombée' : 'Votre défense a tenu',
@@ -160,7 +170,7 @@ describe('Notifications push', () => {
       expect(message?.body).toContain('Ada');
 
       await duel(ada);
-      await dispatcher.dispatch();
+      await dispatcher.dispatch(daytime());
       expect(pushes.to(device)).toHaveLength(1);
     });
 
@@ -184,7 +194,7 @@ describe('Notifications push', () => {
       const device = await withDevice(eve);
       await duel(ada, { opponentId: eve.user.id });
       await duel(ada, { opponentId: eve.user.id });
-      await dispatcher.dispatch();
+      await dispatcher.dispatch(daytime());
       const received = pushes.to(device);
       expect(received).toHaveLength(2);
       expect(received[0]).toMatchObject({
@@ -226,7 +236,7 @@ describe('Notifications push', () => {
         ).body,
       );
       expect(raid.territory.takenCells).toBeGreaterThan(0);
-      await dispatcher.dispatch();
+      await dispatcher.dispatch(daytime());
       const received = pushes.to(device);
       expect(received).toHaveLength(1);
       expect(received[0]).toMatchObject({
@@ -238,6 +248,105 @@ describe('Notifications push', () => {
   });
 
   describe('envoi', () => {
+    it('garde les alertes de conflit la nuit et les résume au matin (ADR 0035)', async () => {
+      const { client } = await player('Ada');
+      const device = await withDevice(client);
+      const alert = (kind: string, title: string) =>
+        prisma.pushNotification.create({
+          data: {
+            playerId: client.user.id,
+            kind,
+            dedupeKey: `test:${randomUUID()}`,
+            title,
+            body: 'Détail.',
+            url: '/zones',
+          },
+        });
+      await alert('territory-lost', 'Territoire perdu');
+      await alert('garrison-hit', 'Votre zone est attaquée');
+      await alert('duel-defense', 'Votre défense est tombée');
+      const mine = () => prisma.pushNotification.findMany({ where: { playerId: client.user.id } });
+
+      // 23 h à Paris : rien ne part, tout reste en file.
+      const night = new Date(daytime().getTime() + 11 * 3600_000);
+      await dispatcher.dispatch(night);
+      expect((await mine()).every((n) => n.status === 'pending')).toBe(true);
+      expect(pushes.sent.some((message) => message.to === device)).toBe(false);
+
+      // Le lendemain matin, un seul message pour les trois alertes.
+      await dispatcher.dispatch(new Date(daytime().getTime() + DAY_MS - 2 * 3600_000));
+      const received = pushes.sent.filter((message) => message.to === device);
+      expect(received).toHaveLength(1);
+      expect(received[0]).toMatchObject({
+        title: 'Pendant votre absence',
+        body: '1 défense en ligue, 1 zone attaquée, 1 zone perdue.',
+      });
+      expect((await mine()).every((n) => n.status === 'sent')).toBe(true);
+    });
+
+    it('garde aussi le boss vaincu pour le matin, mais pas un import lancé par le joueur', async () => {
+      const { client } = await player('Ada');
+      const device = await withDevice(client);
+      for (const [kind, title] of [
+        ['crew-raid-done', 'Boss vaincu !'],
+        ['strava-import', 'Sortie Strava importée'],
+      ] as const) {
+        await prisma.pushNotification.create({
+          data: {
+            playerId: client.user.id,
+            kind,
+            dedupeKey: `test:${randomUUID()}`,
+            title,
+            body: 'Détail.',
+          },
+        });
+      }
+      const received = () => pushes.sent.filter((message) => message.to === device);
+
+      await dispatcher.dispatch(new Date(daytime().getTime() + 11 * 3600_000));
+      expect(received().map((message) => message.title)).toEqual(['Sortie Strava importée']);
+
+      // Au matin, le boss part seul, tel quel : ce n'est pas une alerte à résumer.
+      await dispatcher.dispatch(new Date(daytime().getTime() + DAY_MS - 2 * 3600_000));
+      expect(received().map((message) => message.title)).toEqual([
+        'Sortie Strava importée',
+        'Boss vaincu !',
+      ]);
+    });
+
+    it('au-delà de 3 alertes de conflit en 24 h, les suivantes attendent', async () => {
+      const { client } = await player('Ada');
+      const device = await withDevice(client);
+      const sentAt = daytime();
+      await prisma.pushNotification.createMany({
+        data: [1, 2, 3].map((index) => ({
+          playerId: client.user.id,
+          kind: 'duel-defense',
+          dedupeKey: `test:${randomUUID()}:${index}`,
+          title: 'Votre défense a tenu',
+          body: 'Détail.',
+          status: 'sent' as const,
+          sentAt,
+        })),
+      });
+      await prisma.pushNotification.create({
+        data: {
+          playerId: client.user.id,
+          kind: 'garrison-hit',
+          dedupeKey: `test:${randomUUID()}`,
+          title: 'Votre zone est attaquée',
+          body: 'Détail.',
+        },
+      });
+      await dispatcher.dispatch(new Date(sentAt.getTime() + 3600_000));
+      expect(pushes.sent.some((message) => message.to === device)).toBe(false);
+      const waiting = await prisma.pushNotification.findFirstOrThrow({
+        where: { playerId: client.user.id, kind: 'garrison-hit' },
+      });
+      // Remise en file sans compter de tentative.
+      expect(waiting).toMatchObject({ status: 'pending', attempts: 0 });
+    });
+
     it('réessaie quand le service est injoignable, et oublie les appareils désinstallés', async () => {
       const { ada, eve } = await rivals();
       const kept = await withDevice(eve);
@@ -250,13 +359,13 @@ describe('Notifications push', () => {
       await duel(ada);
 
       pushes.failNext = true;
-      expect(await dispatcher.dispatch()).toMatchObject({ sent: 0, retried: 1 });
+      expect(await dispatcher.dispatch(daytime())).toMatchObject({ sent: 0, retried: 1 });
       const pending = await prisma.pushNotification.findFirstOrThrow({
         where: { playerId: eve.user.id },
       });
       expect(pending).toMatchObject({ status: 'pending', attempts: 1 });
 
-      expect(await dispatcher.dispatch()).toMatchObject({ sent: 1 });
+      expect(await dispatcher.dispatch(daytime())).toMatchObject({ sent: 1 });
       expect(pushes.to(kept)).toHaveLength(1);
       expect(await prisma.pushDevice.count({ where: { token: uninstalled } })).toBe(0);
       expect(
@@ -269,7 +378,7 @@ describe('Notifications push', () => {
       const device = await withDevice(eve);
       await duel(ada);
       await eve.delete(`/api/v1/notifications/devices/${encodeURIComponent(device)}`).expect(204);
-      expect(await dispatcher.dispatch()).toMatchObject({ skipped: 1 });
+      expect(await dispatcher.dispatch(daytime())).toMatchObject({ skipped: 1 });
       expect(pushes.to(device)).toHaveLength(0);
     });
   });

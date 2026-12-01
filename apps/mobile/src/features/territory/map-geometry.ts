@@ -47,8 +47,33 @@ export function withAlpha(hex: string, alpha: number): string {
   return `${hex.slice(0, 7)}${byte.toString(16).padStart(2, '0')}`;
 }
 
-/** Région de départ : la zone du joueur, sinon sa position, sinon Paris. */
+/**
+ * Ville pilote de la bêta (docs/strategie § 3) : Rouen, centre et quais. C'est là
+ * que les territoires vivent ; un joueur sans zone ni position y arrive.
+ */
+export const PILOT_CITY = { name: 'Rouen', lat: 49.4404, lon: 1.0939 } as const;
+
+/** Au-delà, le joueur regarde une carte loin de la ville pilote. */
+const PILOT_RADIUS_KM = 25;
+
+/** Région de départ : la zone du joueur, sinon la ville pilote. */
 export function initialRegion(center: { lat: number; lon: number } | null): MapRegion {
-  const point = center ?? { lat: 48.8566, lon: 2.3522 };
+  const point = center ?? PILOT_CITY;
   return { latitude: point.lat, longitude: point.lon, latitudeDelta: 0.02, longitudeDelta: 0.02 };
+}
+
+/** Distance approchée (km) entre deux points : assez juste à l'échelle d'une ville. */
+export function distanceKm(
+  a: { lat: number; lon: number },
+  b: { lat: number; lon: number },
+): number {
+  const kmPerDegLat = 111.195;
+  const dLat = (a.lat - b.lat) * kmPerDegLat;
+  const dLon = (a.lon - b.lon) * kmPerDegLat * Math.cos(((a.lat + b.lat) / 2) * (Math.PI / 180));
+  return Math.hypot(dLat, dLon);
+}
+
+/** La région affichée est-elle loin de la ville pilote ? */
+export function farFromPilot(region: MapRegion): boolean {
+  return distanceKm({ lat: region.latitude, lon: region.longitude }, PILOT_CITY) > PILOT_RADIUS_KM;
 }

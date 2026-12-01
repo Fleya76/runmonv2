@@ -13,6 +13,7 @@ import { Text } from '@/shared/components/ui/text';
 import { TextField } from '@/shared/components/text-field';
 import { applyApiError } from '@/shared/lib/form-errors';
 import { useAuth } from '../auth-provider';
+import { AuthHeader } from './auth-header';
 
 export function SignInForm() {
   const { signIn } = useAuth();
@@ -20,6 +21,7 @@ export function SignInForm() {
     control,
     handleSubmit,
     setError,
+    setFocus,
     formState: { errors, isSubmitting },
   } = useForm<LoginInput, unknown, LoginRequest>({
     resolver: zodResolver(loginRequestSchema),
@@ -38,6 +40,7 @@ export function SignInForm() {
 
   return (
     <>
+      <AuthHeader />
       <Text variant="h1">Connexion</Text>
       {errors.root?.message && <Banner tone="error" message={errors.root.message} />}
       <Controller
@@ -54,6 +57,10 @@ export function SignInForm() {
             onChangeText={field.onChange}
             onBlur={field.onBlur}
             error={errors.email?.message}
+            ref={field.ref}
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => setFocus('password')}
           />
         )}
       />
@@ -70,6 +77,9 @@ export function SignInForm() {
             onChangeText={field.onChange}
             onBlur={field.onBlur}
             error={errors.password?.message}
+            ref={field.ref}
+            returnKeyType="go"
+            onSubmitEditing={() => void onSubmit()}
           />
         )}
       />

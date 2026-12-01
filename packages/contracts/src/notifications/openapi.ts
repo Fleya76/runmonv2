@@ -1,8 +1,42 @@
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { errorResponses, json, sessionSecurity as security } from '../common/openapi.js';
-import { pushDeviceParamsSchema, registerPushDeviceRequestSchema } from './schemas.js';
+import {
+  notificationSettingsSchema,
+  pushDeviceParamsSchema,
+  registerPushDeviceRequestSchema,
+} from './schemas.js';
 
 export function registerNotificationPaths(registry: OpenAPIRegistry): void {
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/notifications/settings',
+    operationId: 'getNotificationSettings',
+    tags: ['notifications'],
+    summary: 'Catégories de notifications reçues',
+    security,
+    responses: {
+      200: { description: 'Réglages.', content: json(notificationSettingsSchema) },
+      ...errorResponses(401),
+    },
+  });
+
+  registry.registerPath({
+    method: 'put',
+    path: '/api/v1/notifications/settings',
+    operationId: 'updateNotificationSettings',
+    tags: ['notifications'],
+    summary: 'Choisir les catégories de notifications reçues',
+    description:
+      'Une catégorie coupée n’est plus mise en file (rien n’est envoyé plus tard). Idempotent. ' +
+      'Joueur sans starter → 409.',
+    security,
+    request: { body: { content: json(notificationSettingsSchema) } },
+    responses: {
+      200: { description: 'Nouveaux réglages.', content: json(notificationSettingsSchema) },
+      ...errorResponses(400, 401, 409),
+    },
+  });
+
   registry.registerPath({
     method: 'put',
     path: '/api/v1/notifications/devices',

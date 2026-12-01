@@ -1,25 +1,51 @@
 import { ApiError } from '@runmon/api-client';
-import type { Battle, BattleActionDto, BattleSide } from '@runmon/contracts';
-import { findMove, findSpecies } from '@runmon/game-core';
+import type {
+  Battle,
+  BattleActionDto,
+  BattleArena,
+  BattleRewards,
+  BattleSide,
+} from '@runmon/contracts';
+import { ELEMENT_LABELS, findMove, findSpecies } from '@runmon/game-core';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  View,
+} from 'react-native';
+import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { CreatureAvatar, speciesInfo } from '@/features/creatures';
 import { DropCard, usePendingDrops } from '@/features/drops';
+import { useDuels, useStartDuel } from '@/features/league';
 import { Banner } from '@/shared/components/banner';
 import { GameIcon } from '@/shared/components/game-icon';
 import { PixelFrame } from '@/shared/components/pixel-frame';
+import { ResourceChip } from '@/shared/components/resource-chip';
 import { QueryState } from '@/shared/components/query-state';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
 import { ELEMENT_STYLE } from '@/shared/lib/element-style';
+import { formatNumber } from '@/shared/lib/format';
 import { describeApiError } from '@/shared/lib/form-errors';
 import { useColors } from '@/shared/lib/theme';
 import { cn } from '@/shared/lib/utils';
+import { defeatTip } from '../battle-coach';
 import { useBattle, usePlayTurn } from '../battle-queries';
-import { benchOf, fighterName, isVictory, lastTurnLines, resultMessage } from '../battle-text';
+import {
+  benchOf,
+  fighterName,
+  isVictory,
+  lastTurnLines,
+  type Matchup,
+  moveMatchup,
+  resultMessage,
+} from '../battle-text';
 import { type BattlePlayback, useBattlePlayback } from '../use-battle-playback';
-import { BattleCoach, BattleHelp } from './battle-help';
+import { CoachBubble } from './battle-help';
 import { BreathPips, FighterPlate, FighterSprite } from './fighter-panel';
 
 const PLAY_ERRORS: Partial<Record<string, string>> = {
@@ -28,30 +54,71 @@ const PLAY_ERRORS: Partial<Record<string, string>> = {
   BATTLE_ENDED: 'Ce combat est terminé.',
 };
 
-/** Décor de l'arène selon le mode : sous-bois, arène de ligue, ville assiégée. */
-const ARENAS: Record<Battle['mode'], { sky: readonly string[]; horizon: string; ground: string }> =
-  {
-    wild: {
-      sky: ['bg-sky-light', 'bg-sky-light', 'bg-paper'],
-      horizon: 'bg-leaf-dark',
-      ground: 'bg-leaf border-leaf-light',
-    },
-    duel: {
-      sky: ['bg-night-900', 'bg-night-800', 'bg-violet-dark'],
-      horizon: 'bg-night-700',
-      ground: 'bg-night-600 border-night-400',
-    },
-    siege: {
-      sky: ['bg-night-900', 'bg-ruby-dark', 'bg-ember-dark'],
-      horizon: 'bg-night-800',
-      ground: 'bg-bark border-gold-dark',
-    },
-    assault: {
-      sky: ['bg-night-900', 'bg-ruby-dark', 'bg-ember-dark'],
-      horizon: 'bg-night-800',
-      ground: 'bg-bark border-gold-dark',
-    },
-  };
+interface Decor {
+  sky: readonly string[];
+  horizon: string;
+  ground: string;
+}
+
+/** Décor des combats de ligue et de territoire : arène de nuit, ville assiégée. */
+const MODE_DECORS: Record<Exclude<Battle['mode'], 'wild'>, Decor> = {
+  duel: {
+    sky: ['bg-night-900', 'bg-night-800', 'bg-violet-dark'],
+    horizon: 'bg-night-700',
+    ground: 'bg-night-600 border-night-400',
+  },
+  siege: {
+    sky: ['bg-night-900', 'bg-ruby-dark', 'bg-ember-dark'],
+    horizon: 'bg-night-800',
+    ground: 'bg-bark border-gold-dark',
+  },
+  assault: {
+    sky: ['bg-night-900', 'bg-ruby-dark', 'bg-ember-dark'],
+    horizon: 'bg-night-800',
+    ground: 'bg-bark border-gold-dark',
+  },
+};
+
+/** Décors des rencontres sauvages (DA § 4.3), selon le milieu de la sortie. */
+const WILD_DECORS: Record<BattleArena, Decor> = {
+  route: {
+    sky: ['bg-sky-light', 'bg-sky-light', 'bg-paper'],
+    horizon: 'bg-leaf-dark',
+    ground: 'bg-stone border-paper-shade',
+  },
+  city: {
+    sky: ['bg-sky-light', 'bg-night-200', 'bg-stone'],
+    horizon: 'bg-night-600',
+    ground: 'bg-night-400 border-stone',
+  },
+  forest: {
+    sky: ['bg-sky-light', 'bg-leaf', 'bg-leaf-dark'],
+    horizon: 'bg-bark',
+    ground: 'bg-leaf-dark border-leaf',
+  },
+  mountain: {
+    sky: ['bg-sky', 'bg-sky-light', 'bg-night-200'],
+    horizon: 'bg-night-400',
+    ground: 'bg-stone border-paper',
+  },
+  shore: {
+    sky: ['bg-sky-light', 'bg-sky-light', 'bg-paper'],
+    horizon: 'bg-sky',
+    ground: 'bg-paper-shade border-paper',
+  },
+};
+
+/** Prairie : rencontre dont le décor n'est pas connu (combat engagé avant les décors). */
+const MEADOW: Decor = {
+  sky: ['bg-sky-light', 'bg-sky-light', 'bg-paper'],
+  horizon: 'bg-leaf-dark',
+  ground: 'bg-leaf border-leaf-light',
+};
+
+function decorOf(battle: Battle): Decor {
+  if (battle.mode !== 'wild') return MODE_DECORS[battle.mode];
+  return battle.arena ? WILD_DECORS[battle.arena] : MEADOW;
+}
 
 const FLEE_TEXTS = {
   wild: {
@@ -75,6 +142,17 @@ const FLEE_TEXTS = {
     action: 'Abandonner',
   },
 } as const;
+
+/** « Auto » termine le combat d'un coup : ce que le joueur cède, selon le mode. */
+const AUTO_TEXTS = {
+  wild: 'L’IA joue jusqu’au bout sans tenter de capture : vaincue, la créature s’échappera.',
+  siege: 'L’IA joue le siège jusqu’au bout, sans retour en arrière.',
+  duel: 'L’IA joue le duel jusqu’au bout ; le résultat compte pour votre classement.',
+  assault: 'L’IA joue l’assaut jusqu’au bout, sans retour en arrière.',
+} as const;
+
+/** Phrases visibles dans la boîte de dialogue : les dernières, la plus récente en bas. */
+const MAX_DIALOG_LINES = 3;
 
 export function BattleView({ battleId }: { battleId: string }) {
   const { data, error, isPending, refetch } = useBattle(battleId);
@@ -101,8 +179,21 @@ function Pad({ className }: { className: string }) {
   );
 }
 
-function Arena({ battle, playback }: { battle: Battle; playback: BattlePlayback }) {
-  const decor = ARENAS[battle.mode];
+/**
+ * Arène : elle prend toute la hauteur que les commandes laissent. Les deux
+ * combattants sont ancrés en bas (l'adversaire sur l'horizon, le joueur au
+ * premier plan) pour rester posés sur le décor quelle que soit la hauteur.
+ */
+function Arena({
+  battle,
+  playback,
+  rise,
+}: {
+  battle: Battle;
+  playback: BattlePlayback;
+  rise: boolean;
+}) {
+  const decor = decorOf(battle);
   const fighter = (side: BattleSide) => {
     const team = playback.snapshot[side];
     const current = team.fighters[team.active];
@@ -111,7 +202,7 @@ function Arena({ battle, playback }: { battle: Battle; playback: BattlePlayback 
     const effect = frame?.effect?.side === side ? frame.effect : null;
     const callout = frame?.callout?.side === side ? frame.callout : null;
     return {
-      name: fighterName(battle, side, team.active),
+      name: findSpecies(current.speciesId)?.name ?? current.speciesId,
       current,
       sprite: (
         <FighterSprite
@@ -119,7 +210,8 @@ function Arena({ battle, playback }: { battle: Battle; playback: BattlePlayback 
           fighter={current}
           effectKind={effect?.kind ?? null}
           effectKey={effect ? (frame?.eventIndex ?? null) : null}
-          callout={callout && frame ? { text: callout.text, key: frame.eventIndex } : null}
+          callout={callout && frame ? { ...callout, key: frame.eventIndex } : null}
+          rise={side === 'a' && rise}
         />
       ),
     };
@@ -128,7 +220,12 @@ function Arena({ battle, playback }: { battle: Battle; playback: BattlePlayback 
   const me = fighter('a');
 
   return (
-    <PixelFrame variant="tile" raised contentClassName="h-80 overflow-hidden">
+    <PixelFrame
+      variant="tile"
+      raised
+      className="min-h-64 flex-1"
+      contentClassName="overflow-hidden"
+    >
       <View className="absolute inset-0">
         {decor.sky.map((band, index) => (
           <View key={index} className={cn('flex-1', band)} />
@@ -139,8 +236,8 @@ function Arena({ battle, playback }: { battle: Battle; playback: BattlePlayback 
 
       {foe ? (
         <>
-          <Pad className="absolute right-4 top-36" />
-          <View className="absolute right-6 top-10">{foe.sprite}</View>
+          <Pad className="absolute bottom-32 right-4" />
+          <View className="absolute bottom-28 right-6">{foe.sprite}</View>
           <View className="absolute left-2 top-2 w-44">
             <FighterPlate side="b" name={foe.name} fighter={foe.current} />
           </View>
@@ -159,39 +256,78 @@ function Arena({ battle, playback }: { battle: Battle; playback: BattlePlayback 
   );
 }
 
-/** Boîte de dialogue du combat : la dernière ligne en évidence, les précédentes en retrait. */
-function DialogBox({ lines, intro }: { lines: string[]; intro: string }) {
+/**
+ * Boîte de dialogue du combat, de hauteur fixe : la dernière ligne en évidence,
+ * les précédentes en retrait. Pendant l'animation d'un tour, la toucher la passe.
+ * Chaque nouvelle ligne est annoncée seule aux lecteurs d'écran.
+ */
+function DialogBox({
+  lines,
+  intro,
+  playing,
+  onSkip,
+}: {
+  lines: string[];
+  intro: string;
+  playing: boolean;
+  onSkip: () => void;
+}) {
+  const latest = lines.at(-1) ?? intro;
+  useEffect(() => {
+    AccessibilityInfo.announceForAccessibilityWithOptions(latest, { queue: true });
+  }, [latest]);
+
   return (
-    <PixelFrame
-      variant="paper"
-      raised
-      accessibilityLiveRegion="polite"
-      contentClassName="min-h-20 justify-center gap-1 px-3 py-2"
+    <Pressable
+      disabled={!playing}
+      onPress={onSkip}
+      accessibilityRole={playing ? 'button' : 'text'}
+      accessibilityLabel={playing ? 'Passer l’animation du tour' : latest}
     >
-      {lines.length > 0 ? (
-        lines.map((line, index) => (
-          <Text
-            key={`${index}-${line}`}
-            className={cn(
-              'text-ink',
-              index === lines.length - 1 ? 'font-pixel text-base' : 'text-sm opacity-60',
-            )}
-          >
-            {line}
+      <PixelFrame variant="paper" raised contentClassName="h-24 overflow-hidden px-3 py-2">
+        {playing ? (
+          <Text variant="micro" className="text-ink self-end opacity-70">
+            Toucher pour passer
           </Text>
-        ))
-      ) : (
-        <Text className="font-pixel text-ink text-base">{intro}</Text>
-      )}
-    </PixelFrame>
+        ) : null}
+        <View className="flex-1 justify-end gap-1">
+          {lines.length > 0 ? (
+            lines.map((line, index) => (
+              <Text
+                key={`${index}-${line}`}
+                numberOfLines={2}
+                className={cn(
+                  'text-ink',
+                  index === lines.length - 1 ? 'font-pixel text-base' : 'text-sm opacity-60',
+                )}
+              >
+                {line}
+              </Text>
+            ))
+          ) : (
+            <Text className="font-pixel text-ink text-base">{intro}</Text>
+          )}
+        </View>
+      </PixelFrame>
+    </Pressable>
   );
 }
 
-/** Capacité : bande à la couleur du type, coût en Souffle, puissance. */
+const MATCHUP_LABELS: Record<Matchup, string | null> = {
+  strong: 'efficace',
+  weak: 'résistée',
+  neutral: null,
+};
+
+/**
+ * Capacité : bande à la couleur du type, flèche d'efficacité contre l'adversaire,
+ * puissance (ou effet d'une capacité de soutien) et coût en Souffle.
+ */
 function MoveButton({
   moveId,
   fallbackType,
   breath,
+  matchup,
   disabled,
   pending,
   onPress,
@@ -199,6 +335,7 @@ function MoveButton({
   moveId: string;
   fallbackType: keyof typeof ELEMENT_STYLE;
   breath: number;
+  matchup: Matchup | null;
   disabled: boolean;
   pending: boolean;
   onPress: () => void;
@@ -207,12 +344,19 @@ function MoveButton({
   const move = findMove(moveId);
   const type = move?.type ?? fallbackType;
   const cost = move?.breathCost ?? 0;
+  const attack = move !== undefined && move.power > 0;
   const affordable = cost <= breath;
   const inactive = disabled || !affordable;
+  const matchupLabel = matchup ? MATCHUP_LABELS[matchup] : null;
   const detail = [
     cost > 0 ? `Souffle ${cost}` : 'Gratuit',
-    move && move.power > 0 ? `Puissance ${move.power}` : 'Soutien',
-  ].join(', ');
+    attack ? `Puissance ${move.power}` : 'Soutien',
+    `type ${ELEMENT_LABELS[type]}`,
+    matchupLabel,
+    affordable ? null : 'Souffle insuffisant',
+  ]
+    .filter((part) => part !== null)
+    .join(', ');
   return (
     <Pressable
       accessibilityRole="button"
@@ -239,17 +383,24 @@ function MoveButton({
               {move?.name ?? moveId}
             </Text>
             {pending ? <ActivityIndicator size="small" color={colors.foreground} /> : null}
+            {matchup === 'strong' ? <GameIcon name="up" size={12} /> : null}
+            {matchup === 'weak' ? <GameIcon name="down" size={12} /> : null}
           </View>
-          <View className="flex-row items-center justify-between">
-            <Text variant="micro" className="text-[10px]">
-              {move && move.power > 0 ? `Puiss ${move.power}` : 'Soutien'}
-            </Text>
+          <View className="flex-row items-center justify-between gap-1">
+            {attack ? (
+              <View className="flex-row items-center gap-1">
+                <GameIcon name="sword" size={12} />
+                <Text className="font-pixel text-paper text-sm">{move.power}</Text>
+              </View>
+            ) : (
+              <Text numberOfLines={2} className="text-night-200 flex-1 text-xs leading-tight">
+                {move?.description ?? 'Soutien'}
+              </Text>
+            )}
             {cost > 0 ? (
               <BreathPips breath={Math.min(cost, breath)} max={cost} />
             ) : (
-              <Text variant="micro" className="text-[10px]">
-                Gratuit
-              </Text>
+              <Text variant="micro">Gratuit</Text>
             )}
           </View>
         </PixelFrame>
@@ -258,7 +409,7 @@ function MoveButton({
   );
 }
 
-/** Créatures de réserve, pour remplacer celle qui combat (prend le tour) ou une créature K.O. */
+/** Créatures de réserve, en rangée qui défile : type et PV pour choisir sans retenir. */
 function Bench({
   battle,
   title,
@@ -277,42 +428,54 @@ function Bench({
   return (
     <View className="gap-2">
       <Text variant="micro">{title}</Text>
-      <View className="flex-row flex-wrap gap-2">
-        {bench.map((fighter) => {
-          const name = speciesInfo(fighter.speciesId).name;
-          return (
-            <Pressable
-              key={fighter.index}
-              accessibilityRole="button"
-              accessibilityLabel={`Envoyer ${name}, ${fighter.hp} PV`}
-              accessibilityState={{ disabled, busy: pendingTo === fighter.index }}
-              disabled={disabled}
-              onPress={() => onPick(fighter.index)}
-              className={cn('active:opacity-80', disabled && 'opacity-50')}
-            >
-              <PixelFrame variant="panel" raised contentClassName="items-center px-2 pb-1">
-                <CreatureAvatar speciesId={fighter.speciesId} size={64} />
-                <Text variant="small" className="text-paper">
-                  {name}
-                </Text>
-                <Text variant="micro" className="text-[10px]">{`${fighter.hp} PV`}</Text>
-              </PixelFrame>
-            </Pressable>
-          );
-        })}
-      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <View className="flex-row gap-2 pb-1">
+          {bench.map((fighter) => {
+            const name = speciesInfo(fighter.speciesId).name;
+            const type = findSpecies(fighter.speciesId)?.type ?? null;
+            return (
+              <Pressable
+                key={fighter.index}
+                accessibilityRole="button"
+                accessibilityLabel={`Envoyer ${name}${type ? `, type ${ELEMENT_LABELS[type]}` : ''}, ${fighter.hp} PV`}
+                accessibilityState={{ disabled, busy: pendingTo === fighter.index }}
+                disabled={disabled}
+                onPress={() => onPick(fighter.index)}
+                className={cn('active:opacity-80', disabled && 'opacity-50')}
+              >
+                <PixelFrame variant="panel" raised contentClassName="items-center px-2 pb-1">
+                  <CreatureAvatar speciesId={fighter.speciesId} size={64} />
+                  <Text variant="small" className="text-paper">
+                    {name}
+                  </Text>
+                  <View className="flex-row items-center gap-1">
+                    {type ? <GameIcon name={ELEMENT_STYLE[type].icon} size={12} /> : null}
+                    <Text variant="micro">{`${fighter.hp} PV`}</Text>
+                  </View>
+                </PixelFrame>
+              </Pressable>
+            );
+          })}
+        </View>
+      </ScrollView>
     </View>
   );
 }
 
-/** Commandes du tour (docs/design/direction-artistique.md § 4.3) : capacités 2 × 2, puis actions. */
-function Actions({ battle }: { battle: Battle }) {
+/**
+ * Commandes du tour (DA § 4.3) : capacités 2 × 2 (ou l'équipe, à la même place),
+ * puis la rangée d'actions. Elles restent en place pendant l'animation, verrouillées,
+ * pour que le pouce retrouve tout au même endroit.
+ */
+function Commands({ battle, locked }: { battle: Battle; locked: boolean }) {
   const play = usePlayTurn(battle.id);
-  const [benchOpen, setBenchOpen] = useState(false);
+  const [showTeam, setShowTeam] = useState(false);
   const me = battle.sides.a.fighters[battle.sides.a.active];
   if (!me) return null;
 
-  const send = (action: BattleActionDto) => play.mutate({ step: battle.step, action });
+  const busy = locked || play.isPending;
+  const send = (action: BattleActionDto) =>
+    play.mutate({ step: battle.step, action }, { onSuccess: () => setShowTeam(false) });
   const pendingKind = play.isPending ? play.variables.action : null;
   const errorMessage =
     play.error instanceof ApiError
@@ -329,28 +492,43 @@ function Actions({ battle }: { battle: Battle }) {
       { text: 'Rester', style: 'cancel' },
       { text: flee.action, style: 'destructive', onPress: () => send({ kind: 'flee' }) },
     ]);
+  const confirmAuto = () =>
+    Alert.alert('Laisser l’IA finir ?', AUTO_TEXTS[battle.mode], [
+      { text: 'Jouer moi-même', style: 'cancel' },
+      { text: 'Lancer Auto', onPress: () => send({ kind: 'auto' }) },
+    ]);
 
   return (
-    <View className="gap-3">
+    <View className={cn('gap-2', locked && 'opacity-60')}>
       {errorMessage ? <Banner tone="error" message={errorMessage} /> : null}
-      <View accessibilityRole="menu" className="-m-1 flex-row flex-wrap">
-        {me.moves.map((moveId) => (
-          <MoveButton
-            key={moveId}
-            moveId={moveId}
-            fallbackType={ownType}
-            breath={me.breath}
-            disabled={play.isPending}
-            pending={pendingKind?.kind === 'move' && pendingKind.move === moveId}
-            onPress={() => send({ kind: 'move', move: moveId })}
-          />
-        ))}
-      </View>
+      {showTeam ? (
+        <Bench
+          battle={battle}
+          title="Qui envoyer ? Changer prend le tour"
+          disabled={busy}
+          pendingTo={pendingKind?.kind === 'switch' ? pendingKind.to : null}
+          onPick={(to) => send({ kind: 'switch', to })}
+        />
+      ) : (
+        <View accessibilityRole="menu" className="-m-1 flex-row flex-wrap">
+          {me.moves.map((moveId) => (
+            <MoveButton
+              key={moveId}
+              moveId={moveId}
+              fallbackType={ownType}
+              breath={me.breath}
+              matchup={moveMatchup(battle, moveId)}
+              disabled={busy}
+              pending={pendingKind?.kind === 'move' && pendingKind.move === moveId}
+              onPress={() => send({ kind: 'move', move: moveId })}
+            />
+          ))}
+        </View>
+      )}
       {battle.mode === 'wild' ? (
         <Button
           variant="reward"
-          size="lg"
-          disabled={play.isPending}
+          disabled={busy}
           pending={pendingKind?.kind === 'capture'}
           onPress={() => send({ kind: 'capture' })}
         >
@@ -358,42 +536,28 @@ function Actions({ battle }: { battle: Battle }) {
           <Text>{`Capturer (${Math.round(battle.captureChance * 100)} %)`}</Text>
         </Button>
       ) : null}
-      {benchOpen ? (
-        <Bench
-          battle={battle}
-          title="Changer de créature (prend le tour)"
-          disabled={play.isPending}
-          pendingTo={pendingKind?.kind === 'switch' ? pendingKind.to : null}
-          onPick={(to) => send({ kind: 'switch', to })}
-        />
-      ) : null}
       <View className="flex-row gap-2">
         {hasBench ? (
           <Button
             variant="secondary"
             className="flex-1"
-            accessibilityState={{ expanded: benchOpen }}
-            disabled={play.isPending}
-            onPress={() => setBenchOpen((open) => !open)}
+            accessibilityState={{ expanded: showTeam }}
+            disabled={busy}
+            onPress={() => setShowTeam((open) => !open)}
           >
-            <Text>Équipe</Text>
+            <Text>{showTeam ? 'Capacités' : 'Équipe'}</Text>
           </Button>
         ) : null}
         <Button
           variant="secondary"
           className="flex-1"
-          disabled={play.isPending}
+          disabled={busy}
           pending={pendingKind?.kind === 'auto'}
-          onPress={() => send({ kind: 'auto' })}
+          onPress={confirmAuto}
         >
           <Text>Auto</Text>
         </Button>
-        <Button
-          variant="secondary"
-          className="flex-1"
-          disabled={play.isPending}
-          onPress={confirmFlee}
-        >
+        <Button variant="secondary" className="flex-1" disabled={busy} onPress={confirmFlee}>
           <Text>{flee.action}</Text>
         </Button>
       </View>
@@ -401,16 +565,16 @@ function Actions({ battle }: { battle: Battle }) {
   );
 }
 
-/** La créature du joueur est K.O. : il choisit qui la remplace. */
-function Replacement({ battle }: { battle: Battle }) {
+/** La créature du joueur est K.O. : il choisit qui la remplace, à la place des capacités. */
+function Replacement({ battle, locked }: { battle: Battle; locked: boolean }) {
   const play = usePlayTurn(battle.id);
   return (
-    <View className="gap-3">
+    <View className={cn('gap-3', locked && 'opacity-60')}>
       {play.error ? <Banner tone="error" message={describeApiError(play.error)} /> : null}
       <Bench
         battle={battle}
         title="Votre créature est K.O. : qui envoyez-vous ?"
-        disabled={play.isPending}
+        disabled={locked || play.isPending}
         pendingTo={
           play.isPending && play.variables.action.kind === 'switch'
             ? play.variables.action.to
@@ -430,39 +594,143 @@ function resultTitle(battle: Battle): string {
   return 'Défaite';
 }
 
-/** Fin de combat : bandeau de victoire ou de défaite, puis la suite. */
+/**
+ * Revanche du défenseur battu en duel classé (ligue) : proposée tant que le délai
+ * court, depuis le combat revu.
+ */
+function RevengeButton({ battle }: { battle: Battle }) {
+  const router = useRouter();
+  const duels = useDuels();
+  const revenge = useStartDuel();
+  // Heure d'ouverture de l'écran : le délai de revanche se compte en heures.
+  const [openedAt] = useState(() => Date.now());
+  const duel = duels.data?.find((item) => item.id === battle.duelId);
+  if (!duel?.revengeUntil || new Date(duel.revengeUntil).getTime() <= openedAt) return null;
+  return (
+    <View className="gap-2">
+      {revenge.error ? <Banner tone="error" message={describeApiError(revenge.error)} /> : null}
+      <Button
+        size="lg"
+        pending={revenge.isPending}
+        onPress={() =>
+          revenge.mutate(
+            { revengeOf: duel.id },
+            {
+              onSuccess: (started) => {
+                if (started.battleId) {
+                  router.replace({
+                    pathname: '/battle/[battleId]',
+                    params: { battleId: started.battleId },
+                  });
+                }
+              },
+            },
+          )
+        }
+      >
+        <Text>{`Revanche contre ${duel.opponentName}`}</Text>
+      </Button>
+    </View>
+  );
+}
+
+/** Durée du défilement des gains (instantané si animations réduites). */
+const COUNT_UP_MS = 700;
+const COUNT_UP_STEPS = 14;
+
+/** Valeur qui défile de 0 jusqu'à `target`. */
+function useCountUp(target: number): number {
+  const reduceMotion = useReducedMotion();
+  const [step, setStep] = useState(reduceMotion ? COUNT_UP_STEPS : 0);
+  useEffect(() => {
+    if (step >= COUNT_UP_STEPS) return;
+    const timer = setTimeout(() => setStep((value) => value + 1), COUNT_UP_MS / COUNT_UP_STEPS);
+    return () => clearTimeout(timer);
+  }, [step]);
+  return Math.round((target * step) / COUNT_UP_STEPS);
+}
+
+/** Gains réellement crédités : Foulées et XP qui défilent. */
+function Rewards({ rewards }: { rewards: BattleRewards }) {
+  const foulees = useCountUp(rewards.foulees);
+  const xp = useCountUp(rewards.xp);
+  return (
+    <View className="flex-row flex-wrap justify-center gap-2">
+      {rewards.foulees > 0 ? (
+        <ResourceChip
+          icon="coin"
+          value={`+${formatNumber(foulees)}`}
+          label={`${formatNumber(rewards.foulees)} Foulées gagnées`}
+        />
+      ) : null}
+      {rewards.xp > 0 ? (
+        <ResourceChip
+          icon="orb"
+          value={`+${formatNumber(xp)} XP`}
+          label={`${formatNumber(rewards.xp)} XP gagnée par votre créature active`}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * Fin de combat. Victoire : le bandeau tombe en place, couronne en tête.
+ * Défaite : écran calme, la créature se relève dans l'arène, un conseil du coach,
+ * la revanche si elle est possible. Pas de punition visuelle.
+ */
 function Result({ battle }: { battle: Battle }) {
   const router = useRouter();
+  const reduceMotion = useReducedMotion();
   const drops = usePendingDrops();
   const opponent = battle.sides.b.fighters[0];
   const name = opponent ? speciesInfo(opponent.speciesId).name : 'La créature';
   const drop = drops.data?.find((item) => item.id === battle.dropId);
   const message = resultMessage(battle, name);
   const won = isVictory(battle);
+  const tip = defeatTip(battle);
   return (
-    <View className="gap-4">
-      <PixelFrame
-        variant="panel"
-        ring={won ? 'gold' : 'stone'}
-        raised
-        accessibilityRole="alert"
-        accessibilityLiveRegion="polite"
-        contentClassName="items-center gap-2 px-4 py-4"
-      >
-        {won ? <GameIcon name="crown" size={48} /> : null}
-        <Text variant="display" role="heading" className={won ? 'text-gold' : 'text-night-200'}>
-          {resultTitle(battle)}
-        </Text>
-        {message ? <Text className="text-center">{message}</Text> : null}
-      </PixelFrame>
+    <View className="gap-3">
+      <Animated.View entering={won && !reduceMotion ? FadeInDown.duration(400) : undefined}>
+        <PixelFrame
+          variant="panel"
+          ring={won ? 'gold' : 'stone'}
+          raised
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          contentClassName="items-center gap-2 px-4 py-4"
+        >
+          {won ? <GameIcon name="crown" size={48} /> : null}
+          <Text variant="display" role="heading" className={won ? 'text-gold' : 'text-night-200'}>
+            {resultTitle(battle)}
+          </Text>
+          {message ? <Text className="text-center">{message}</Text> : null}
+          {battle.rewards && (battle.rewards.foulees > 0 || battle.rewards.xp > 0) ? (
+            <Rewards rewards={battle.rewards} />
+          ) : null}
+        </PixelFrame>
+      </Animated.View>
+      {tip ? (
+        <PixelFrame variant="paper" contentClassName="flex-row items-center gap-2 px-3 py-2">
+          <GameIcon name="orb" size={24} />
+          <Text className="text-ink flex-1 text-sm">{tip}</Text>
+        </PixelFrame>
+      ) : null}
       {battle.result === 'captured' && drop ? <DropCard drop={drop} /> : null}
+      {battle.mode === 'duel' && battle.perspective === 'defender' && !won ? (
+        <RevengeButton battle={battle} />
+      ) : null}
       {battle.mode === 'siege' || battle.mode === 'assault' ? (
         <Button size="lg" onPress={() => router.navigate('/map')}>
           <Text>Voir la carte</Text>
         </Button>
       ) : null}
       {battle.mode === 'duel' ? (
-        <Button size="lg" onPress={() => router.navigate('/league')}>
+        <Button
+          size={battle.perspective === 'defender' && !won ? 'default' : 'lg'}
+          variant={battle.perspective === 'defender' && !won ? 'secondary' : 'default'}
+          onPress={() => router.navigate('/league')}
+        >
           <Text>Retour à l’Arène</Text>
         </Button>
       ) : null}
@@ -473,31 +741,36 @@ function Result({ battle }: { battle: Battle }) {
   );
 }
 
-/** Lignes affichées pendant un long rejeu (« Auto ») : les dernières seulement. */
-const MAX_PLAYBACK_LINES = 4;
-
+/**
+ * Écran de combat, sans défilement sur un téléphone courant : l'arène prend la
+ * hauteur libre, la boîte de dialogue a une hauteur fixe, les commandes restent
+ * ancrées en bas, sous le pouce.
+ */
 function BattleContent({ battle }: { battle: Battle }) {
   const playback = useBattlePlayback(battle);
-  const lines = playback.lines?.slice(-MAX_PLAYBACK_LINES) ?? lastTurnLines(battle);
+  const lines = (playback.lines ?? lastTurnLines(battle)).slice(-MAX_DIALOG_LINES);
   const active = battle.status === 'active';
+  const finished = !active && !playback.playing;
+  const owner = battle.perspective === 'owner';
   return (
-    <View className="gap-3">
-      <Arena battle={battle} playback={playback} />
+    <View className="flex-1 gap-3">
+      <Arena battle={battle} playback={playback} rise={finished && !isVictory(battle)} />
       <DialogBox
         lines={lines}
         intro={`${fighterName(battle, 'b', 0)} vous barre la route. Que faites-vous ?`}
+        playing={playback.playing}
+        onSkip={playback.skip}
       />
-      {playback.playing ? (
-        <Button variant="ghost" onPress={playback.skip}>
-          <Text>Passer</Text>
-        </Button>
+      {finished ? (
+        <Result battle={battle} />
       ) : (
         <>
-          {active && battle.perspective === 'owner' ? <BattleCoach battle={battle} /> : null}
-          {active && battle.expecting === 'action' ? <Actions battle={battle} /> : null}
-          {active && battle.expecting === 'replace' ? <Replacement battle={battle} /> : null}
-          {active ? <BattleHelp /> : null}
-          {active ? null : <Result battle={battle} />}
+          {active && owner && !playback.playing ? <CoachBubble battle={battle} /> : null}
+          {battle.expecting === 'replace' ? (
+            <Replacement battle={battle} locked={playback.playing} />
+          ) : owner ? (
+            <Commands battle={battle} locked={playback.playing || !active} />
+          ) : null}
         </>
       )}
     </View>

@@ -20,6 +20,68 @@ describe('summarizeTrack (anti-triche, specs 5.5)', () => {
     expect(isLinearTrack(summary)).toBe(true);
   });
 
+  describe('pauses déclarées par l’application', () => {
+    // 15 min à 10 km/h, pause de 10 min, puis 15 min repartant du même point de départ :
+    // sans pause, le segment de reprise ajouterait 2,5 km faits « pendant la pause ».
+    const before = straightTrack({ points: 181, speedKmh: 10 });
+    const lastBefore = before.at(-1)?.t ?? 0;
+    const pause = { from: lastBefore + 1_000, to: lastBefore + 601_000 };
+    const after = straightTrack({ points: 181, speedKmh: 10, start: pause.to + 1_000 });
+    const points = [...before, ...after];
+
+    it('retire la durée de la pause et le chemin qui l’enjambe', () => {
+      const paused = summarizeTrack(points, { pauses: [pause] });
+      const plain = summarizeTrack(points);
+      expect(plain.durationS).toBe(1800 + 602);
+      expect(paused.durationS).toBe(1800 + 2);
+      expect(paused.validDistanceM).toBeGreaterThan(4_990);
+      expect(paused.validDistanceM).toBeLessThan(5_010);
+      expect(plain.validDistanceM).toBeGreaterThan(7_000);
+    });
+
+    it('ignore une pause qui contient des points (elle gonflerait l’allure)', () => {
+      const fake = { from: before[10]?.t ?? 0, to: before[100]?.t ?? 0 };
+      expect(summarizeTrack(before, { pauses: [fake] }).durationS).toBe(900);
+    });
+
+    it('ignore une pause hors de la sortie ou chevauchant une autre', () => {
+      const outside = { from: lastBefore + 3_600_000, to: lastBefore + 3_700_000 };
+      const overlapping = { from: pause.from + 1_000, to: pause.to - 1_000 };
+      const summary = summarizeTrack(points, { pauses: [pause, overlapping, outside] });
+      expect(summary.durationS).toBe(1800 + 2);
+    });
+  });
+
+  describe('allure soutenue (règles v6)', () => {
+    it('refuse 30 min de vélo à 22 km/h, sous le plafond de 25 km/h par segment', () => {
+      const summary = summarizeTrack(straightTrack({ points: 361, speedKmh: 22 }));
+      expect(summary.validDistanceM).toBe(0);
+      expect(summary.rejection).toBe('MOSTLY_TOO_FAST');
+    });
+
+    it('accepte un footing rapide à 16 km/h', () => {
+      const summary = summarizeTrack(straightTrack({ points: 361, speedKmh: 16 }));
+      expect(summary.rejection).toBeNull();
+      expect(summary.validDistanceM).toBe(summary.rawDistanceM);
+    });
+
+    it('accepte un sprint d’une minute à 22 km/h au milieu d’un footing', () => {
+      const jog = straightTrack({ points: 121, speedKmh: 10 });
+      const lastJog = jog.at(-1);
+      const sprint = straightTrack({
+        points: 13,
+        speedKmh: 22,
+        start: (lastJog?.t ?? 0) + 5_000,
+      }).map((point) => ({ ...point, lat: point.lat - 48.85 + (lastJog?.lat ?? 0) }));
+      const summary = summarizeTrack([...jog, ...sprint]);
+      expect(summary.tooFastSegments).toBe(0);
+    });
+
+    it('rejette aussi ces segments pour la carte', () => {
+      expect(validSegments(straightTrack({ points: 361, speedKmh: 22 }))).toEqual([]);
+    });
+  });
+
   it('refuse une activité en voiture', () => {
     const summary = summarizeTrack(straightTrack({ points: 200, speedKmh: 50 }));
     expect(summary.validDistanceM).toBe(0);

@@ -27,6 +27,7 @@ export function toDuelDto(duel: DuelRecord, viewerId: string, now = new Date()):
     result: duel.result === null ? null : attacking ? duel.result : flipped,
     ratingDelta: attacking ? duel.ratingDelta : -duel.ratingDelta,
     opponentName: attacking ? duel.defender.displayName : duel.attacker.displayName,
+    opponentCreature: (attacking ? duel.defender : duel.attacker).creatures[0] ?? null,
     opponentRating: attacking ? duel.defenderRating : duel.attackerRating,
     // Le défenseur ne voit le combat qu'une fois terminé.
     battleId: attacking || duel.result !== null ? (duel.battle?.id ?? null) : null,

@@ -2,10 +2,12 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useAuth, useCurrentUser } from '@/features/auth';
+import { NotificationSettingsPanel } from '@/features/notifications';
 import { QueryState } from '@/shared/components/query-state';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
 import { usePlayer } from '../player-queries';
+import { AnalyticsConsentToggle } from './analytics-consent';
 import { PlayerSummary } from './player-summary';
 
 /**
@@ -39,6 +41,8 @@ export function PlayerProfile() {
       <Button variant="secondary" size="lg" onPress={() => router.push('/activities')}>
         <Text>Journal des sorties</Text>
       </Button>
+      {player?.onboarded ? <NotificationSettingsPanel /> : null}
+      {player ? <AnalyticsConsentToggle enabled={player.analyticsConsent === true} /> : null}
       <Button
         variant="ghost"
         pending={signingOut}

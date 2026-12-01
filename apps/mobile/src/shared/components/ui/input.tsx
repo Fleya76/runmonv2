@@ -1,10 +1,15 @@
 import { cn } from '@/shared/lib/utils';
+import { useState } from 'react';
 import { Platform, TextInput } from 'react-native';
 
 function Input({
   className,
+  onFocus,
+  onBlur,
   ...props
 }: React.ComponentProps<typeof TextInput> & React.RefAttributes<TextInput>) {
+  // Pas de `focus-visible` en natif : le champ actif se repère à sa bordure dorée.
+  const [focused, setFocused] = useState(false);
   return (
     <TextInput
       className={cn(
@@ -23,8 +28,19 @@ function Input({
           native: 'placeholder:text-muted-foreground',
         }),
         className,
+        // Après `className` : le champ actif se repère même s'il est en erreur
+        // (le message d'erreur, lui, reste affiché sous le champ).
+        focused && 'border-ring',
       )}
       {...props}
+      onFocus={(event) => {
+        setFocused(true);
+        onFocus?.(event);
+      }}
+      onBlur={(event) => {
+        setFocused(false);
+        onBlur?.(event);
+      }}
     />
   );
 }

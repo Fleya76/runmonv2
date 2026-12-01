@@ -473,6 +473,60 @@ export const PIXEL_ICONS = {
       '............',
     ],
   },
+  /** Capacité efficace contre l'adversaire. */
+  up: {
+    palette: { k: K, L: 'leafLight', l: 'leaf', d: 'leafDark' },
+    rows: [
+      '.....kk.....',
+      '....kLLk....',
+      '...kLLllk...',
+      '..kLLllllk..',
+      '.kLLllllldk.',
+      'kkkkLlldkkkk',
+      '...kLlldk...',
+      '...kLlldk...',
+      '...kLlldk...',
+      '...kLlldk...',
+      '...kddddk...',
+      '...kkkkkk...',
+    ],
+  },
+  /** Capacité résistée par l'adversaire. */
+  down: {
+    palette: { k: K, R: 'rubyLight', r: 'ruby', d: 'rubyDark' },
+    rows: [
+      '...kkkkkk...',
+      '...kRrrdk...',
+      '...kRrrdk...',
+      '...kRrrdk...',
+      '...kRrrdk...',
+      '...kRrrdk...',
+      'kkkkRrrdkkkk',
+      '.kRrrrrrrdk.',
+      '..kRrrrrdk..',
+      '...kRrrdk...',
+      '....kRdk....',
+      '.....kk.....',
+    ],
+  },
+  /** Fermer (bulle du coach). */
+  close: {
+    palette: { k: K, P: 'night600' },
+    rows: [
+      '............',
+      '.kk......kk.',
+      '.kPk....kPk.',
+      '..kPk..kPk..',
+      '...kPkkPk...',
+      '....kPPk....',
+      '....kPPk....',
+      '...kPkkPk...',
+      '..kPk..kPk..',
+      '.kPk....kPk.',
+      '.kk......kk.',
+      '............',
+    ],
+  },
 } as const satisfies Record<string, PixelDrawing>;
 
 export type PixelIconName = keyof typeof PIXEL_ICONS;

@@ -4,7 +4,7 @@
  * stockée avec chaque activité et chaque combat pour pouvoir rejouer ou
  * expliquer un résultat passé avec les règles de l'époque.
  */
-export const RULES_VERSION = 5;
+export const RULES_VERSION = 7;
 
 export const RULES = {
   /** Niveau maximal d'une créature (specs 3.2). */
@@ -36,6 +36,12 @@ export const RULES = {
   import: {
     /** Une trace plus ancienne n'est plus acceptée. */
     maxAgeDays: 30,
+    /**
+     * XP créditée au plus par jour pour les traces importées d'un fichier ou d'une
+     * application de santé (règles v6) : un fichier se fabrique. Strava et l'app gardent
+     * le plafond général.
+     */
+    dailyXpCapM: 30_000,
   },
 
   /** Sorties de groupe (ADR 0016) : même moment, même parcours. */
@@ -50,6 +56,13 @@ export const RULES = {
   track: {
     /** Au-delà, un segment n'a pas été parcouru à pied (specs 5.5). */
     maxSpeedKmh: 25,
+    /**
+     * Allure soutenue (règles v6) : au-delà de 20 km/h de moyenne sur 5 min, ce n'est
+     * plus de la course à pied (vélo sous le plafond de 25 km/h par segment). Seule
+     * l'élite mondiale court plus vite : un compromis assumé.
+     */
+    sustainedMaxKmh: 20,
+    sustainedWindowS: 300,
     /** Saut GPS : plus de `jumpDistanceM` en moins de `jumpWindowS` secondes. */
     jumpDistanceM: 100,
     jumpWindowS: 5,
@@ -76,6 +89,11 @@ export const RULES = {
      */
     extraRollEveryM: 5_000,
     maxPerRun: 3,
+    /**
+     * Première sortie acceptée du joueur (règles v6) : une rencontre commune garantie
+     * dès cette distance, pour que le premier jour se termine par une capture.
+     */
+    firstRunMinDistanceM: 500,
   },
 
   /**
@@ -86,6 +104,12 @@ export const RULES = {
   essences: {
     /** Par km crédité, pour chaque type activé par la sortie. */
     perKmPerCategory: 5,
+    /**
+     * Affinité (règles v6) : chaque km crédité donne aussi une Essence du type de la
+     * créature active. Aucune évolution ne reste bloquée par le climat ou le milieu
+     * (Feu sans chaleur, Plante sans sentier) : 40 km pour un premier stade.
+     */
+    affinityPerKm: 1,
     /** Coût d'une évolution sans sa condition de sortie : × le stade de départ (40, puis 80). */
     evolutionCostPerStage: 40,
   },
@@ -94,6 +118,16 @@ export const RULES = {
    * Bonus de repos (ADR 0013) : chaque jour sans sortie avant celle-ci ajoute de l'XP,
    * pour valoriser la récupération plutôt que l'excès.
    */
+  /**
+   * Semaine de repos (ADR 0035, règles v7) : une semaine sous 2 sorties ne casse
+   * pas la série si une semaine de repos est en réserve. Elle se gagne toutes les
+   * 4 semaines actives, une au plus en réserve : blessure, vacances, maladie.
+   */
+  streak: {
+    restWeekEveryActiveWeeks: 4,
+    maxRestWeeks: 1,
+  },
+
   restBonus: {
     perDay: 0.15,
     maxDays: 2,
@@ -102,6 +136,11 @@ export const RULES = {
   /** Foulées : monnaie du jeu (ADR 0014). La course en rapporte par km crédité. */
   foulees: {
     perKm: 10,
+    /**
+     * Boutique (règles v6) : prix d'une Essence. 40 Essences (premier stade) valent
+     * 400 Foulées, soit 40 km courus ou une vingtaine de duels gagnés.
+     */
+    essencePrice: 10,
   },
 
   /**
@@ -128,6 +167,13 @@ export const RULES = {
   league: {
     /** Toutes les créatures d'un duel sont ramenées à ce niveau. */
     level: 40,
+    /**
+     * Duels égalisés (règles v6) : toutes les créatures partent du même total de stats
+     * de base (celui d'un stade final commun) et d'un même budget de points
+     * d'entraînement, réparti selon leur profil. Les km courus ne pèsent plus.
+     */
+    baseTotal: 390,
+    trainingBudget: 40,
     teamSize: 3,
     /** Au-delà, les duels du jour ne comptent plus pour le classement ni les récompenses. */
     rankedPerDay: 5,
@@ -179,6 +225,22 @@ export const RULES = {
     keepDays: 2,
     /** Missions de la semaine (ADR 0021) : 4 par semaine, coffre à partir de 3 terminées. */
     weekly: { perWeek: 4, chestNeeds: 3, chestFoulees: 150 },
+    /**
+     * Missions de course à la mesure du joueur (règles v6) : un débutant ne se voit pas
+     * demander 5 km, un marathonien pas 1 km. Mesuré sur les 4 semaines précédentes.
+     */
+    adaptive: {
+      lookbackDays: 28,
+      /** Sorties nécessaires pour connaître la distance habituelle d'une sortie. */
+      minRuns: 3,
+      /** Cible au plus 20 % au-dessus de la sortie habituelle (1 km toujours permis)… */
+      maxStretch: 1.2,
+      /** …et au moins 30 % de celle-ci, pour rester un objectif. */
+      minShare: 0.3,
+      /** Semaine : au plus 30 % au-dessus de la moyenne ; 10 km sans historique. */
+      weeklyStretch: 1.3,
+      weeklyDefaultLimitM: 10_000,
+    },
   },
 
   /**

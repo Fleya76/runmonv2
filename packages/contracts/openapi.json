@@ -175,7 +175,8 @@
         "type": "object",
         "properties": {
           "email": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "password": {
             "type": "string",
@@ -206,7 +207,8 @@
         "type": "object",
         "properties": {
           "email": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "password": {
             "type": "string",
@@ -242,7 +244,8 @@
         "type": "object",
         "properties": {
           "email": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": [
@@ -600,6 +603,13 @@
             "type": "integer",
             "minimum": 0
           },
+          "restWeeks": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "restWeekUsed": {
+            "type": "boolean"
+          },
           "runsThisWeek": {
             "type": "integer",
             "minimum": 0
@@ -645,6 +655,12 @@
               "today",
               "cap"
             ]
+          },
+          "analyticsConsent": {
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         },
         "required": [
@@ -656,12 +672,15 @@
           "teamMax",
           "reserveMax",
           "streakWeeks",
+          "restWeeks",
+          "restWeekUsed",
           "runsThisWeek",
           "restDays",
           "totals",
           "essences",
           "foulees",
-          "homeXp"
+          "homeXp",
+          "analyticsConsent"
         ]
       },
       "Essences": {
@@ -931,6 +950,17 @@
         },
         "required": [
           "speciesId"
+        ]
+      },
+      "UpdateAnalyticsConsentRequest": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
         ]
       },
       "CreatureListResponse": {
@@ -1429,6 +1459,13 @@
               "gpx"
             ],
             "default": "app"
+          },
+          "pauses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackPause"
+            },
+            "maxItems": 200
           }
         },
         "required": [
@@ -1474,6 +1511,23 @@
           "lat",
           "lon",
           "t"
+        ]
+      },
+      "TrackPause": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "to": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          }
+        },
+        "required": [
+          "from",
+          "to"
         ]
       },
       "ActivityListResponse": {
@@ -1676,6 +1730,26 @@
               "null"
             ],
             "format": "date-time"
+          },
+          "rewards": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BattleRewards"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "arena": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BattleArena"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1696,7 +1770,9 @@
           "events",
           "expiresAt",
           "createdAt",
-          "finishedAt"
+          "finishedAt",
+          "rewards",
+          "arena"
         ]
       },
       "BattleTeam": {
@@ -2319,6 +2395,31 @@
           "b"
         ]
       },
+      "BattleRewards": {
+        "type": "object",
+        "properties": {
+          "foulees": {
+            "type": "integer"
+          },
+          "xp": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "foulees",
+          "xp"
+        ]
+      },
+      "BattleArena": {
+        "type": "string",
+        "enum": [
+          "route",
+          "city",
+          "forest",
+          "mountain",
+          "shore"
+        ]
+      },
       "BattleTurnRequest": {
         "type": "object",
         "properties": {
@@ -2829,6 +2930,16 @@
           "opponentName": {
             "type": "string"
           },
+          "opponentCreature": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CreaturePreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "opponentRating": {
             "type": "integer"
           },
@@ -2861,11 +2972,27 @@
           "result",
           "ratingDelta",
           "opponentName",
+          "opponentCreature",
           "opponentRating",
           "battleId",
           "createdAt",
           "isRevenge",
           "revengeUntil"
+        ]
+      },
+      "CreaturePreview": {
+        "type": "object",
+        "properties": {
+          "speciesId": {
+            "type": "string"
+          },
+          "level": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "speciesId",
+          "level"
         ]
       },
       "StartDuelRequest": {
@@ -3175,6 +3302,9 @@
           "maxMembers": {
             "type": "integer"
           },
+          "inviteCode": {
+            "type": "string"
+          },
           "members": {
             "type": "array",
             "items": {
@@ -3191,6 +3321,7 @@
           "tag",
           "memberCount",
           "maxMembers",
+          "inviteCode",
           "members",
           "raid"
         ]
@@ -3204,6 +3335,16 @@
           },
           "displayName": {
             "type": "string"
+          },
+          "activeCreature": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CreaturePreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "role": {
             "type": "string",
@@ -3222,6 +3363,7 @@
         "required": [
           "playerId",
           "displayName",
+          "activeCreature",
           "role",
           "raidPoints",
           "isMe"
@@ -3395,6 +3537,33 @@
           "lastSeason"
         ]
       },
+      "NotificationSettings": {
+        "type": "object",
+        "properties": {
+          "battles": {
+            "type": "boolean"
+          },
+          "territory": {
+            "type": "boolean"
+          },
+          "crew": {
+            "type": "boolean"
+          },
+          "imports": {
+            "type": "boolean"
+          },
+          "reminders": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "battles",
+          "territory",
+          "crew",
+          "imports",
+          "reminders"
+        ]
+      },
       "RegisterPushDeviceRequest": {
         "type": "object",
         "properties": {
@@ -3538,6 +3707,66 @@
           "owner_id",
           "subscription_id",
           "event_time"
+        ]
+      },
+      "Shop": {
+        "type": "object",
+        "properties": {
+          "essencePrice": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "foulees": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "essencePrice",
+          "foulees"
+        ]
+      },
+      "BuyEssencesResponse": {
+        "type": "object",
+        "properties": {
+          "foulees": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "essences": {
+            "$ref": "#/components/schemas/Essences"
+          },
+          "cost": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "foulees",
+          "essences",
+          "cost"
+        ]
+      },
+      "BuyEssencesRequest": {
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ElementType"
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        },
+        "required": [
+          "clientId",
+          "type",
+          "amount"
         ]
       },
       "StepsStatus": {
@@ -4662,6 +4891,85 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Creature"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/player/analytics": {
+      "put": {
+        "operationId": "updateAnalyticsConsent",
+        "tags": [
+          "player"
+        ],
+        "summary": "Accepter ou refuser la mesure de rétention",
+        "description": "Accepté : chaque jour d’ouverture de l’app est noté (jour UTC, rien d’autre). Refusé : les jours déjà notés sont supprimés. Idempotent. Joueur sans starter → 409.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAnalyticsConsentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Le profil à jour.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Player"
                 }
               }
             }
@@ -7259,6 +7567,96 @@
         }
       }
     },
+    "/api/v1/crews/invites/{code}": {
+      "get": {
+        "operationId": "getCrewByInvite",
+        "tags": [
+          "crews"
+        ],
+        "summary": "L’équipe d’un code d’invitation",
+        "description": "Pour l’afficher avant de la rejoindre (`POST /crews/{crewId}/join`). Espaces et casse ignorés. Code inconnu → 404 `CREW_INVITE_NOT_FOUND`. Limite stricte de débit.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "code",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "L’équipe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrewSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable ou non visible pour cet utilisateur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes ; réessayer plus tard.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/crews/mine": {
       "get": {
         "operationId": "getMyCrew",
@@ -7728,6 +8126,132 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Season"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/settings": {
+      "get": {
+        "operationId": "getNotificationSettings",
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Catégories de notifications reçues",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Réglages.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateNotificationSettings",
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Choisir les catégories de notifications reçues",
+        "description": "Une catégorie coupée n’est plus mise en file (rien n’est envoyé plus tard). Idempotent. Joueur sans starter → 409.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationSettings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Nouveaux réglages.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -8258,6 +8782,135 @@
           },
           "400": {
             "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shop": {
+      "get": {
+        "operationId": "getShop",
+        "tags": [
+          "shop"
+        ],
+        "summary": "Boutique de Foulées",
+        "description": "Prix des Essences et solde de Foulées.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Prix et solde.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shop"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shop/essences": {
+      "post": {
+        "operationId": "buyEssences",
+        "tags": [
+          "shop"
+        ],
+        "summary": "Acheter des Essences avec des Foulées",
+        "description": "Les Foulées se gagnent en jouant, jamais avec de l’argent. Rejouable avec le même `clientId` sans double débit. Solde insuffisant → 409 `SHOP_NOT_ENOUGH_FOULEES` ; joueur sans starter → 409.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuyEssencesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Nouveaux soldes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuyEssencesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide (`VALIDATION_FAILED`, avec `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou session expirée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l'état actuel de la ressource.",
             "content": {
               "application/json": {
                 "schema": {
