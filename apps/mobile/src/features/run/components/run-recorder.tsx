@@ -85,7 +85,11 @@ function Companion({ running, compact }: { running: boolean; compact: boolean })
   );
 }
 
-export function RunRecorder() {
+/**
+ * `stake` : l'enjeu principal de la sortie (« Flammèche : niveau 8 dans 2,4 km »),
+ * montré avant le départ ; `null` tant qu'il n'est pas connu.
+ */
+export function RunRecorder({ stake }: { stake: string | null }) {
   const router = useRouter();
   const tracker = useRunTracker();
   const submit = useSubmitActivity();
@@ -221,6 +225,11 @@ export function RunRecorder() {
 
       {setup ? (
         <View className="gap-4">
+          {stake ? (
+            <Text variant="label" className="text-ember-light text-center">
+              {stake}
+            </Text>
+          ) : null}
           <View accessibilityRole="radiogroup" className="flex-row gap-3">
             {KINDS.map((option) => (
               <Pressable
