@@ -15,6 +15,7 @@ import { describeApiError } from '@/shared/lib/form-errors';
 import { formatDistance, formatDuration, formatPace } from '@/shared/lib/format';
 import { useStepBob } from '@/shared/lib/use-step-bob';
 import { cn } from '@/shared/lib/utils';
+import type { GpsReadiness } from '../gps-readiness';
 import { useSubmitActivity } from '../run-queries';
 import { liveStats } from '../run-session';
 import { useRunCues } from '../use-run-cues';
@@ -53,6 +54,20 @@ const TRACKING_STATE = {
   paused: { label: 'En pause', className: 'text-gold' },
   finished: { label: 'Sortie terminée', className: 'text-night-200' },
 } as const;
+
+/** Bouton de départ selon le GPS : on attend une position précise, sans jamais bloquer. */
+const START_LABEL: Record<GpsReadiness, string> = {
+  searching: 'Recherche du GPS…',
+  weak: 'Démarrer quand même',
+  ready: 'Démarrer',
+};
+
+/** État du GPS avant le départ, annoncé aux lecteurs d'écran quand il change. */
+const READINESS_STATE: Record<GpsReadiness, { label: string; className: string }> = {
+  searching: { label: 'Recherche du GPS…', className: 'text-night-200' },
+  weak: { label: 'Signal GPS faible', className: 'text-gold' },
+  ready: { label: 'GPS prêt', className: 'text-leaf' },
+};
 
 /**
  * La créature active court avec le joueur : elle trottine plus vite pendant la
@@ -120,6 +135,9 @@ export function RunRecorder() {
     status.kind === 'requesting' ||
     status.kind === 'denied' ||
     status.kind === 'services-off';
+  /** Autorisation refusée ou localisation coupée : on relance le préchauffage, pas la sortie. */
+  const blocked = status.kind === 'denied' || status.kind === 'services-off';
+  const { readiness } = tracker;
   const finished = (status.kind === 'stopped' || status.kind === 'recovered') && stats !== null;
   const trackingState = running ? 'running' : paused ? 'paused' : 'finished';
 
@@ -131,10 +149,10 @@ export function RunRecorder() {
     <>
       <Button
         size="lg"
-        pending={status.kind === 'requesting'}
-        onPress={() => void tracker.start(kind)}
+        pending={status.kind === 'requesting' || readiness === 'searching'}
+        onPress={blocked ? () => void tracker.warmUp() : () => void tracker.start(kind)}
       >
-        <Text>Démarrer</Text>
+        <Text>{blocked ? 'Réessayer' : START_LABEL[readiness ?? 'ready']}</Text>
       </Button>
       {/* Écran en plein écran modal : sur iOS, ni bouton retour ni geste pour le fermer. */}
       <Button variant="ghost" disabled={status.kind === 'requesting'} onPress={() => router.back()}>
@@ -198,7 +216,8 @@ export function RunRecorder() {
         }}
       />
       {/* En sortie, le compagnon se fait petit : la distance reste en haut de l'écran. */}
-      <Companion running={running} compact={session !== null} />
+      {/* GPS prêt : le compagnon trottine déjà, prêt à partir. */}
+      <Companion running={running || readiness === 'ready'} compact={session !== null} />
 
       {setup ? (
         <View className="gap-4">
@@ -234,6 +253,21 @@ export function RunRecorder() {
             Vous pouvez verrouiller l’écran et ranger le téléphone : la distance est mesurée par le
             GPS, puis vérifiée par le serveur.
           </Text>
+          {readiness ? (
+            <Text
+              variant="micro"
+              accessibilityLiveRegion="polite"
+              className={cn('text-center text-sm', READINESS_STATE[readiness].className)}
+            >
+              {READINESS_STATE[readiness].label}
+            </Text>
+          ) : null}
+          {readiness === 'weak' ? (
+            <Banner
+              tone="warning"
+              message="Le signal est faible : les premiers mètres risquent de ne pas compter."
+            />
+          ) : null}
           {status.kind === 'denied' ? (
             <View className="gap-3">
               <Banner
