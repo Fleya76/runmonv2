@@ -20,6 +20,7 @@ import { useSubmitActivity } from '../run-queries';
 import { liveStats, suggestedKind } from '../run-session';
 import { useRunCues } from '../use-run-cues';
 import { useRunTracker } from '../use-run-tracker';
+import { useVoiceCues } from '../use-voice-cues';
 
 const KINDS: { value: ActivityKind; label: string }[] = [
   { value: 'run', label: 'Course' },
@@ -149,8 +150,16 @@ export function RunRecorder({ stake }: { stake: string | null }) {
   const paused = status.kind === 'paused';
   /** Sortie en cours, en pause ou non : pas de retour arrière ni d'abandon par geste. */
   const recording = running || paused;
-  const [voice, setVoice] = useState(true);
-  useRunCues(running && stats ? stats.distanceM : null, stats?.elapsedS ?? 0, voice);
+  const voice = useVoiceCues();
+  useRunCues(running && stats ? stats.distanceM : null, stats?.elapsedS ?? 0, voice.enabled);
+  const voiceToggle = (
+    <Choice
+      role="switch"
+      label="Annonces vocales"
+      selected={voice.enabled}
+      onPress={() => voice.setEnabled(!voice.enabled)}
+    />
+  );
 
   const send = () => {
     if (!session) return;
@@ -226,12 +235,7 @@ export function RunRecorder({ stake }: { stake: string | null }) {
       >
         <Text>{paused ? 'Reprendre' : 'Pause'}</Text>
       </Button>
-      <Choice
-        role="switch"
-        label="Annonces vocales"
-        selected={voice}
-        onPress={() => setVoice((value) => !value)}
-      />
+      {voiceToggle}
       <Button size="lg" onPress={confirmStop}>
         <Text>Terminer</Text>
       </Button>
@@ -283,6 +287,7 @@ export function RunRecorder({ stake }: { stake: string | null }) {
             Vous pouvez verrouiller l’écran et ranger le téléphone : la distance est mesurée par le
             GPS, puis vérifiée par le serveur.
           </Text>
+          {voiceToggle}
           {readiness ? (
             <Text
               variant="micro"
