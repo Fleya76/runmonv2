@@ -1,11 +1,12 @@
 import { useRouter } from 'expo-router';
-import { View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { Banner } from '@/shared/components/banner';
 import { GameIcon } from '@/shared/components/game-icon';
 import { PixelFrame } from '@/shared/components/pixel-frame';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
 import { describeApiError } from '@/shared/lib/form-errors';
+import { rewardHaptic } from '@/shared/lib/haptics';
 import { useAssaults, useClaimRent, useRent } from '../territory-queries';
 import { assaultSummary, rentText } from '../territory-text';
 
@@ -20,10 +21,18 @@ export function RentCard() {
         <GameIcon name="coin" size={24} />
         <Text variant="h4">Rente</Text>
       </View>
-      <Text>{rentText(rent)}</Text>
+      {/* Annoncé une fois collectée : « Rente du jour collectée ». */}
+      <Text accessibilityLiveRegion="polite">{rentText(rent)}</Text>
+      <Text variant="muted">
+        La rente, c’est ce que rapportent vos zones : des Foulées à collecter une fois par jour.
+      </Text>
       {claim.error ? <Banner tone="error" message={describeApiError(claim.error)} /> : null}
       {rent.claimedToday ? null : (
-        <Button variant="reward" pending={claim.isPending} onPress={() => claim.mutate()}>
+        <Button
+          variant="reward"
+          pending={claim.isPending}
+          onPress={() => claim.mutate(undefined, { onSuccess: rewardHaptic })}
+        >
           <Text>{`Collecter ${rent.amount} Foulées`}</Text>
         </Button>
       )}
@@ -45,7 +54,13 @@ export function RentButton() {
           : `Collecter la rente : ${rent.amount} Foulées`
       }
       pending={claim.isPending}
-      onPress={() => claim.mutate()}
+      onPress={() =>
+        claim.mutate(undefined, {
+          onSuccess: rewardHaptic,
+          // Sur la carte, pas de place pour un bandeau : l'échec s'affiche en alerte native.
+          onError: (error) => Alert.alert('Collecte impossible', describeApiError(error)),
+        })
+      }
     >
       <GameIcon name="coin" size={24} />
       <Text>{`+${rent.amount}`}</Text>
@@ -67,6 +82,12 @@ export function AssaultHistory() {
         const battleId = assault.battleId;
         return (
           <PixelFrame key={assault.id} variant="panel" contentClassName="gap-2 p-4">
+            <View className="flex-row items-center gap-2">
+              <GameIcon name="sword" size={24} />
+              <Text variant="label" className="text-paper">
+                {assault.role === 'attacker' ? 'Assaut lancé' : 'Assaut subi'}
+              </Text>
+            </View>
             <Text>{assaultSummary(assault)}</Text>
             {battleId && assault.result !== null ? (
               <Button

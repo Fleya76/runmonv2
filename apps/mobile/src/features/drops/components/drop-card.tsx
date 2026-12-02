@@ -104,10 +104,16 @@ export function DropCard({
       variant="panel"
       ring={species ? RARITY_STYLE[species.rarity].ring : 'gold'}
       raised
-      accessibilityLabel={`Rencontre : ${name}${typeLabel ? `, ${typeLabel}` : ''}${rarityLabel ? `, ${rarityLabel}` : ''}`}
+      // Pendant la silhouette, le lecteur d'écran ne dévoile pas la créature avant l'image.
+      accessibilityLabel={
+        hidden
+          ? 'Rencontre : une créature sauvage, encore inconnue'
+          : `Rencontre : ${name}${typeLabel ? `, ${typeLabel}` : ''}${rarityLabel ? `, ${rarityLabel}` : ''}`
+      }
       contentClassName="gap-4 p-4"
     >
-      <Text variant="micro" className="text-gold">
+      {/* Une phrase, pas une micro-étiquette (DA § 2.3 : micro = deux mots au plus). */}
+      <Text variant="label" className="text-gold">
         {captured ? 'Capturé ! Où le placer ?' : 'Une créature sauvage vous a suivi !'}
       </Text>
       <View className="flex-row items-center gap-3">
@@ -119,9 +125,19 @@ export function DropCard({
           </Animated.View>
         )}
         <View className="flex-1 gap-2">
-          <Text variant="h3">{hidden ? '???' : name}</Text>
+          <Text
+            variant="h3"
+            accessibilityLabel={hidden ? 'Créature inconnue' : undefined}
+            // La révélation est annoncée : le nom remplace « ??? ».
+            accessibilityLiveRegion={reveal ? 'polite' : undefined}
+          >
+            {hidden ? '???' : name}
+          </Text>
+          {/* Invisible pendant la silhouette, et muet : le type ne se lit pas avant l'image. */}
           <View
             className={hidden ? 'flex-row flex-wrap gap-2 opacity-0' : 'flex-row flex-wrap gap-2'}
+            importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
+            accessibilityElementsHidden={hidden}
           >
             {species ? <TypeBadge type={species.type} /> : null}
             {species && rarityLabel ? (

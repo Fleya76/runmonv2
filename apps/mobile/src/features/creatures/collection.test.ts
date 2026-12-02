@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterByType, sortCreatures, typesIn } from './collection';
+import { filterByType, showTypeFilters, sortCreatures, typesIn } from './collection';
 
 const creature = (speciesId: string, level: number, capturedAt: string) => ({
   speciesId,
@@ -41,5 +41,17 @@ describe('collection', () => {
   it('filtre par type, ou rend tout sans filtre', () => {
     expect(filterByType(list, 'water').map((c) => c.speciesId)).toEqual(['aquajet', 'tritonnet']);
     expect(filterByType(list, null)).toHaveLength(3);
+  });
+});
+
+describe('showTypeFilters', () => {
+  it('ne montre les filtres que pour une réserve longue et variée', () => {
+    expect(showTypeFilters(9, 4, null)).toBe(false);
+    expect(showTypeFilters(10, 1, null)).toBe(false);
+    expect(showTypeFilters(10, 2, null)).toBe(true);
+  });
+
+  it('garde un filtre actif retirable, même si la réserve a fondu', () => {
+    expect(showTypeFilters(2, 1, 'fire')).toBe(true);
   });
 });

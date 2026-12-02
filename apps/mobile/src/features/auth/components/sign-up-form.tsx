@@ -111,7 +111,8 @@ export function SignUpForm() {
       <Button pending={isSubmitting} onPress={() => void onSubmit()}>
         <Text>Créer mon compte</Text>
       </Button>
-      <Link href="/sign-in" asChild>
+      {/* Remplace l'écran : basculer entre inscription et connexion n'empile pas d'écrans. */}
+      <Link href="/sign-in" replace asChild>
         <Button variant="link">
           <Text>J’ai déjà un compte</Text>
         </Button>

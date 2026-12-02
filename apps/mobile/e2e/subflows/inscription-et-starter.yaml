@@ -7,7 +7,7 @@ appId: com.example.runmon
     permissions:
       location: allow
       notifications: deny
-- tapOn: 'Créer un compte'
+- tapOn: 'Commencer'
 - tapOn:
     id: sign-up-display-name
 - inputText: 'Ada'

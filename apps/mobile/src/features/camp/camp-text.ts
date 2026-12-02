@@ -34,7 +34,7 @@ export function claimableCount(
 }
 
 /** Ce que la bulle propose de faire quand on la touche. */
-export type CampTarget = 'drops' | 'creature' | 'missions' | 'sieges' | 'run' | null;
+export type CampTarget = 'drops' | 'creature' | 'creatures' | 'missions' | 'sieges' | 'run' | null;
 
 export interface CampMessage {
   text: string;
@@ -91,8 +91,13 @@ export function campMessage(state: {
   activeName: string;
   /** `undefined` tant que le joueur n'est pas chargé. */
   run: RunState | undefined;
+  /**
+   * Créatures pas encore chargées : `active` absent ne veut pas encore dire « aucune
+   * créature active ». La bulle attend au lieu d'envoyer le joueur en choisir une.
+   */
+  loading?: boolean;
 }): CampMessage {
-  const { drops, claimable, sieges, active, activeName, run } = state;
+  const { drops, claimable, sieges, active, activeName, run, loading = false } = state;
   if (drops > 0) {
     // Au-delà de 3, un compte précis se lit comme une dette (ADR 0035) : elles attendent.
     if (drops > CALM_DROPS) {
@@ -154,11 +159,14 @@ export function campMessage(state: {
       target: 'run',
     };
   }
+  if (!active && loading) {
+    return { text: 'Le camp s’éveille…', hint: null, target: null };
+  }
   if (!active) {
     return {
       text: 'Choisissez une créature active pour partir courir.',
-      hint: null,
-      target: null,
+      hint: 'Touchez pour voir vos créatures',
+      target: 'creatures',
     };
   }
   if (run?.totals.activities === 0) {
@@ -258,6 +266,14 @@ export function nextRunPanel(state: {
 
 function weeksText(weeks: number): string {
   return weeks > 1 ? `${formatNumber(weeks)} semaines` : '1 semaine';
+}
+
+/** Libellé accessible du raccourci « Quêtes » : les récompenses prêtes, au bon nombre. */
+export function questsLabel(claimable: number): string {
+  if (claimable <= 0) return 'Quêtes';
+  return claimable > 1
+    ? `Quêtes, ${formatNumber(claimable)} récompenses à réclamer`
+    : 'Quêtes, 1 récompense à réclamer';
 }
 
 /** Raccourci « Série » : semaines de série, et ce qui manque cette semaine. */

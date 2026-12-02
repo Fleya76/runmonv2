@@ -13,6 +13,7 @@ import {
   type CollectionSort,
   filterByType,
   SORT_LABELS,
+  showTypeFilters,
   sortCreatures,
   typesIn,
 } from '../collection';
@@ -68,8 +69,12 @@ function Header({
           </Text>
           <Text variant="micro">{`${reserveCount} / ${RULES.reserve.max}`}</Text>
         </View>
-        {types.length > 1 ? (
-          <View accessibilityRole="radiogroup" className="flex-row flex-wrap gap-2">
+        {showTypeFilters(reserveCount, types.length, type) ? (
+          <View
+            accessibilityRole="radiogroup"
+            accessibilityLabel="Type"
+            className="flex-row flex-wrap gap-2"
+          >
             <FilterChip
               label="Tous les types"
               selected={type === null}
@@ -91,8 +96,14 @@ function Header({
             ))}
           </View>
         ) : null}
-        <View accessibilityRole="radiogroup" className="flex-row items-center gap-2">
-          <Text variant="micro">Trier</Text>
+        <View
+          accessibilityRole="radiogroup"
+          accessibilityLabel="Tri"
+          className="flex-row flex-wrap items-center gap-2"
+        >
+          <Text variant="micro" aria-hidden>
+            Trier
+          </Text>
           {COLLECTION_SORTS.map((item) => (
             <FilterChip
               key={item}
@@ -146,7 +157,7 @@ export function CreatureList() {
   return (
     <FlatList
       className="bg-background"
-      contentContainerClassName="px-4 pb-8 pt-2"
+      contentContainerClassName="w-full max-w-2xl self-center px-4 pb-8 pt-2"
       columnWrapperClassName="gap-3 pb-4"
       numColumns={COLUMNS}
       data={[...shown, ...Array.from({ length: padding }, () => null)]}

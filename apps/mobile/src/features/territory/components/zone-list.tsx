@@ -15,17 +15,38 @@ import { formatTimeLeft } from '@/shared/lib/format';
 import { useUpdateZoneDefense, useZones } from '../territory-queries';
 import { garrisonText } from '../territory-text';
 
-function DefenseEditor({ zone, onDone }: { zone: Zone; onDone: () => void }) {
+function DefenseEditor({
+  zone,
+  onDone,
+  onSaved,
+}: {
+  zone: Zone;
+  onDone: () => void;
+  onSaved: () => void;
+}) {
   const creatures = useCreatures();
   const update = useUpdateZoneDefense(zone.id);
   const [defender, setDefender] = useState<string | null>(zone.defenderCreatureId);
   const [profile, setProfile] = useState<AiProfileDto>(zone.aiProfile);
   const team = creatures.data?.filter((creature) => creature.location === 'team') ?? [];
 
+  // Équipe pas encore chargée : ne pas laisser croire qu'« Aucun défenseur » est le seul choix.
+  if (!creatures.data) {
+    return (
+      <QueryState
+        isPending={creatures.isPending}
+        error={creatures.error}
+        onRetry={() => void creatures.refetch()}
+        loadingLabel="Chargement de votre équipe"
+      />
+    );
+  }
+
   return (
     <View className="gap-4">
       <View accessibilityRole="radiogroup" accessibilityLabel="Défenseur" className="gap-2">
-        <Text className="font-medium">Défenseur</Text>
+        <Text variant="label">Défenseur</Text>
+        <Text variant="muted">Seules les créatures de votre équipe peuvent défendre.</Text>
         {team.map((creature) => (
           <Choice
             key={creature.id}
@@ -43,7 +64,7 @@ function DefenseEditor({ zone, onDone }: { zone: Zone; onDone: () => void }) {
         />
       </View>
       <View accessibilityRole="radiogroup" accessibilityLabel="Stratégie" className="gap-2">
-        <Text className="font-medium">Stratégie de l’IA</Text>
+        <Text variant="label">Stratégie de l’IA</Text>
         {AI_PROFILES.map((option) => (
           <Choice
             key={option}
@@ -58,7 +79,10 @@ function DefenseEditor({ zone, onDone }: { zone: Zone; onDone: () => void }) {
       <Button
         pending={update.isPending}
         onPress={() =>
-          update.mutate({ defenderCreatureId: defender, aiProfile: profile }, { onSuccess: onDone })
+          update.mutate(
+            { defenderCreatureId: defender, aiProfile: profile },
+            { onSuccess: onSaved },
+          )
         }
       >
         <Text>Enregistrer</Text>
@@ -80,6 +104,7 @@ function ZoneCard({ zone, focused }: { zone: Zone; focused: boolean }) {
   const creatures = useCreatures();
   // Arrivé depuis l'alerte de la carte : la défense s'ouvre directement.
   const [editing, setEditing] = useState(focused);
+  const [saved, setSaved] = useState(false);
   const defender = creatures.data?.find((creature) => creature.id === zone.defenderCreatureId);
   const shield = shieldLeft(zone);
 
@@ -92,7 +117,7 @@ function ZoneCard({ zone, focused }: { zone: Zone; focused: boolean }) {
           <GameIcon name="hex" size={48} />
         )}
         <Text variant="h4" className="flex-1">
-          {zone.cellCount > 1 ? `Zone de ${zone.cellCount} cellules` : 'Zone d’une cellule'}
+          {zone.cellCount > 1 ? `Zone de ${zone.cellCount} hexagones` : 'Zone d’un hexagone'}
         </Text>
       </View>
       <Text variant="muted">
@@ -100,12 +125,30 @@ function ZoneCard({ zone, focused }: { zone: Zone; focused: boolean }) {
           ? `Défendue par ${speciesInfo(defender.speciesId).name} (${AI_PROFILE_LABELS[zone.aiProfile].name})`
           : 'Sans défenseur : elle se prend sans combat.'}
       </Text>
-      <Text variant="muted">{garrisonText(zone)}</Text>
-      {shield ? <Text variant="muted">{`Bouclier encore ${shield}`}</Text> : null}
-      {editing ? (
-        <DefenseEditor zone={zone} onDone={() => setEditing(false)} />
+      {zone.vulnerable ? (
+        <Banner tone="warning" message={garrisonText(zone)} />
       ) : (
-        <Button variant="secondary" onPress={() => setEditing(true)}>
+        <Text variant="muted">{garrisonText(zone)}</Text>
+      )}
+      {shield ? <Text variant="muted">{`Bouclier encore ${shield}`}</Text> : null}
+      {saved && !editing ? <Banner tone="success" message="Défense enregistrée." /> : null}
+      {editing ? (
+        <DefenseEditor
+          zone={zone}
+          onDone={() => setEditing(false)}
+          onSaved={() => {
+            setSaved(true);
+            setEditing(false);
+          }}
+        />
+      ) : (
+        <Button
+          variant="secondary"
+          onPress={() => {
+            setSaved(false);
+            setEditing(true);
+          }}
+        >
           <Text>Modifier la défense</Text>
         </Button>
       )}
@@ -131,7 +174,8 @@ export function ZoneList({ focusZoneId }: { focusZoneId?: string }) {
       <PixelFrame variant="inset" contentClassName="items-center gap-2 p-6">
         <GameIcon name="hex" size={48} />
         <Text className="text-muted-foreground text-center">
-          Aucune zone pour l’instant. Chaque cellule où vous courez au moins 150 m devient la vôtre.
+          Aucune zone pour l’instant. Chaque hexagone où vous courez au moins 150 m devient le
+          vôtre.
         </Text>
       </PixelFrame>
     );

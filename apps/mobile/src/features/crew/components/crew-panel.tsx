@@ -15,6 +15,7 @@ import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
 import { creatureSprite } from '@/shared/lib/creature-sprites';
 import { describeApiError } from '@/shared/lib/form-errors';
+import { rewardHaptic } from '@/shared/lib/haptics';
 import { useClaimRaid, useExcludeMember, useLeaveCrew, useMyCrew } from '../crew-queries';
 import {
   crewSizeText,
@@ -55,7 +56,11 @@ function Raid({ crew }: { crew: Crew }) {
       <Text variant="muted">{`Récompense pour chaque membre : ${raidRewardText(raid)}.`}</Text>
       {claim.error ? <Banner tone="error" message={describeApiError(claim.error)} /> : null}
       {raid.done && !raid.claimed ? (
-        <Button variant="reward" pending={claim.isPending} onPress={() => claim.mutate()}>
+        <Button
+          variant="reward"
+          pending={claim.isPending}
+          onPress={() => claim.mutate(undefined, { onSuccess: rewardHaptic })}
+        >
           <Text>Prendre ma récompense</Text>
         </Button>
       ) : null}
@@ -94,9 +99,7 @@ function Members({ crew }: { crew: Crew }) {
     );
   return (
     <View className="gap-2">
-      <Text variant="large" role="heading">
-        Membres
-      </Text>
+      <Text variant="h4">Membres</Text>
       <Text variant="muted">
         Un défi vous oppose à l’équipe de défense d’un membre : pour le plaisir, hors classement.
       </Text>

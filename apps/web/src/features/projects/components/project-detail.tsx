@@ -31,6 +31,8 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
   const remove = useDeleteProject(projectId);
   const [editing, setEditing] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  // Confirmation de la dernière action réussie, annoncée aux lecteurs d'écran.
+  const [notice, setNotice] = useState<string | null>(null);
 
   if (isPending) {
     return (
@@ -66,10 +68,12 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
 
   const archived = project.status === 'archived';
 
-  async function run(action: () => Promise<unknown>) {
+  async function run(action: () => Promise<unknown>, success?: string) {
     setActionError(null);
+    setNotice(null);
     try {
       await action();
+      if (success) setNotice(success);
     } catch (cause) {
       setActionError(
         cause instanceof ApiError
@@ -89,34 +93,55 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
         </Link>
       </p>
       {actionError && <Alert variant="destructive">{actionError}</Alert>}
+      {notice && (
+        <Alert variant="success" role="status">
+          {notice}
+        </Alert>
+      )}
+
+      {/* Le titre reste en place pendant la modification : on sait toujours ce qu'on édite. */}
+      <div className="flex flex-wrap items-center gap-3">
+        <h1>{project.name}</h1>
+        {archived && <Badge variant="outline">Archivé</Badge>}
+      </div>
 
       {editing ? (
         <ProjectForm
           defaultValues={{ name: project.name, description: project.description }}
           submitLabel="Enregistrer"
           onSubmit={async (values) => {
+            setNotice(null);
             await update.mutateAsync(values);
             setEditing(false);
+            setNotice('Modifications enregistrées.');
           }}
           onCancel={() => setEditing(false)}
         />
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1>{project.name}</h1>
-            {archived && <Badge variant="outline">Archivé</Badge>}
-          </div>
           <p className="text-muted-foreground whitespace-pre-wrap">
             {project.description || 'Aucune description.'}
           </p>
 
           <div className="flex flex-wrap gap-3">
-            {!archived && <Button onClick={() => setEditing(true)}>Modifier</Button>}
+            {!archived && (
+              <Button
+                onClick={() => {
+                  setNotice(null);
+                  setEditing(true);
+                }}
+              >
+                Modifier
+              </Button>
+            )}
             <Button
               variant="outline"
               pending={update.isPending}
               onClick={() =>
-                void run(() => update.mutateAsync({ status: archived ? 'active' : 'archived' }))
+                void run(
+                  () => update.mutateAsync({ status: archived ? 'active' : 'archived' }),
+                  archived ? 'Projet désarchivé.' : 'Projet archivé.',
+                )
               }
             >
               {archived ? 'Désarchiver' : 'Archiver'}

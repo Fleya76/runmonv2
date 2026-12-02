@@ -1,7 +1,7 @@
 import { ELEMENT_LABELS, ELEMENT_TYPES, type ElementType, RARITY_LABELS } from '@runmon/game-core';
 import { type Href, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, RefreshControl, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { CreatureAvatar } from '@/shared/components/creature-avatar';
 import { GameIcon } from '@/shared/components/game-icon';
 import { PixelFrame } from '@/shared/components/pixel-frame';
@@ -71,9 +71,7 @@ function BestiaryTile({ entry }: { entry: BestiaryEntry }) {
         >
           {status === 'unknown' ? '???' : species.name}
         </Text>
-        <Text variant="micro" className="text-[10px]">
-          {number}
-        </Text>
+        <Text variant="micro">{number}</Text>
         {caught ? (
           <View className="absolute right-1 top-1">
             <GameIcon name="paw" size={12} />
@@ -119,24 +117,11 @@ function Header({
         </Text>
       </PixelFrame>
 
-      <View accessibilityRole="radiogroup" className="flex-row flex-wrap gap-2">
-        <FilterChip label="Tous les types" selected={type === null} onPress={() => onType(null)}>
-          <Text variant="small" className="text-paper">
-            Tous
-          </Text>
-        </FilterChip>
-        {ELEMENT_TYPES.map((item) => (
-          <FilterChip
-            key={item}
-            label={ELEMENT_LABELS[item]}
-            selected={type === item}
-            onPress={() => onType(type === item ? null : item)}
-          >
-            <GameIcon name={ELEMENT_STYLE[item].icon} size={24} />
-          </FilterChip>
-        ))}
-      </View>
-      <View accessibilityRole="radiogroup" className="flex-row flex-wrap gap-2">
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel="Espèces"
+        className="flex-row flex-wrap gap-2"
+      >
         {BESTIARY_FILTERS.map((item) => (
           <FilterChip
             key={item}
@@ -146,6 +131,26 @@ function Header({
           />
         ))}
       </View>
+      {/* Types : une rangée qui défile plutôt que 2 à 3 lignes de pastilles avant la grille. */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <View accessibilityRole="radiogroup" accessibilityLabel="Type" className="flex-row gap-2">
+          <FilterChip label="Tous les types" selected={type === null} onPress={() => onType(null)}>
+            <Text variant="small" className="text-paper">
+              Tous
+            </Text>
+          </FilterChip>
+          {ELEMENT_TYPES.map((item) => (
+            <FilterChip
+              key={item}
+              label={ELEMENT_LABELS[item]}
+              selected={type === item}
+              onPress={() => onType(type === item ? null : item)}
+            >
+              <GameIcon name={ELEMENT_STYLE[item].icon} size={24} />
+            </FilterChip>
+          ))}
+        </View>
+      </ScrollView>
     </View>
   );
 }
@@ -179,7 +184,7 @@ export function BestiaryGrid() {
   return (
     <FlatList
       className="bg-background"
-      contentContainerClassName="px-4 pb-8 pt-2"
+      contentContainerClassName="w-full max-w-2xl self-center px-4 pb-8 pt-2"
       columnWrapperClassName="gap-3 pb-4"
       numColumns={COLUMNS}
       data={[...shown, ...Array.from({ length: padding }, () => null)]}

@@ -1,10 +1,10 @@
 import type { Mission } from '@runmon/contracts';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Banner } from '@/shared/components/banner';
+import { QueryState } from '@/shared/components/query-state';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
-import { describeApiError } from '@/shared/lib/form-errors';
+import { rewardHaptic } from '@/shared/lib/haptics';
 import { missionProgressText, runFirst, splitDailyMissions } from '../mission-text';
 import { useClaimMission, useMissions, useRerollMission } from '../missions-queries';
 import { QuestScroll } from './quest-scroll';
@@ -32,7 +32,11 @@ function MissionCard({
       completed={mission.completed}
       claimed={mission.claimed}
       note={isToday ? null : 'Mission d’hier : à réclamer aujourd’hui.'}
-      claim={{ onPress: () => claim.mutate(ref), pending: claim.isPending, error: claim.error }}
+      claim={{
+        onPress: () => claim.mutate(ref, { onSuccess: rewardHaptic }),
+        pending: claim.isPending,
+        error: claim.error,
+      }}
       reroll={
         canReroll
           ? {
@@ -52,9 +56,19 @@ function MissionCard({
 
 /** Missions du jour (accueil). Discret tant que le chargement n'a pas abouti. */
 export function MissionList() {
-  const { data, error } = useMissions();
+  const { data, error, refetch } = useMissions();
   const [allShown, setAllShown] = useState(false);
-  if (error) return <Banner tone="error" message={describeApiError(error)} />;
+  // Un rafraîchissement raté garde les quêtes déjà chargées ; sans elles, on propose de réessayer.
+  if (!data && error) {
+    return (
+      <QueryState
+        isPending={false}
+        error={error}
+        onRetry={() => void refetch()}
+        loadingLabel="Chargement des quêtes"
+      />
+    );
+  }
   if (!data || data.items.length === 0) return null;
   const today = data.items[0]?.day;
   // Celles du jour d'abord (celles d'hier attendent seulement d'être réclamées), course en tête.
@@ -80,7 +94,11 @@ export function MissionList() {
       {shown.map(card)}
       {allShown ? folded.map(card) : null}
       {folded.length > 0 ? (
-        <Button variant="link" onPress={() => setAllShown((open) => !open)}>
+        <Button
+          variant="link"
+          accessibilityState={{ expanded: allShown }}
+          onPress={() => setAllShown((open) => !open)}
+        >
           <Text>
             {allShown
               ? 'Replier'

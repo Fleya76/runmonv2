@@ -1,6 +1,7 @@
 import type { LeagueProfile } from '@runmon/contracts';
 import { LEAGUE_DIVISIONS, leagueDivision, RULES } from '@runmon/game-core';
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { Banner } from '@/shared/components/banner';
 import { CreatureAvatar } from '@/shared/components/creature-avatar';
@@ -69,6 +70,7 @@ function DivisionEmblem({ rating }: { rating: number }) {
 }
 
 function PlayDuel({ profile }: { profile: LeagueProfile }) {
+  const [rulesOpen, setRulesOpen] = useState(false);
   const router = useRouter();
   const start = useStartDuel();
   const open = useDuels().data?.find((duel) => duel.role === 'attacker' && duel.result === null);
@@ -94,8 +96,21 @@ function PlayDuel({ profile }: { profile: LeagueProfile }) {
       </Button>
       <Text variant="muted">{rankedLeftText(profile)}</Text>
       <Text variant="muted">
-        {`Toutes les créatures se battent au niveau ${profile.level}, avec les mêmes stats de base quel que soit leur stade et toutes leurs capacités : c’est l’équipe et la tactique qui comptent, pas les km courus. Une victoire rapporte ${RULES.league.win.foulees} Foulées et ${RULES.league.win.xp} XP.`}
+        {`Une victoire rapporte ${RULES.league.win.foulees} Foulées et ${RULES.league.win.xp} XP.`}
       </Text>
+      {/* L'équilibrage se lit à la demande : la décision (lancer ou non) n'en dépend pas. */}
+      {rulesOpen ? (
+        <Text variant="muted">
+          {`Toutes les créatures se battent au niveau ${profile.level}, avec les mêmes stats de base quel que soit leur stade et toutes leurs capacités : c’est l’équipe et la tactique qui comptent, pas les km courus.`}
+        </Text>
+      ) : null}
+      <Button
+        variant="link"
+        accessibilityState={{ expanded: rulesOpen }}
+        onPress={() => setRulesOpen((open) => !open)}
+      >
+        <Text>{rulesOpen ? 'Masquer les règles' : 'Comment se jouent les duels ?'}</Text>
+      </Button>
     </View>
   );
 }
@@ -126,9 +141,19 @@ export function LeaguePanel() {
 
 export function DuelHistory() {
   const router = useRouter();
-  const { data } = useDuels();
+  const { data, error, isPending, refetch } = useDuels();
   const revenge = useStartDuel();
-  if (!data || data.length === 0) {
+  if (!data) {
+    return (
+      <QueryState
+        isPending={isPending}
+        error={error}
+        onRetry={() => void refetch()}
+        loadingLabel="Chargement des duels"
+      />
+    );
+  }
+  if (data.length === 0) {
     return (
       <PixelFrame variant="inset" contentClassName="items-center gap-2 p-6">
         <GameIcon name="sword" size={36} />

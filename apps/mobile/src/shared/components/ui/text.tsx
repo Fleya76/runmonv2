@@ -1,3 +1,4 @@
+import { hasPixelFont, PIXEL_MAX_FONT_SCALE } from '@/shared/lib/pixel-font';
 import { cn } from '@/shared/lib/utils';
 import { Slot } from '@rn-primitives/slot';
 import { cva, type VariantProps } from 'class-variance-authority';
@@ -68,7 +69,6 @@ const PIXEL_VARIANTS = new Set<TextVariant>([
   'micro',
   'small',
 ]);
-const PIXEL_MAX_FONT_SCALE = 1.3;
 
 const ARIA_LEVEL: Partial<Record<TextVariant, string>> = {
   h1: '1',
@@ -91,17 +91,19 @@ function Text({
   }) {
   const textClass = React.useContext(TextClassContext);
   const Component = asChild ? Slot : RNText;
+  const classes = cn(textVariants({ variant }), textClass, className);
+  // Police pixel, par variante ou par classe (boutons, `font-pixel-bold` posé à la main) :
+  // agrandissement plafonné (DA § 2.3). Le texte courant, en police système, n'a pas de plafond.
+  const pixel = (variant && PIXEL_VARIANTS.has(variant)) || hasPixelFont(classes);
   return (
     <Component
-      className={cn(textVariants({ variant }), textClass, className)}
+      className={classes}
       role={variant ? ROLE[variant] : undefined}
       aria-level={variant ? ARIA_LEVEL[variant] : undefined}
-      maxFontSizeMultiplier={
-        variant && PIXEL_VARIANTS.has(variant) ? PIXEL_MAX_FONT_SCALE : undefined
-      }
+      maxFontSizeMultiplier={pixel ? PIXEL_MAX_FONT_SCALE : undefined}
       {...props}
     />
   );
 }
 
-export { Text, TextClassContext };
+export { PIXEL_MAX_FONT_SCALE, Text, TextClassContext };

@@ -99,7 +99,14 @@ export function GameTabBar({
               )}
             >
               <GameIcon name="shoe" size={36} />
-              <Text variant="micro" className="text-night-950 text-[10px]">
+              {/* 12 dp (DA § 2.3) ; ne rétrécit que si le libellé ne tient pas dans le bouton. */}
+              <Text
+                variant="micro"
+                className="text-night-950"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+              >
                 Courir
               </Text>
             </View>

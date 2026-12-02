@@ -63,7 +63,7 @@ export function QuestScroll({
             accessibilityState={{ busy: reroll.pending, disabled: reroll.pending }}
             disabled={reroll.pending}
             onPress={reroll.onPress}
-            className={cn('-m-2 p-2 active:opacity-60', reroll.pending && 'opacity-50')}
+            className={cn('-m-2.5 p-2.5 active:opacity-60', reroll.pending && 'opacity-50')}
           >
             <GameIcon name="dice" size={24} />
           </Pressable>
@@ -90,9 +90,8 @@ export function QuestScroll({
       {note ? <Text className="text-ink text-sm opacity-70">{note}</Text> : null}
       {error ? <Banner tone="error" message={describeApiError(error)} /> : null}
       {claimed ? (
-        <Text variant="micro" className="text-leaf-dark">
-          Récompense reçue
-        </Text>
+        // Encre, pas `leaf-dark` : le parchemin estompé ferait tomber le vert sous 4,5:1.
+        <Text className="font-pixel text-ink text-sm">{`Reçu : ${rewardLabel}`}</Text>
       ) : ready ? (
         <Button variant="reward" pending={claim.pending} onPress={claim.onPress}>
           <Text>Réclamer</Text>

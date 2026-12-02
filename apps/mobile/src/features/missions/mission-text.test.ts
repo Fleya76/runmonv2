@@ -7,6 +7,7 @@ import {
   missionRewardText,
   openRunMissions,
   runFirst,
+  splitWeeklyMissions,
   weeklyProgressText,
 } from './mission-text';
 
@@ -65,6 +66,15 @@ describe('missions de la semaine', () => {
     expect(chestText({ ...chest, completed: 2 })).toContain('Encore 1 mission');
     expect(chestText({ ...chest, completed: 3, ready: true })).toBe('Coffre prêt à ouvrir !');
     expect(chestText({ ...chest, ready: true, claimed: true })).toContain('Coffre ouvert');
+  });
+
+  it('garde visibles les quêtes à réclamer et replie les autres, course en tête', () => {
+    const ready = { ...weekly, slot: 1, kind: 'home' as const, completed: true };
+    const done = { ...weekly, slot: 2, completed: true, claimed: true };
+    const open = { ...weekly, slot: 3, kind: 'home' as const };
+    const { shown, folded } = splitWeeklyMissions([open, ready, done, weekly]);
+    expect(shown.map((item) => item.slot)).toEqual([1]);
+    expect(folded.map((item) => item.slot)).toEqual([2, 0, 3]);
   });
 });
 

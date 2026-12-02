@@ -8,6 +8,7 @@ import {
   dayPhase,
   homeXpText,
   nextRunPanel,
+  questsLabel,
   restBonusPercent,
   type RunState,
   streakLabel,
@@ -112,7 +113,31 @@ describe('campMessage', () => {
     expect(campMessage({ ...calm, active: creature({ xpForNextLevel: 0 }) }).text).toBe(
       'Flamorce est au sommet de sa forme.',
     );
-    expect(campMessage({ ...calm, active: undefined }).hint).toBeNull();
+    expect(campMessage({ ...calm, active: undefined })).toEqual({
+      text: 'Choisissez une créature active pour partir courir.',
+      hint: 'Touchez pour voir vos créatures',
+      target: 'creatures',
+    });
+  });
+
+  it('n’envoie pas choisir une créature tant que les créatures chargent', () => {
+    expect(campMessage({ ...calm, active: undefined, loading: true })).toEqual({
+      text: 'Le camp s’éveille…',
+      hint: null,
+      target: null,
+    });
+    // Ce qui est déjà connu passe avant l'attente.
+    expect(campMessage({ ...calm, active: undefined, loading: true, drops: 1 }).target).toBe(
+      'drops',
+    );
+  });
+});
+
+describe('questsLabel', () => {
+  it('accorde le nombre de récompenses', () => {
+    expect(questsLabel(0)).toBe('Quêtes');
+    expect(questsLabel(1)).toBe('Quêtes, 1 récompense à réclamer');
+    expect(questsLabel(3)).toBe('Quêtes, 3 récompenses à réclamer');
   });
 });
 

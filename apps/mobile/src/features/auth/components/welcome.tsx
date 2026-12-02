@@ -1,6 +1,6 @@
 import { STARTER_IDS, type StarterId } from '@runmon/game-core';
 import { Link } from 'expo-router';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CampBackdrop } from '@/shared/components/camp-backdrop';
@@ -30,7 +30,8 @@ export function Welcome() {
   const [left, center, right] = STARTER_IDS;
   return (
     <SafeAreaView className="bg-background flex-1">
-      <View className="flex-1 justify-between gap-6 p-4 pb-6">
+      {/* Défile seulement si le texte agrandi ou un petit écran ne laisse pas tout tenir. */}
+      <ScrollView contentContainerClassName="w-full max-w-2xl self-center grow justify-between gap-6 p-4 pb-6">
         <View className="flex-1 justify-center gap-6">
           <PixelFrame variant="tile" raised contentClassName="overflow-hidden">
             <CampBackdrop phase="dusk" className="h-80">
@@ -64,7 +65,7 @@ export function Welcome() {
             </Button>
           </Link>
         </View>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }

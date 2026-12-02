@@ -16,10 +16,12 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useBuyEssences, usePlayer } from '@/features/player';
 import { Banner } from '@/shared/components/banner';
 import { CreatureAvatar } from '@/shared/components/creature-avatar';
+import { GameIcon } from '@/shared/components/game-icon';
 import { Pill } from '@/shared/components/pill';
 import { PixelFrame } from '@/shared/components/pixel-frame';
 import { ProgressBar } from '@/shared/components/progress-bar';
 import { QueryState } from '@/shared/components/query-state';
+import { Badge } from '@/shared/components/badge';
 import { TypeBadge } from '@/shared/components/type-badge';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
@@ -126,11 +128,14 @@ function CreatureView({ creature }: { creature: Creature }) {
       <View accessibilityRole="tablist" className="flex-row gap-2">
         {TABS.map((item) => {
           const selected = tab === item;
+          // Évolution possible : la même pastille dorée que les raccourcis du Camp, pas un « ! » dans le texte.
+          const ready = item === 'evolution' && creature.evolution.canEvolve;
           return (
             <Pressable
               key={item}
               accessibilityRole="tab"
               accessibilityState={{ selected }}
+              accessibilityLabel={ready ? `${TAB_LABELS[item]}, évolution possible` : undefined}
               onPress={() => setTab(item)}
               className="flex-1 active:opacity-80"
             >
@@ -138,15 +143,15 @@ function CreatureView({ creature }: { creature: Creature }) {
                 variant="panel"
                 ring={selected ? 'ember' : 'none'}
                 contentClassName={cn(
-                  'min-h-10 items-center justify-center',
+                  'min-h-11 items-center justify-center',
                   selected && 'bg-night-600',
                 )}
               >
                 <Text variant="label" className={selected ? 'text-ember-light' : 'text-night-200'}>
                   {TAB_LABELS[item]}
-                  {item === 'evolution' && creature.evolution.canEvolve ? ' !' : ''}
                 </Text>
               </PixelFrame>
+              {ready ? <Badge alert /> : null}
             </Pressable>
           );
         })}
@@ -278,7 +283,7 @@ function Evolution({ creature }: { creature: Creature }) {
     <PixelFrame variant="panel" raised contentClassName="gap-4 p-4">
       <View className="flex-row items-center justify-center gap-3">
         <CreatureAvatar speciesId={creature.speciesId} size={64} />
-        <Text className="font-pixel-bold text-gold text-2xl">›</Text>
+        <GameIcon name="next" size={24} />
         {/* La forme suivante reste un mystère tant qu'elle n'est pas atteinte. */}
         <CreatureAvatar speciesId={evolution.toSpeciesId} size={64} silhouette />
       </View>
@@ -286,7 +291,7 @@ function Evolution({ creature }: { creature: Creature }) {
 
       <View className="gap-2">
         <Text variant="label" className={levelReached ? 'text-leaf' : 'text-paper'}>
-          {`Niveau ${evolution.level ?? '?'} ${levelReached ? '✓' : `(actuel : ${creature.level})`}`}
+          {`Niveau ${evolution.level ?? '?'} ${levelReached ? 'atteint' : `(actuel : ${creature.level})`}`}
         </Text>
         <Text>{evolution.condition.description}</Text>
         <ProgressBar

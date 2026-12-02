@@ -20,7 +20,7 @@ export function NextRunPanel({
     <PixelFrame ring="ember" contentClassName="gap-3 p-3">
       <View className="flex-row items-center gap-2">
         <GameIcon name="shoe" size={24} />
-        <Text variant="h4" role="heading" className="text-ember-light">
+        <Text variant="h4" className="text-ember-light">
           {content.title}
         </Text>
       </View>

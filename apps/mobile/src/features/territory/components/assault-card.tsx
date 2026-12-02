@@ -10,7 +10,7 @@ import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
 import { describeApiError } from '@/shared/lib/form-errors';
 import { useAssaults, useStartAssault } from '../territory-queries';
-import { assaultBlocker } from '../territory-text';
+import { assaultBlocker, assaultsLeftText } from '../territory-text';
 
 /** Zone rivale choisie sur la carte : sa garnison, et l'assaut à distance s'il est possible. */
 export function AssaultCard({ cell, onClose }: { cell: TerritoryCell; onClose: () => void }) {
@@ -21,7 +21,9 @@ export function AssaultCard({ cell, onClose }: { cell: TerritoryCell; onClose: (
   const open = assaults.data?.items.find(
     (assault) => assault.role === 'attacker' && assault.result === null,
   );
-  const blocker = assaultBlocker(cell, assaults.data?.assaultsLeft ?? null);
+  const assaultsLeft = assaults.data?.assaultsLeft ?? null;
+  const blocker = assaultBlocker(cell, assaultsLeft);
+  const quota = open ? null : assaultsLeftText(assaultsLeft);
 
   const attack = () => {
     if (!zoneId) return;
@@ -58,9 +60,14 @@ export function AssaultCard({ cell, onClose }: { cell: TerritoryCell; onClose: (
             <GameIcon name="sword" size={24} />
             <Text>{open ? 'Reprendre l’assaut' : 'Assaut à distance'}</Text>
           </Button>
+          {quota ? (
+            <Text variant="small" className="text-night-200 text-center">
+              {quota}
+            </Text>
+          ) : null}
           <Text variant="muted">
-            Un assaut gagné retire 30 points de garnison. À zéro, la zone se prend en la traversant
-            en courant, sans siège.
+            La garnison, c’est la résistance de la zone. Un assaut gagné en retire 30 ; à zéro, la
+            zone se prend en la traversant en courant, sans siège.
           </Text>
         </>
       )}

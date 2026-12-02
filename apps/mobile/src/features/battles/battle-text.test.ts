@@ -115,7 +115,7 @@ describe('siège revu par le défenseur', () => {
       'Défense réussie : la zone est protégée pendant 6 h.',
     );
     expect(resultMessage({ ...defended, result: 'lost' }, 'Gouttard')).toBe(
-      'Gouttard a pris les cellules traversées.',
+      'Gouttard a pris les hexagones traversés.',
     );
   });
 });
@@ -143,6 +143,7 @@ describe('duel de ligue', () => {
   it('liste les créatures encore debout qui ne combattent pas', () => {
     const benched = benchOf(duel);
     expect(benched.map((item) => item.index)).toEqual([1, 2]);
+    expect(benched[0]).toMatchObject({ hp: 50, maxHp: 60 });
     const second = duel.sides.a.fighters[1];
     if (!second) throw new Error('créature attendue');
     const hurt: Battle = {

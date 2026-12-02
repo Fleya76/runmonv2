@@ -56,7 +56,7 @@ export function CampScene({
     <PixelFrame variant="paper" raised contentClassName="gap-1 px-3 py-2">
       <Text className="font-pixel text-ink text-base">{message.text}</Text>
       {message.hint ? (
-        <Text variant="micro" className="text-bark text-[10px]">
+        <Text variant="micro" className="text-bark">
           {message.hint}
         </Text>
       ) : null}

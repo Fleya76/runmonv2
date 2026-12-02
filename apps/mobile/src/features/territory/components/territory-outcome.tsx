@@ -12,13 +12,13 @@ function plural(count: number, one: string, many: string): string {
 export function TerritoryOutcomeCard({ outcome }: { outcome: TerritoryOutcome }) {
   const lines = [
     outcome.capturedCells > 0
-      ? `${plural(outcome.capturedCells, 'cellule capturée', 'cellules capturées')}`
+      ? `${plural(outcome.capturedCells, 'hexagone capturé', 'hexagones capturés')}`
       : null,
     outcome.takenCells > 0
-      ? `${plural(outcome.takenCells, 'cellule prise', 'cellules prises')} à une zone sans défenseur`
+      ? `${plural(outcome.takenCells, 'hexagone pris', 'hexagones pris')} à une zone sans défenseur`
       : null,
     outcome.refreshedCells > 0
-      ? `${plural(outcome.refreshedCells, 'cellule entretenue', 'cellules entretenues')} (30 jours de plus)`
+      ? `${plural(outcome.refreshedCells, 'hexagone entretenu', 'hexagones entretenus')} (30 jours de plus)`
       : null,
   ].filter((line) => line !== null);
 

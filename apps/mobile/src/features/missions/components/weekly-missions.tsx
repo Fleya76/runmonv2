@@ -1,11 +1,14 @@
 import type { WeeklyMission, WeeklyMissions as WeeklyMissionsDto } from '@runmon/contracts';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { Banner } from '@/shared/components/banner';
 import { PixelFrame } from '@/shared/components/pixel-frame';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
 import { describeApiError } from '@/shared/lib/form-errors';
-import { chestText, runFirst, weeklyProgressText } from '../mission-text';
+import { formatNumber } from '@/shared/lib/format';
+import { rewardHaptic } from '@/shared/lib/haptics';
+import { chestText, splitWeeklyMissions, weeklyProgressText } from '../mission-text';
 import { useClaimWeeklyChest, useClaimWeeklyMission } from '../missions-queries';
 import { MilestoneTrack, QuestScroll } from './quest-scroll';
 
@@ -20,7 +23,7 @@ function WeeklyCard({ mission }: { mission: WeeklyMission }) {
       completed={mission.completed}
       claimed={mission.claimed}
       claim={{
-        onPress: () => claim.mutate(mission.slot),
+        onPress: () => claim.mutate(mission.slot, { onSuccess: rewardHaptic }),
         pending: claim.isPending,
         error: claim.error,
       }}
@@ -28,10 +31,15 @@ function WeeklyCard({ mission }: { mission: WeeklyMission }) {
   );
 }
 
-/** Missions de la semaine et leur coffre, qui s'ouvre à 3 missions sur 4. */
+/**
+ * Missions de la semaine sous leur coffre, qui s'ouvre à 3 missions sur 4 : seules
+ * celles à réclamer sont dépliées, le reste à la demande.
+ */
 export function WeeklyMissions({ weekly }: { weekly: WeeklyMissionsDto }) {
   const chest = useClaimWeeklyChest();
+  const [allShown, setAllShown] = useState(false);
   const ready = weekly.chest.ready && !weekly.chest.claimed;
+  const { shown, folded } = splitWeeklyMissions(weekly.items);
   return (
     <View className="gap-3">
       <Text variant="h4" role="heading">
@@ -54,15 +62,33 @@ export function WeeklyMissions({ weekly }: { weekly: WeeklyMissionsDto }) {
             variant="reward"
             size="lg"
             pending={chest.isPending}
-            onPress={() => chest.mutate()}
+            onPress={() => chest.mutate(undefined, { onSuccess: rewardHaptic })}
           >
-            <Text>{`Ouvrir le coffre (+${weekly.chest.foulees} Foulées)`}</Text>
+            <Text>{`Ouvrir le coffre (+${formatNumber(weekly.chest.foulees)} Foulées)`}</Text>
           </Button>
         ) : null}
       </PixelFrame>
-      {runFirst(weekly.items).map((mission) => (
+      {shown.map((mission) => (
         <WeeklyCard key={mission.slot} mission={mission} />
       ))}
+      {allShown
+        ? folded.map((mission) => <WeeklyCard key={mission.slot} mission={mission} />)
+        : null}
+      {folded.length > 0 ? (
+        <Button
+          variant="link"
+          accessibilityState={{ expanded: allShown }}
+          onPress={() => setAllShown((open) => !open)}
+        >
+          <Text>
+            {allShown
+              ? 'Replier'
+              : folded.length > 1
+                ? `Voir les ${folded.length} quêtes de la semaine`
+                : 'Voir l’autre quête de la semaine'}
+          </Text>
+        </Button>
+      ) : null}
     </View>
   );
 }

@@ -12,7 +12,7 @@ async function signUp(page: Page, displayName: string) {
 
 test('un visiteur non connecté est renvoyé vers la connexion', async ({ page }) => {
   await page.goto('/projects');
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?next=%2Fprojects$/);
 });
 
 test('cycle de vie complet d’un projet', async ({ page }) => {
@@ -85,5 +85,5 @@ test('la déconnexion ferme l’espace connecté', async ({ page }) => {
   await page.getByRole('button', { name: 'Se déconnecter' }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto('/projects');
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?next=%2Fprojects$/);
 });

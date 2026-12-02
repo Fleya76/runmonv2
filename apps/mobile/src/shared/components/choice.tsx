@@ -1,11 +1,12 @@
-import { Pressable } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { PixelFrame } from '@/shared/components/pixel-frame';
 import { Text } from '@/shared/components/ui/text';
 import { cn } from '@/shared/lib/utils';
 
 /**
  * Option d'une liste de choix : `radio` quand une seule est possible, `checkbox`
- * quand on peut en cocher plusieurs. À placer dans une vue `radiogroup` ou `list`.
+ * quand on peut en cocher plusieurs (dans une vue `radiogroup` ou `list`), `switch`
+ * pour un réglage qui s'active ou se coupe (l'état est écrit à droite).
  */
 export function Choice({
   label,
@@ -19,7 +20,7 @@ export function Choice({
   detail?: string;
   selected: boolean;
   onPress: () => void;
-  role?: 'radio' | 'checkbox';
+  role?: 'radio' | 'checkbox' | 'switch';
   disabled?: boolean;
 }) {
   return (
@@ -34,10 +35,17 @@ export function Choice({
       <PixelFrame
         variant="panel"
         ring={selected ? 'ember' : 'none'}
-        contentClassName="min-h-10 justify-center px-3 py-2"
+        contentClassName="min-h-11 flex-row items-center gap-3 px-3 py-2"
       >
-        <Text variant="label">{label}</Text>
-        {detail ? <Text variant="muted">{detail}</Text> : null}
+        <View className="flex-1 justify-center">
+          <Text variant="label">{label}</Text>
+          {detail ? <Text variant="muted">{detail}</Text> : null}
+        </View>
+        {role === 'switch' ? (
+          <Text variant="micro" className={selected ? 'text-ember-light' : undefined}>
+            {selected ? 'Oui' : 'Non'}
+          </Text>
+        ) : null}
       </PixelFrame>
     </Pressable>
   );

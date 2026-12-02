@@ -21,12 +21,13 @@ import { useDebouncedValue } from '@/shared/lib/use-debounced-value';
 import { useCreateCrew, useCrewList, useJoinCrew } from '../crew-queries';
 import { crewSizeText } from '../crew-text';
 
-function CreateCrewForm() {
+function CreateCrewForm({ onCreated }: { onCreated: (crewName: string) => void }) {
   const create = useCreateCrew();
   const {
     control,
     handleSubmit,
     setError,
+    setFocus,
     formState: { errors, isSubmitting },
   } = useForm<CreateCrewRequest, unknown, CreateCrewRequest>({
     resolver: zodResolver(createCrewRequestSchema),
@@ -35,7 +36,9 @@ function CreateCrewForm() {
 
   const onSubmit = handleSubmit(async (values) => {
     try {
-      await create.mutateAsync(values);
+      const crew = await create.mutateAsync(values);
+      // Même accueil qu'en rejoignant : l'équipe s'affiche à la place du formulaire.
+      onCreated(crew.name);
     } catch (error) {
       applyApiError(error, setError, {
         [CrewErrorCode.NameTaken]: 'Ce nom d’équipe est déjà pris.',
@@ -57,6 +60,10 @@ function CreateCrewForm() {
             onChangeText={field.onChange}
             onBlur={field.onBlur}
             error={errors.name?.message}
+            ref={field.ref}
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => setFocus('tag')}
           />
         )}
       />
@@ -72,6 +79,9 @@ function CreateCrewForm() {
             onChangeText={field.onChange}
             onBlur={field.onBlur}
             error={errors.tag?.message}
+            ref={field.ref}
+            returnKeyType="go"
+            onSubmitEditing={() => void onSubmit()}
           />
         )}
       />
@@ -156,8 +166,13 @@ export function CrewBrowser({ onJoined }: { onJoined: (crewName: string) => void
           onChangeText={setSearch}
         />
         {crews.error ? <Banner tone="error" message={describeApiError(crews.error)} /> : null}
+        {crews.isFetching && !crews.data ? (
+          <Text variant="muted" accessibilityLiveRegion="polite">
+            Recherche des équipes…
+          </Text>
+        ) : null}
         {crews.data?.length === 0 ? (
-          <Text variant="muted">
+          <Text variant="muted" accessibilityLiveRegion="polite">
             {query
               ? `Aucune équipe ne correspond à « ${query} ».`
               : 'Aucune équipe pour l’instant : créez la première.'}
@@ -189,7 +204,7 @@ export function CrewBrowser({ onJoined }: { onJoined: (crewName: string) => void
         })}
       </View>
       <InviteCodeForm />
-      <CreateCrewForm />
+      <CreateCrewForm onCreated={onJoined} />
     </View>
   );
 }

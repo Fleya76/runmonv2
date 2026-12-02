@@ -62,7 +62,8 @@ export function ZoneMarker({
       tappable={Boolean(onPress)}
       accessibilityLabel={zoneMarkerLabel(marker)}
     >
-      <View className="items-center gap-0.5">
+      {/* Marge transparente : la zone de toucher atteint 44 dp autour du pictogramme de 32 dp. */}
+      <View className="items-center gap-0.5 p-1.5">
         <View className={cn('bg-night-900 border-2 p-0.5', RING[marker.side])}>
           <GameIcon name={icon} size={24} />
         </View>

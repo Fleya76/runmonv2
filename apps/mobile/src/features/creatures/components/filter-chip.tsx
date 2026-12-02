@@ -28,7 +28,7 @@ export function FilterChip({
         variant="panel"
         ring={selected ? 'ember' : 'none'}
         contentClassName={cn(
-          'min-h-10 flex-row items-center gap-1 px-2',
+          'min-h-11 min-w-11 flex-row items-center justify-center gap-1 px-2',
           selected && 'bg-night-600',
         )}
       >

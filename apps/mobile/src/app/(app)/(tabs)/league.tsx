@@ -11,18 +11,17 @@ export default function LeagueScreen() {
   const router = useRouter();
   return (
     <Screen inTabs header={<HudBar title="Arène" />}>
+      {/* Le duel d'abord (division, bilan, lancer), puis ses suites ; la saison et l'équipe ensuite. */}
       <LeaguePanel />
-      <SeasonCard />
+      <View className="gap-3">
+        <Text variant="h4">Derniers duels</Text>
+        <DuelHistory />
+      </View>
       <LeagueDefense />
+      <SeasonCard />
       <Button variant="secondary" onPress={() => router.push('/crew')}>
         <Text>Mon équipe et le boss de la semaine</Text>
       </Button>
-      <View className="gap-3">
-        <Text variant="large" role="heading">
-          Derniers duels
-        </Text>
-        <DuelHistory />
-      </View>
     </Screen>
   );
 }

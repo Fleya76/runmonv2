@@ -1,5 +1,6 @@
 'use client';
 
+import type { Route } from 'next';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   AuthErrorCode,
@@ -16,7 +17,8 @@ import { TextField } from '@/shared/components/text-field';
 import { applyApiError } from '@/shared/lib/form-errors';
 import { login } from '../api/auth-api';
 
-export function LoginForm() {
+/** `redirectTo` : chemin interne déjà validé (`safeRedirectPath`). */
+export function LoginForm({ redirectTo = '/' }: { redirectTo?: Route }) {
   const router = useRouter();
   const {
     register,
@@ -28,7 +30,7 @@ export function LoginForm() {
   const onSubmit = handleSubmit(async (values) => {
     try {
       await login(values);
-      router.replace('/');
+      router.replace(redirectTo);
       router.refresh();
     } catch (error) {
       applyApiError(error, setError, {

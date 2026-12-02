@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { LogoutButton } from '@/features/auth';
 import { getCurrentUser } from '@/features/auth/server';
+import { NavLink } from '@/shared/components/nav-link';
 
 /**
  * Espace connecté. La session est vérifiée par l'API à chaque rendu : le
@@ -19,7 +20,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           RunMon
         </Link>
         <nav aria-label="Navigation principale" className="flex flex-wrap items-center gap-3">
-          <Link href="/projects">Projets</Link>
+          <NavLink href="/projects">Projets</NavLink>
           <span className="text-muted-foreground hidden text-sm sm:inline">{user.displayName}</span>
           <LogoutButton />
         </nav>

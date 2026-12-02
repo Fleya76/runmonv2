@@ -30,7 +30,7 @@ export function PendingDrops() {
       ))}
       {hidden > 0 || all ? (
         <Button variant="link" onPress={() => setAll((open) => !open)}>
-          <Text>{all ? 'Replier' : `Voir les ${hidden} autres`}</Text>
+          <Text>{all ? 'Replier' : hidden > 1 ? `Voir les ${hidden} autres` : 'Voir l’autre'}</Text>
         </Button>
       ) : null}
     </View>

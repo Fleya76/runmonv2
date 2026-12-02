@@ -15,7 +15,10 @@ export function proxy(request: NextRequest) {
   );
   if (isPublic || request.cookies.has(SESSION_COOKIE_NAME)) return NextResponse.next();
 
-  return NextResponse.redirect(new URL('/login', request.url));
+  // La page demandée est rouverte après la connexion (validée par `safeRedirectPath`).
+  const login = new URL('/login', request.url);
+  if (pathname !== '/') login.searchParams.set('next', `${pathname}${request.nextUrl.search}`);
+  return NextResponse.redirect(login);
 }
 
 export const config = {

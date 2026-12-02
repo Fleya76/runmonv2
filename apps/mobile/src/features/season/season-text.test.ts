@@ -1,7 +1,7 @@
 import type { Season } from '@runmon/contracts';
 import { seasonLegendary } from '@runmon/game-core';
 import { describe, expect, it } from 'vitest';
-import { lastSeasonText, legendaryText, seasonTimeLeft } from './season-text';
+import { lastSeasonText, legendaryText, seasonResetText, seasonTimeLeft } from './season-text';
 
 const legendary = seasonLegendary(370);
 const season: Season = {
@@ -39,5 +39,11 @@ describe('lastSeasonText', () => {
       'Saison précédente terminée en division Maître : 1200 Foulées à prendre.',
     );
     expect(lastSeasonText({ ...last, claimed: true })).toContain('récompense reçue');
+  });
+});
+
+describe('seasonResetText', () => {
+  it('montre la remise à niveau sur un exemple chiffré', () => {
+    expect(seasonResetText()).toMatch(/1.?400 pts deviennent 1.?200 pts/);
   });
 });

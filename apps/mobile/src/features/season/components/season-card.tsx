@@ -1,16 +1,19 @@
 import { unwrap } from '@runmon/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { View } from 'react-native';
+import { CreatureAvatar } from '@/features/creatures';
 import { Banner } from '@/shared/components/banner';
 import { GameIcon } from '@/shared/components/game-icon';
 import { PixelFrame } from '@/shared/components/pixel-frame';
 import { ProgressBar } from '@/shared/components/progress-bar';
+import { QueryState } from '@/shared/components/query-state';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
 import { api } from '@/shared/lib/api';
 import { describeApiError } from '@/shared/lib/form-errors';
 import { gameKeys } from '@/shared/lib/query-keys';
-import { lastSeasonText, legendaryText, seasonTimeLeft } from '../season-text';
+import { rewardHaptic } from '@/shared/lib/haptics';
+import { lastSeasonText, legendaryText, seasonResetText, seasonTimeLeft } from '../season-text';
 
 function useSeason() {
   return useQuery({
@@ -51,10 +54,20 @@ function timeLeftNow(endsAt: string): string {
 
 /** Saison en cours : temps restant, quête du légendaire, récompense de la saison passée. */
 export function SeasonCard() {
-  const { data: season } = useSeason();
+  const { data: season, error: loadError, refetch } = useSeason();
   const legendary = useClaimLegendary();
   const reward = useClaimSeasonReward();
-  if (!season) return null;
+  if (!season) {
+    // Chargement : rien (la carte est une section de l'Arène). Échec : le dire et réessayer.
+    return loadError ? (
+      <QueryState
+        isPending={false}
+        error={loadError}
+        onRetry={() => void refetch()}
+        loadingLabel="Chargement de la saison"
+      />
+    ) : null;
+  }
   const error = legendary.error ?? reward.error;
   const quest = season.legendary;
 
@@ -72,11 +85,17 @@ export function SeasonCard() {
           <Text variant="micro">{timeLeftNow(season.endsAt)}</Text>
         </View>
       </View>
-      <ProgressBar
-        tone="reward"
-        value={quest.target > 0 ? quest.points / quest.target : 0}
-        label={`Quête du légendaire : ${quest.points} sur ${quest.target} points`}
-      />
+      {/* La piste mène au légendaire (DA § 4.5) : sa silhouette au bout, révélée une fois la quête finie. */}
+      <View className="flex-row items-center gap-3">
+        <View className="flex-1">
+          <ProgressBar
+            tone="reward"
+            value={quest.target > 0 ? quest.points / quest.target : 0}
+            label={`Quête du légendaire : ${quest.points} sur ${quest.target} points`}
+          />
+        </View>
+        <CreatureAvatar speciesId={quest.speciesId} size={64} silhouette={!quest.done} />
+      </View>
       <Text>{legendaryText(season)}</Text>
       {error ? <Banner tone="error" message={describeApiError(error)} /> : null}
       {quest.done && !quest.claimed ? (
@@ -84,7 +103,7 @@ export function SeasonCard() {
           variant="reward"
           size="lg"
           pending={legendary.isPending}
-          onPress={() => legendary.mutate()}
+          onPress={() => legendary.mutate(undefined, { onSuccess: rewardHaptic })}
         >
           <Text>Recevoir le légendaire</Text>
         </Button>
@@ -93,16 +112,17 @@ export function SeasonCard() {
         <>
           <Text variant="muted">{lastSeasonText(season.lastSeason)}</Text>
           {season.lastSeason.claimed ? null : (
-            <Button variant="reward" pending={reward.isPending} onPress={() => reward.mutate()}>
+            <Button
+              variant="reward"
+              pending={reward.isPending}
+              onPress={() => reward.mutate(undefined, { onSuccess: rewardHaptic })}
+            >
               <Text>{`Prendre ${season.lastSeason.foulees} Foulées`}</Text>
             </Button>
           )}
         </>
       ) : null}
-      <Text variant="muted">
-        À chaque nouvelle saison, les classements se resserrent : la moitié de votre avance est
-        gardée.
-      </Text>
+      <Text variant="muted">{seasonResetText()}</Text>
     </PixelFrame>
   );
 }

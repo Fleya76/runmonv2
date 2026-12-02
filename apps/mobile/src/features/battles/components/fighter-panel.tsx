@@ -92,7 +92,7 @@ function HpBar({ ratio, label }: { ratio: number; label: string }) {
       accessibilityValue={{ min: 0, max: 100, now: Math.round(ratio * 100) }}
       contentClassName="h-3.5 overflow-hidden"
     >
-      <Animated.View style={[{ height: '100%' }, fill]}>
+      <Animated.View className="h-full" style={fill}>
         <View
           className={cn(
             'h-full w-full border-t-2',

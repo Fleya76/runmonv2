@@ -52,7 +52,7 @@ export function ProjectList({ status }: { status: ProjectStatus | undefined }) {
               href={filter.status ? `/projects?status=${filter.status}` : '/projects'}
               aria-current={current ? 'page' : undefined}
               className={cn(
-                'rounded-full border px-3 py-1 text-sm hover:no-underline',
+                'inline-flex min-h-10 items-center rounded-full border px-4 text-sm hover:no-underline focus-visible:rounded-full',
                 current ? 'bg-foreground text-background' : 'text-foreground hover:bg-muted',
               )}
             >

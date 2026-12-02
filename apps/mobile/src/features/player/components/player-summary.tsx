@@ -9,7 +9,13 @@ import { formatDistance, formatNumber } from '@/shared/lib/format';
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <PixelFrame variant="panel" className="flex-1" contentClassName="gap-1 p-3">
+    <PixelFrame
+      variant="panel"
+      accessible
+      accessibilityLabel={`${label} : ${value}`}
+      className="flex-1"
+      contentClassName="gap-1 p-3"
+    >
       <Text variant="number" className="text-paper">
         {value}
       </Text>

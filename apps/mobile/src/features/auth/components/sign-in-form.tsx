@@ -91,7 +91,8 @@ export function SignInForm() {
           <Text>Mot de passe oublié ?</Text>
         </Button>
       </Link>
-      <Link href="/sign-up" asChild>
+      {/* Remplace l'écran : basculer entre connexion et inscription n'empile pas d'écrans. */}
+      <Link href="/sign-up" replace asChild>
         <Button variant="link">
           <Text>Créer un compte</Text>
         </Button>

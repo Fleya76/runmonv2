@@ -54,3 +54,9 @@ export function stravaErrorMessage(error: unknown): string {
   }
   return describeApiError(error);
 }
+
+/** Résultat d'une synchronisation demandée par le joueur. */
+export function syncResultText(queued: number): string {
+  if (queued === 0) return 'Rien de nouveau sur Strava.';
+  return queued === 1 ? '1 nouvelle sortie en route.' : `${queued} nouvelles sorties en route.`;
+}

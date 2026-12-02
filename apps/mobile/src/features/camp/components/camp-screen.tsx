@@ -12,6 +12,7 @@ import { Badge } from '@/shared/components/badge';
 import { Button } from '@/shared/components/ui/button';
 import { GameIcon } from '@/shared/components/game-icon';
 import { PixelFrame } from '@/shared/components/pixel-frame';
+import { QueryState } from '@/shared/components/query-state';
 import { Text } from '@/shared/components/ui/text';
 import type { PixelIconName } from '@/shared/lib/pixel-art';
 import { useColors } from '@/shared/lib/theme';
@@ -25,6 +26,7 @@ import {
   IMPORT_INVITE,
   isFirstVisit,
   nextRunPanel,
+  questsLabel,
   RUN_XP_EXAMPLE,
   showImportInvite,
   streakLabel,
@@ -103,9 +105,14 @@ export function CampScreen() {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const offsets = useRef<Record<Section, number>>({ missions: 0, drops: 0, sieges: 0 });
 
-  const { data: player } = usePlayer();
-  const active = useCreatures().data?.find((creature) => creature.isActive);
-  const drops = usePendingDrops().data ?? [];
+  const playerQuery = usePlayer();
+  const creaturesQuery = useCreatures();
+  const dropsQuery = usePendingDrops();
+  const player = playerQuery.data;
+  const active = creaturesQuery.data?.find((creature) => creature.isActive);
+  const drops = dropsQuery.data ?? [];
+  // Le cœur du Camp (joueur, créatures, rencontres) : son échec se dit, avec un moyen de réessayer.
+  const loadError = playerQuery.error ?? creaturesQuery.error ?? dropsQuery.error;
   const { data: missions } = useMissions();
   const sieges =
     useSieges().data?.filter((siege) => siege.role === 'attacker' && siege.status === 'pending') ??
@@ -121,6 +128,7 @@ export function CampScreen() {
     active,
     activeName,
     run: player,
+    loading: creaturesQuery.isPending,
   });
   const panel = player
     ? nextRunPanel({ run: player, active, activeName, runMissions: openRunMissions(missions) })
@@ -128,8 +136,11 @@ export function CampScreen() {
 
   const refresh = async () => {
     setRefreshing(true);
-    await queryClient.invalidateQueries();
-    setRefreshing(false);
+    try {
+      await queryClient.invalidateQueries();
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const scrollTo = (section: Section) =>
@@ -143,9 +154,19 @@ export function CampScreen() {
 
   const startRun = () => router.push('/run');
 
+  // Une rencontre, un siège ou une récompense attend le joueur : à traiter avant de repartir
+  // courir. Jamais à la première visite, où ces sections sont masquées.
+  const waiting = !firstVisit && (drops.length > 0 || sieges.length > 0 || claimable > 0);
+  const nextRun = panel ? (
+    <View className="px-4">
+      <NextRunPanel content={panel} onRun={startRun} />
+    </View>
+  ) : null;
+
   const go = (target: CampTarget) => {
     if (target === 'creature') openActive();
     else if (target === 'run') startRun();
+    else if (target === 'creatures') router.navigate('/creatures');
     else if (target) scrollTo(target);
   };
 
@@ -154,7 +175,7 @@ export function CampScreen() {
       <HudBar />
       <ScrollView
         ref={scroll}
-        contentContainerClassName="gap-4 pb-8"
+        contentContainerClassName="w-full max-w-2xl self-center gap-4 pb-8"
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -175,14 +196,24 @@ export function CampScreen() {
           onWildPress={() => scrollTo('drops')}
         />
 
-        {firstVisit ? null : (
+        {loadError ? (
+          <View className="px-4">
+            <QueryState
+              isPending={false}
+              error={loadError}
+              onRetry={() => void refresh()}
+              loadingLabel="Chargement du camp"
+            />
+          </View>
+        ) : null}
+
+        {/* Joueur pas encore chargé : on ne sait pas si c'est sa première visite, rien ne clignote. */}
+        {!player || firstVisit ? null : (
           <View className="flex-row gap-2 px-4">
             <QuickAction
               icon="scroll"
               label="Quêtes"
-              accessibilityLabel={
-                claimable > 0 ? `Quêtes, ${claimable} récompenses à réclamer` : 'Quêtes'
-              }
+              accessibilityLabel={questsLabel(claimable)}
               alert={claimable > 0}
               onPress={() => scrollTo('missions')}
             />
@@ -199,8 +230,10 @@ export function CampScreen() {
             <QuickAction
               icon="flag"
               label="Série"
-              accessibilityLabel={player ? streakLabel(player) : 'Série'}
-              count={player?.streakWeeks}
+              accessibilityLabel={streakLabel(player)}
+              count={player.streakWeeks}
+              // Un compte de semaines n'est pas une alerte : pastille sombre, pas rouge.
+              calm
               onPress={() => router.push('/profile')}
             />
             <QuickAction
@@ -225,11 +258,8 @@ export function CampScreen() {
           </View>
         ) : null}
 
-        {panel ? (
-          <View className="px-4">
-            <NextRunPanel content={panel} onRun={startRun} />
-          </View>
-        ) : null}
+        {/* Rien n'attend : la prochaine sortie est la meilleure action, en tête. */}
+        {panel && !waiting ? nextRun : null}
 
         {/* Sous la carte de première sortie : l'alternative pour qui court déjà avec une montre. */}
         {showImportInvite(player) ? (
@@ -254,8 +284,6 @@ export function CampScreen() {
           </View>
         ) : null}
 
-        <AnalyticsConsentCard />
-
         {firstVisit ? null : (
           <>
             <View
@@ -269,21 +297,26 @@ export function CampScreen() {
             <View
               className="px-4"
               onLayout={(event) => {
-                offsets.current.missions = event.nativeEvent.layout.y;
-              }}
-            >
-              <MissionList />
-            </View>
-            <View
-              className="px-4"
-              onLayout={(event) => {
                 offsets.current.sieges = event.nativeEvent.layout.y;
               }}
             >
               <SiegesToPlay />
             </View>
+            <View
+              className="px-4"
+              onLayout={(event) => {
+                offsets.current.missions = event.nativeEvent.layout.y;
+              }}
+            >
+              <MissionList />
+            </View>
+            {/* Rencontres, sièges ou récompenses en attente passent avant : la sortie vient après. */}
+            {panel && waiting ? nextRun : null}
           </>
         )}
+
+        {/* Question ponctuelle, hors du jeu : après ce qui se joue, jamais devant. */}
+        <AnalyticsConsentCard />
       </ScrollView>
     </View>
   );

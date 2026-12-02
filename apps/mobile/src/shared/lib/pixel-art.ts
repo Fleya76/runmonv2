@@ -509,6 +509,24 @@ export const PIXEL_ICONS = {
       '.....kk.....',
     ],
   },
+  /** Étape suivante (chaîne d'évolution). */
+  next: {
+    palette: { k: K, Y: 'goldLight', y: 'gold', o: 'goldDark' },
+    rows: [
+      '............',
+      '...kk.......',
+      '...kYk......',
+      '...kYyk.....',
+      '...kYyyk....',
+      '...kYyyyk...',
+      '...kYyyok...',
+      '...kYyok....',
+      '...kYok.....',
+      '...kok......',
+      '...kk.......',
+      '............',
+    ],
+  },
   /** Fermer (bulle du coach). */
   close: {
     palette: { k: K, P: 'night600' },

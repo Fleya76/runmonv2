@@ -57,8 +57,12 @@ export function ActivityResult({ activityId }: { activityId: string }) {
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <View className="min-w-20 flex-1 items-center gap-0.5">
-      <Text variant="number" className="text-paper">
+    <View
+      accessible
+      accessibilityLabel={`${label} : ${value}`}
+      className="min-w-20 flex-1 items-center gap-0.5"
+    >
+      <Text variant="number" className="text-paper" numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
       <Text variant="micro">{label}</Text>
@@ -98,9 +102,7 @@ function ResultView({ result }: { result: ActivityResultDto }) {
         />
       )}
 
-      {openDrops.length > 1 ? (
-        <Text variant="h4" role="heading">{`${openDrops.length} rencontres`}</Text>
-      ) : null}
+      {openDrops.length > 1 ? <Text variant="h4">{`${openDrops.length} rencontres`}</Text> : null}
       {openDrops.map((drop) => (
         <DropCard
           key={drop.id}
@@ -121,15 +123,13 @@ function ResultView({ result }: { result: ActivityResultDto }) {
         <View className="flex-row flex-wrap gap-2">
           <Metric label="Durée" value={formatDuration(activity.durationS)} />
           <Metric label="Allure" value={formatPace(activity.durationS, activity.distanceM)} />
-          <Metric label="D+" value={`${activity.elevationGainM} m`} />
+          <Metric label="Dénivelé" value={`${activity.elevationGainM} m`} />
         </View>
       </PixelFrame>
 
       {accepted ? (
         <PixelFrame variant="panel" ring="gold" raised contentClassName="gap-4 p-4">
-          <Text variant="h4" role="heading">
-            Récompenses
-          </Text>
+          <Text variant="h4">Récompenses</Text>
           <View className="flex-row items-center gap-3">
             <GameIcon name="orb" size={48} />
             <Text variant="display" className="text-sky-light">

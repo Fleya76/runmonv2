@@ -1,7 +1,10 @@
 import { View } from 'react-native';
+import { Banner } from '@/shared/components/banner';
 import { PixelFrame } from '@/shared/components/pixel-frame';
+import { Choice } from '@/shared/components/choice';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
+import { describeApiError } from '@/shared/lib/form-errors';
 import { useAnalyticsConsent, usePlayer } from '../player-queries';
 
 export const ANALYTICS_EXPLANATION =
@@ -19,6 +22,7 @@ export function AnalyticsConsentCard() {
           Aider RunMon à s’améliorer ?
         </Text>
         <Text variant="muted">{ANALYTICS_EXPLANATION}</Text>
+        {consent.isError ? <Banner tone="error" message={describeApiError(consent.error)} /> : null}
         <View className="flex-row gap-3">
           <Button
             className="flex-1"
@@ -48,15 +52,14 @@ export function AnalyticsConsentToggle({ enabled }: { enabled: boolean }) {
   const consent = useAnalyticsConsent();
   return (
     <View className="gap-2">
-      <Button
-        variant="secondary"
-        accessibilityRole="switch"
-        accessibilityState={{ checked: enabled }}
-        pending={consent.isPending}
+      <Choice
+        role="switch"
+        label="Mesure de rétention"
+        selected={enabled}
+        disabled={consent.isPending}
         onPress={() => consent.mutate(!enabled)}
-      >
-        <Text>{enabled ? 'Mesure de rétention : activée' : 'Mesure de rétention : coupée'}</Text>
-      </Button>
+      />
+      {consent.isError ? <Banner tone="error" message={describeApiError(consent.error)} /> : null}
       <Text variant="muted">{ANALYTICS_EXPLANATION}</Text>
     </View>
   );

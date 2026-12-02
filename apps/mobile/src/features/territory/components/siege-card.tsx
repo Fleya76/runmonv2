@@ -2,36 +2,14 @@ import type { Siege } from '@runmon/contracts';
 import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { Banner } from '@/shared/components/banner';
+import { QueryState } from '@/shared/components/query-state';
 import { GameIcon } from '@/shared/components/game-icon';
 import { PixelFrame } from '@/shared/components/pixel-frame';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
 import { describeApiError } from '@/shared/lib/form-errors';
-import { formatTimeLeft } from '@/shared/lib/format';
 import { useSieges, useStartSiege } from '../territory-queries';
-
-function cells(count: number): string {
-  return count > 1 ? `${count} cellules` : '1 cellule';
-}
-
-/** Ce que le joueur doit savoir d'un siège, selon son rôle et l'issue. */
-export function siegeSummary(siege: Siege): string {
-  const stake = cells(siege.cellCount);
-  if (siege.role === 'attacker') {
-    if (siege.status === 'pending') {
-      return `${stake} en jeu · ${formatTimeLeft(siege.expiresAt)} pour le jouer, sinon combat rapide.`;
-    }
-    return siege.status === 'won'
-      ? `Siège gagné : ${stake} conquises.`
-      : 'Siège perdu : le défenseur garde sa zone.';
-  }
-  if (siege.status === 'pending') {
-    return `Votre zone est assiégée : ${stake} en jeu. Votre défenseur se battra seul.`;
-  }
-  return siege.status === 'won'
-    ? `Zone attaquée : ${stake} perdues.`
-    : 'Défense réussie : la zone est protégée pendant 6 h.';
-}
+import { siegeSummary } from '../territory-text';
 
 export function SiegeCard({ siege: snapshot }: { siege: Siege }) {
   const router = useRouter();
@@ -99,8 +77,19 @@ export function SiegesToPlay() {
 
 /** Sièges de la semaine, en attaque comme en défense. */
 export function SiegeHistory() {
-  const { data } = useSieges();
-  if (!data || data.length === 0) {
+  const { data, error, isPending, refetch } = useSieges();
+  // Pas encore de réponse : chargement ou erreur, jamais « aucun siège ».
+  if (!data) {
+    return (
+      <QueryState
+        isPending={isPending}
+        error={error}
+        onRetry={() => void refetch()}
+        loadingLabel="Chargement des sièges"
+      />
+    );
+  }
+  if (data.length === 0) {
     return (
       <Text variant="muted">
         Aucun siège cette semaine. Traversez au moins 30 % d’une zone rivale pour l’assiéger.

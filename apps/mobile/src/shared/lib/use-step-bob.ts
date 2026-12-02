@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import {
+  cancelAnimation,
   type SharedValue,
   useReducedMotion,
   useSharedValue,
@@ -18,7 +19,12 @@ export function useStepBob(amplitude = 4, intervalMs = 500): SharedValue<number>
   const reduceMotion = useReducedMotion();
   const offset = useSharedValue(0);
   useEffect(() => {
-    if (reduceMotion) return;
+    if (reduceMotion) {
+      // Réglage activé écran ouvert : on arrête la respiration en cours et on se pose à 0.
+      cancelAnimation(offset);
+      offset.set(0);
+      return;
+    }
     offset.set(
       withRepeat(
         withSequence(

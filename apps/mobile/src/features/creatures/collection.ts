@@ -48,3 +48,19 @@ export function filterByType<T extends { speciesId: string }>(
     ? list.filter((creature) => findSpecies(creature.speciesId)?.type === type)
     : [...list];
 }
+
+/** Au-delà de 3 lignes de grille, filtrer par type aide à chercher ; en dessous, tout se voit. */
+const TYPE_FILTER_MIN_RESERVE = 10;
+
+/**
+ * Filtres de type de la réserve : seulement s'il y a de quoi chercher (plusieurs
+ * types, réserve longue), ou si un filtre est actif (il doit rester retirable).
+ */
+export function showTypeFilters(
+  reserveCount: number,
+  typeCount: number,
+  active: ElementType | null,
+): boolean {
+  if (active !== null) return true;
+  return typeCount > 1 && reserveCount >= TYPE_FILTER_MIN_RESERVE;
+}

@@ -14,12 +14,13 @@ export default async function ResetPasswordPage({ searchParams }: PageProps<'/re
 
   if (typeof token !== 'string' || token.length === 0) {
     return (
-      <>
+      <div className="flex flex-col gap-6">
+        <h1>Lien incomplet</h1>
         <Alert variant="destructive">Ce lien de réinitialisation est incomplet.</Alert>
         <p>
           <Link href="/forgot-password">Demander un nouveau lien</Link>
         </p>
-      </>
+      </div>
     );
   }
 

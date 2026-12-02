@@ -1,5 +1,6 @@
 import type { Season } from '@runmon/contracts';
-import { findSpecies, LEAGUE_DIVISIONS } from '@runmon/game-core';
+import { findSpecies, LEAGUE_DIVISIONS, RULES, seasonSoftReset } from '@runmon/game-core';
+import { formatNumber } from '../../shared/lib/format';
 
 const DAY_MS = 24 * 3600 * 1000;
 
@@ -29,4 +30,14 @@ export function lastSeasonText(last: NonNullable<Season['lastSeason']>): string 
   return last.claimed
     ? `Saison précédente : division ${division}, récompense reçue.`
     : `Saison précédente terminée en division ${division} : ${last.foulees} Foulées à prendre.`;
+}
+
+/**
+ * Ce que devient la cote à la nouvelle saison, avec un exemple chiffré plutôt
+ * qu'une proportion abstraite (« la moitié de votre avance »).
+ */
+export function seasonResetText(): string {
+  const start = RULES.league.startRating;
+  const example = start + 400;
+  return `À chaque nouvelle saison, votre cote se rapproche de ${formatNumber(start)} pts : ${formatNumber(example)} pts deviennent ${formatNumber(seasonSoftReset(example))} pts. Les meilleurs repartent devant, sans être hors d’atteinte.`;
 }

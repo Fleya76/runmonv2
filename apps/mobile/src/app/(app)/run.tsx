@@ -1,10 +1,6 @@
 import { RunRecorder } from '@/features/run';
-import { Screen } from '@/shared/components/screen';
 
+/** L'enregistreur compose son écran : ses commandes sont ancrées en bas (`Screen` `footer`). */
 export default function RunScreen() {
-  return (
-    <Screen>
-      <RunRecorder />
-    </Screen>
-  );
+  return <RunRecorder />;
 }

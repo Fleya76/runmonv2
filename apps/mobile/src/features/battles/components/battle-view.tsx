@@ -27,7 +27,7 @@ import { PixelFrame } from '@/shared/components/pixel-frame';
 import { ResourceChip } from '@/shared/components/resource-chip';
 import { QueryState } from '@/shared/components/query-state';
 import { Button } from '@/shared/components/ui/button';
-import { Text } from '@/shared/components/ui/text';
+import { PIXEL_MAX_FONT_SCALE, Text } from '@/shared/components/ui/text';
 import { ELEMENT_STYLE } from '@/shared/lib/element-style';
 import { formatNumber } from '@/shared/lib/format';
 import { describeApiError } from '@/shared/lib/form-errors';
@@ -53,6 +53,13 @@ const PLAY_ERRORS: Partial<Record<string, string>> = {
   BATTLE_STEP_MISMATCH: 'Le combat a avancé : il vient d’être rechargé.',
   BATTLE_ENDED: 'Ce combat est terminé.',
 };
+
+/** Message d'une action refusée : propre au combat si le code est connu. */
+function playErrorMessage(error: unknown): string | null {
+  if (!error) return null;
+  if (error instanceof ApiError) return PLAY_ERRORS[error.code] ?? describeApiError(error);
+  return describeApiError(error);
+}
 
 interface Decor {
   sky: readonly string[];
@@ -296,16 +303,22 @@ function DialogBox({
               <Text
                 key={`${index}-${line}`}
                 numberOfLines={2}
+                maxFontSizeMultiplier={PIXEL_MAX_FONT_SCALE}
                 className={cn(
                   'text-ink',
-                  index === lines.length - 1 ? 'font-pixel text-base' : 'text-sm opacity-60',
+                  index === lines.length - 1 ? 'font-pixel text-base' : 'text-sm opacity-75',
                 )}
               >
                 {line}
               </Text>
             ))
           ) : (
-            <Text className="font-pixel text-ink text-base">{intro}</Text>
+            <Text
+              maxFontSizeMultiplier={PIXEL_MAX_FONT_SCALE}
+              className="font-pixel text-ink text-base"
+            >
+              {intro}
+            </Text>
           )}
         </View>
       </PixelFrame>
@@ -371,7 +384,8 @@ function MoveButton({
         <PixelFrame
           variant="panel"
           raised={!pressed}
-          className={pressed ? 'translate-y-1' : 'translate-y-0'}
+          // Sans ombre, le cadre garde sa marge du bas : la grille ne saute pas à l'appui.
+          className={pressed ? 'mb-1 translate-y-1' : 'translate-y-0'}
           contentClassName={cn(
             'min-h-16 justify-center gap-1 border-l-8 px-2 py-1.5',
             ELEMENT_STYLE[type].stripeClass,
@@ -423,25 +437,29 @@ function Bench({
   pendingTo: number | null;
   onPick: (to: number) => void;
 }) {
+  const colors = useColors();
   const bench = benchOf(battle);
   if (bench.length === 0) return null;
   return (
     <View className="gap-2">
-      <Text variant="micro">{title}</Text>
+      <Text variant="label" className="text-paper">
+        {title}
+      </Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
         <View className="flex-row gap-2 pb-1">
           {bench.map((fighter) => {
             const name = speciesInfo(fighter.speciesId).name;
             const type = findSpecies(fighter.speciesId)?.type ?? null;
+            const pending = pendingTo === fighter.index;
             return (
               <Pressable
                 key={fighter.index}
                 accessibilityRole="button"
-                accessibilityLabel={`Envoyer ${name}${type ? `, type ${ELEMENT_LABELS[type]}` : ''}, ${fighter.hp} PV`}
-                accessibilityState={{ disabled, busy: pendingTo === fighter.index }}
+                accessibilityLabel={`Envoyer ${name}${type ? `, type ${ELEMENT_LABELS[type]}` : ''}, ${fighter.hp} PV sur ${fighter.maxHp}`}
+                accessibilityState={{ disabled, busy: pending }}
                 disabled={disabled}
                 onPress={() => onPick(fighter.index)}
-                className={cn('active:opacity-80', disabled && 'opacity-50')}
+                className={cn('active:opacity-80', disabled && !pending && 'opacity-50')}
               >
                 <PixelFrame variant="panel" raised contentClassName="items-center px-2 pb-1">
                   <CreatureAvatar speciesId={fighter.speciesId} size={64} />
@@ -449,8 +467,12 @@ function Bench({
                     {name}
                   </Text>
                   <View className="flex-row items-center gap-1">
-                    {type ? <GameIcon name={ELEMENT_STYLE[type].icon} size={12} /> : null}
-                    <Text variant="micro">{`${fighter.hp} PV`}</Text>
+                    {pending ? (
+                      <ActivityIndicator size="small" color={colors.foreground} />
+                    ) : type ? (
+                      <GameIcon name={ELEMENT_STYLE[type].icon} size={12} />
+                    ) : null}
+                    <Text variant="micro">{`${fighter.hp}/${fighter.maxHp} PV`}</Text>
                   </View>
                 </PixelFrame>
               </Pressable>
@@ -477,12 +499,7 @@ function Commands({ battle, locked }: { battle: Battle; locked: boolean }) {
   const send = (action: BattleActionDto) =>
     play.mutate({ step: battle.step, action }, { onSuccess: () => setShowTeam(false) });
   const pendingKind = play.isPending ? play.variables.action : null;
-  const errorMessage =
-    play.error instanceof ApiError
-      ? (PLAY_ERRORS[play.error.code] ?? describeApiError(play.error))
-      : play.error
-        ? describeApiError(play.error)
-        : null;
+  const errorMessage = playErrorMessage(play.error);
   const ownType = findSpecies(me.speciesId)?.type ?? 'normal';
   const hasBench = benchOf(battle).length > 0;
 
@@ -499,7 +516,7 @@ function Commands({ battle, locked }: { battle: Battle; locked: boolean }) {
     ]);
 
   return (
-    <View className={cn('gap-2', locked && 'opacity-60')}>
+    <View className="gap-2">
       {errorMessage ? <Banner tone="error" message={errorMessage} /> : null}
       {showTeam ? (
         <Bench
@@ -540,6 +557,7 @@ function Commands({ battle, locked }: { battle: Battle; locked: boolean }) {
         {hasBench ? (
           <Button
             variant="secondary"
+            size="sm"
             className="flex-1"
             accessibilityState={{ expanded: showTeam }}
             disabled={busy}
@@ -550,6 +568,7 @@ function Commands({ battle, locked }: { battle: Battle; locked: boolean }) {
         ) : null}
         <Button
           variant="secondary"
+          size="sm"
           className="flex-1"
           disabled={busy}
           pending={pendingKind?.kind === 'auto'}
@@ -557,7 +576,13 @@ function Commands({ battle, locked }: { battle: Battle; locked: boolean }) {
         >
           <Text>Auto</Text>
         </Button>
-        <Button variant="secondary" className="flex-1" disabled={busy} onPress={confirmFlee}>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="flex-1"
+          disabled={busy}
+          onPress={confirmFlee}
+        >
           <Text>{flee.action}</Text>
         </Button>
       </View>
@@ -568,9 +593,10 @@ function Commands({ battle, locked }: { battle: Battle; locked: boolean }) {
 /** La créature du joueur est K.O. : il choisit qui la remplace, à la place des capacités. */
 function Replacement({ battle, locked }: { battle: Battle; locked: boolean }) {
   const play = usePlayTurn(battle.id);
+  const errorMessage = playErrorMessage(play.error);
   return (
-    <View className={cn('gap-3', locked && 'opacity-60')}>
-      {play.error ? <Banner tone="error" message={describeApiError(play.error)} /> : null}
+    <View className="gap-3">
+      {errorMessage ? <Banner tone="error" message={errorMessage} /> : null}
       <Bench
         battle={battle}
         title="Votre créature est K.O. : qui envoyez-vous ?"
@@ -701,7 +727,7 @@ function Result({ battle }: { battle: Battle }) {
           contentClassName="items-center gap-2 px-4 py-4"
         >
           {won ? <GameIcon name="crown" size={48} /> : null}
-          <Text variant="display" role="heading" className={won ? 'text-gold' : 'text-night-200'}>
+          <Text variant="display" className={won ? 'text-gold' : 'text-night-200'}>
             {resultTitle(battle)}
           </Text>
           {message ? <Text className="text-center">{message}</Text> : null}

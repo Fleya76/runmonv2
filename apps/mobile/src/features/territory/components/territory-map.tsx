@@ -1,9 +1,10 @@
 import type { TerritoryCell } from '@runmon/contracts';
 import * as Location from 'expo-location';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { View } from 'react-native';
-import MapView, { Polygon } from 'react-native-maps';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ScrollView, View } from 'react-native';
+import MapView, { type LatLng, Polygon } from 'react-native-maps';
+import { useReducedMotion } from 'react-native-reanimated';
 import { GameIcon } from '@/shared/components/game-icon';
 import { PixelFrame } from '@/shared/components/pixel-frame';
 import { QueryState } from '@/shared/components/query-state';
@@ -21,8 +22,10 @@ import {
 } from '../map-geometry';
 import { GAME_MAP_STYLE } from '../map-style';
 import {
+  cellSide,
   showsZoneMarkers,
   type ZoneMarker as ZoneMarkerData,
+  type ZoneSide,
   zoneMarkers,
   zoneState,
 } from '../map-zones';
@@ -44,6 +47,56 @@ const OWNER_COLORS = {
   ally: pixelColors.leaf,
   rival: pixelColors.ruby,
 } as const;
+
+interface CellShape {
+  h3: string;
+  side: ZoneSide;
+  coordinates: LatLng[];
+  fillColor: string;
+  shielded: boolean;
+}
+
+/** Formes des hexagones, calculées une fois par réponse et non à chaque déplacement de la carte. */
+function cellShapes(cells: readonly TerritoryCell[]): CellShape[] {
+  return cells.map((cell) => {
+    const side = cellSide(cell);
+    return {
+      h3: cell.h3,
+      side,
+      coordinates: cell.boundary.map((point) => ({ latitude: point.lat, longitude: point.lon })),
+      fillColor: withAlpha(OWNER_COLORS[side], FILL_ALPHA[zoneState(cell)]),
+      shielded: cell.shielded,
+    };
+  });
+}
+
+/**
+ * Un hexagone. Mémoïsé : bouger la carte ne redessine que ceux dont la sélection change.
+ * Seules les zones rivales se touchent : sans `onPress`, toucher un hexagone à vous ou
+ * allié ne le met pas en surbrillance pour rien (`tappable` ne vaut que sur Android).
+ */
+const CellPolygon = memo(function CellPolygon({
+  shape,
+  selected,
+  onSelect,
+}: {
+  shape: CellShape;
+  selected: boolean;
+  onSelect: (h3: string) => void;
+}) {
+  const rival = shape.side === 'rival';
+  return (
+    <Polygon
+      coordinates={shape.coordinates}
+      fillColor={shape.fillColor}
+      strokeColor={selected ? pixelColors.gold : OWNER_COLORS[shape.side]}
+      strokeWidth={selected ? 4 : 2}
+      lineDashPattern={shape.shielded ? [6, 4] : undefined}
+      tappable={rival}
+      onPress={rival ? () => onSelect(shape.h3) : undefined}
+    />
+  );
+});
 
 /** Affiche le point bleu seulement si la position est déjà autorisée : pas de demande ici. */
 function useLocationAllowed(): boolean {
@@ -78,7 +131,7 @@ function LegendSwatch({ className, label }: { className: string; label: string }
 export function MapLegend() {
   const [more, setMore] = useState(false);
   return (
-    <View accessibilityRole="text" className="gap-2">
+    <View className="gap-2">
       <LegendSwatch className="border-night-950 bg-sky" label="Vos zones" />
       <LegendSwatch className="border-night-950 bg-leaf" label="Zones alliées" />
       <LegendSwatch className="border-night-950 bg-ruby" label="Zones rivales" />
@@ -131,6 +184,7 @@ export function MapLegend() {
 
 function TerritoryMapView({ start, hasZone }: { start: MapRegion; hasZone: boolean }) {
   const router = useRouter();
+  const reduceMotion = useReducedMotion();
   const map = useRef<MapView>(null);
   const [region, setRegion] = useState(start);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -139,13 +193,26 @@ function TerritoryMapView({ start, hasZone }: { start: MapRegion; hasZone: boole
   const showsUserLocation = useLocationAllowed();
   const [selectedH3, setSelectedH3] = useState<string | null>(null);
   const markers = useMemo(() => zoneMarkers(cells.data?.items ?? []), [cells.data]);
+  const shapes = useMemo(() => cellShapes(cells.data?.items ?? []), [cells.data]);
   const showMarkers = showsZoneMarkers(region);
+  // Sans mouvement réduit, la carte glisse ; avec, elle saute directement (0 ms).
+  const moveDuration = reduceMotion ? 0 : undefined;
+
+  // La fiche d'une zone et la légende se partagent l'écran : l'une ferme l'autre.
+  const selectCell = useCallback((h3: string) => {
+    setHelpOpen(false);
+    setSelectedH3(h3);
+  }, []);
+  const toggleHelp = () => {
+    setSelectedH3(null);
+    setHelpOpen((open) => !open);
+  };
 
   const onMarkerPress = (marker: ZoneMarkerData) => {
     if (marker.side === 'mine') {
       router.push({ pathname: '/zones', params: { zone: marker.zoneId } });
     } else if (marker.side === 'rival') {
-      setSelectedH3(marker.h3);
+      selectCell(marker.h3);
     }
   };
   // La cellule choisie, dans son état le plus récent (garnison, bouclier).
@@ -162,14 +229,16 @@ function TerritoryMapView({ start, hasZone }: { start: MapRegion; hasZone: boole
       if (!position) return;
       map.current?.animateToRegion(
         initialRegion({ lat: position.coords.latitude, lon: position.coords.longitude }),
+        moveDuration,
       );
     });
-  }, [hasZone, showsUserLocation]);
+  }, [hasZone, showsUserLocation, moveDuration]);
 
   const empty = cells.data !== undefined && cells.data.items.length === 0;
   const notice = mapNotice({
     zoomedOut: !box,
     error: Boolean(cells.error),
+    loading: cells.isPending,
     truncated: Boolean(cells.data?.truncated),
     empty,
   });
@@ -190,30 +259,14 @@ function TerritoryMapView({ start, hasZone }: { start: MapRegion; hasZone: boole
         toolbarEnabled={false}
         accessibilityLabel="Carte des territoires"
       >
-        {cells.data?.items.map((cell) => {
-          const color =
-            cell.owner === 'mine'
-              ? OWNER_COLORS.mine
-              : cell.ally
-                ? OWNER_COLORS.ally
-                : OWNER_COLORS.rival;
-          const isSelected = cell.h3 === selectedH3;
-          return (
-            <Polygon
-              key={cell.h3}
-              coordinates={cell.boundary.map((point) => ({
-                latitude: point.lat,
-                longitude: point.lon,
-              }))}
-              fillColor={withAlpha(color, FILL_ALPHA[zoneState(cell)])}
-              strokeColor={isSelected ? pixelColors.gold : color}
-              strokeWidth={isSelected ? 4 : 2}
-              lineDashPattern={cell.shielded ? [6, 4] : undefined}
-              tappable={cell.owner === 'rival' && !cell.ally}
-              onPress={() => setSelectedH3(cell.h3)}
-            />
-          );
-        })}
+        {shapes.map((shape) => (
+          <CellPolygon
+            key={shape.h3}
+            shape={shape}
+            selected={shape.h3 === selectedH3}
+            onSelect={selectCell}
+          />
+        ))}
         {showMarkers
           ? markers.map((marker) => (
               <ZoneMarker
@@ -234,7 +287,7 @@ function TerritoryMapView({ start, hasZone }: { start: MapRegion; hasZone: boole
             size="icon"
             accessibilityLabel={helpOpen ? 'Masquer la légende' : 'Légende et règles de la carte'}
             accessibilityState={{ expanded: helpOpen }}
-            onPress={() => setHelpOpen((open) => !open)}
+            onPress={toggleHelp}
           >
             <Text className="font-pixel-bold text-lg">?</Text>
           </Button>
@@ -249,11 +302,21 @@ function TerritoryMapView({ start, hasZone }: { start: MapRegion; hasZone: boole
             contentClassName="items-center gap-2 px-3 py-2"
           >
             <Text className="text-ink text-center text-sm">{notice}</Text>
+            {cells.error ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                pending={cells.isFetching}
+                onPress={() => void cells.refetch()}
+              >
+                <Text>Réessayer</Text>
+              </Button>
+            ) : null}
             {showPilot ? (
               <Button
                 variant="secondary"
                 size="sm"
-                onPress={() => map.current?.animateToRegion(initialRegion(null))}
+                onPress={() => map.current?.animateToRegion(initialRegion(null), moveDuration)}
               >
                 <Text>{`Voir ${PILOT_CITY.name}, ville pilote`}</Text>
               </Button>
@@ -261,8 +324,11 @@ function TerritoryMapView({ start, hasZone }: { start: MapRegion; hasZone: boole
           </PixelFrame>
         ) : null}
         {helpOpen ? (
-          <PixelFrame variant="panel" raised contentClassName="p-3">
-            <MapLegend />
+          <PixelFrame variant="panel" raised>
+            {/* Légende dépliée sur un petit écran : elle défile au lieu de passer sous les onglets. */}
+            <ScrollView className="max-h-96" contentContainerClassName="p-3">
+              <MapLegend />
+            </ScrollView>
           </PixelFrame>
         ) : null}
       </View>

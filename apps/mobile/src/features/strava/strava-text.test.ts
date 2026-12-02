@@ -2,7 +2,7 @@ import { ApiError } from '@runmon/api-client';
 import type { StravaStatus } from '@runmon/contracts';
 import { describe, expect, it } from 'vitest';
 import { formatRelativeDays } from './strava-format';
-import { outcomeMessage, statusLine, stravaErrorMessage } from './strava-text';
+import { outcomeMessage, statusLine, stravaErrorMessage, syncResultText } from './strava-text';
 
 const connected: StravaStatus = {
   available: true,
@@ -54,5 +54,13 @@ describe('stravaErrorMessage', () => {
     expect(stravaErrorMessage(new ApiError(500, 'INTERNAL', 'x'))).toBe(
       'Le service rencontre un problème. Réessayez plus tard.',
     );
+  });
+});
+
+describe('syncResultText', () => {
+  it('accorde le nombre de sorties en route', () => {
+    expect(syncResultText(0)).toBe('Rien de nouveau sur Strava.');
+    expect(syncResultText(1)).toBe('1 nouvelle sortie en route.');
+    expect(syncResultText(3)).toBe('3 nouvelles sorties en route.');
   });
 });

@@ -70,3 +70,18 @@ export function openRunMissions(
     item.kind === 'run' && !item.completed;
   return missions.items.filter(open).length + missions.weekly.items.filter(open).length;
 }
+
+/**
+ * Quêtes de la semaine sous leur coffre : celles à réclamer restent visibles,
+ * les autres se replient (le coffre dit déjà où en est la semaine).
+ */
+export function splitWeeklyMissions(items: readonly WeeklyMission[]): {
+  shown: WeeklyMission[];
+  folded: WeeklyMission[];
+} {
+  const ordered = runFirst(items);
+  return {
+    shown: ordered.filter((mission) => mission.completed && !mission.claimed),
+    folded: ordered.filter((mission) => !mission.completed || mission.claimed),
+  };
+}

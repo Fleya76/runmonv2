@@ -10,6 +10,7 @@ import {
 import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { CreatureAvatar } from '@/shared/components/creature-avatar';
+import { GameIcon } from '@/shared/components/game-icon';
 import { Pill } from '@/shared/components/pill';
 import { PixelFrame } from '@/shared/components/pixel-frame';
 import { ProgressBar } from '@/shared/components/progress-bar';
@@ -104,10 +105,10 @@ function SpeciesView({
       </View>
 
       <PixelFrame variant="paper" contentClassName="gap-1 p-4">
-        <Text variant="label" className="text-night-900">
+        <Text variant="label" className="text-ink">
           Où la trouver
         </Text>
-        <Text className="text-night-900">{whereToFind(species, progress)}</Text>
+        <Text className="text-ink">{whereToFind(species, progress)}</Text>
       </PixelFrame>
 
       {known ? <Line species={species} progress={progress} /> : null}
@@ -144,11 +145,7 @@ function Line({
           const name = status === 'unknown' ? '???' : form.name;
           return (
             <View key={form.id} className="flex-row items-center gap-2">
-              {index > 0 ? (
-                <Text className="font-pixel-bold text-gold text-xl" aria-hidden>
-                  ›
-                </Text>
-              ) : null}
+              {index > 0 ? <GameIcon name="next" size={24} /> : null}
               <Pressable
                 accessibilityRole="link"
                 accessibilityLabel={`${name}, ${STATUS_LABELS[status].toLowerCase()}`}

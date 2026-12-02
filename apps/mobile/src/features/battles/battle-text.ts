@@ -134,7 +134,7 @@ const WILD_RESULTS = {
 } as const;
 
 const SIEGE_RESULTS = {
-  won: () => 'Victoire : les cellules traversées sont à vous !',
+  won: () => 'Victoire : les hexagones traversés sont à vous !',
   lost: (name: string) => `${name} tient bon : la zone est protégée pendant 6 h.`,
   fled: () => 'Vous avez abandonné le siège : la zone reste à son défenseur.',
   captured: () => 'Siège terminé.',
@@ -144,7 +144,7 @@ const SIEGE_RESULTS = {
 /** Le défenseur revoit le siège : l'issue est la sienne (camps inversés par l'API). */
 const DEFENSE_RESULTS = {
   won: () => 'Défense réussie : la zone est protégée pendant 6 h.',
-  lost: (name: string) => `${name} a pris les cellules traversées.`,
+  lost: (name: string) => `${name} a pris les hexagones traversés.`,
   fled: () => 'L’assaillant a abandonné : la zone reste à vous.',
   captured: () => 'Siège terminé.',
   escaped: () => 'Siège terminé.',
@@ -208,8 +208,15 @@ export function isVictory(battle: Battle): boolean {
 }
 
 /** Créatures du joueur encore debout, hors celle qui combat. */
-export function benchOf(battle: Battle): { index: number; speciesId: string; hp: number }[] {
+export function benchOf(
+  battle: Battle,
+): { index: number; speciesId: string; hp: number; maxHp: number }[] {
   return battle.sides.a.fighters
-    .map((fighter, index) => ({ index, speciesId: fighter.speciesId, hp: fighter.hp }))
+    .map((fighter, index) => ({
+      index,
+      speciesId: fighter.speciesId,
+      hp: fighter.hp,
+      maxHp: fighter.maxHp,
+    }))
     .filter((fighter) => fighter.index !== battle.sides.a.active && fighter.hp > 0);
 }

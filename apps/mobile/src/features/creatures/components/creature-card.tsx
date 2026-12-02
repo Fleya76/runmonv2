@@ -17,8 +17,8 @@ import { PixelFrame } from '@/shared/components/pixel-frame';
 import { ProgressBar } from '@/shared/components/progress-bar';
 import { TypeBadge } from '@/shared/components/type-badge';
 import { Text } from '@/shared/components/ui/text';
+import { describeApiError } from '@/shared/lib/form-errors';
 import { RARITY_STYLE } from '@/shared/lib/rarity-style';
-import { cn } from '@/shared/lib/utils';
 import { useActivateCreature } from '../creatures-queries';
 import { speciesInfo } from '../species-info';
 
@@ -97,7 +97,16 @@ export function CreatureTile({ creature }: { creature: Creature }) {
     const canActivate = creature.location === 'team' && !creature.isActive;
     Alert.alert(name, `Niveau ${creature.level}`, [
       ...(canActivate
-        ? [{ text: 'Rendre active', onPress: () => activate.mutate(undefined) }]
+        ? [
+            {
+              text: 'Rendre active',
+              // Hors de la fiche, pas de bandeau pour l'afficher : l'échec revient en alerte native.
+              onPress: () =>
+                activate.mutate(undefined, {
+                  onError: (error) => Alert.alert('Action impossible', describeApiError(error)),
+                }),
+            },
+          ]
         : []),
       { text: 'Voir la fiche', onPress: () => router.push(creatureHref(creature)) },
       { text: 'Fermer', style: 'cancel' as const },
@@ -123,7 +132,7 @@ export function CreatureTile({ creature }: { creature: Creature }) {
         <Text variant="label" numberOfLines={1} className="text-paper text-sm">
           {name}
         </Text>
-        <Text variant="micro" className="text-[10px]">{`Niv ${creature.level}`}</Text>
+        <Text variant="micro">{`Niv ${creature.level}`}</Text>
         {species ? (
           <View className="absolute left-1 top-1">
             <TypeBadge type={species.type} compact />
@@ -143,10 +152,13 @@ export function TeamSlot({ creature }: { creature: Creature | undefined }) {
     return (
       <PixelFrame
         variant="inset"
+        accessible
         accessibilityLabel="Emplacement d’équipe libre"
         contentClassName="h-20 w-20 items-center justify-center"
       >
-        <Text className="font-pixel text-night-600 text-2xl">+</Text>
+        <Text className="font-pixel text-night-600 text-2xl" aria-hidden>
+          +
+        </Text>
       </PixelFrame>
     );
   }
@@ -199,7 +211,7 @@ export function CreatureCard({ creature }: { creature: Creature }) {
           {species ? (
             <View className="flex-row flex-wrap gap-2">
               <TypeBadge type={species.type} />
-              <Text variant="micro" className={cn('self-center', 'text-night-400')}>
+              <Text variant="micro" className="self-center">
                 {RARITY_LABELS[species.rarity]}
               </Text>
             </View>
