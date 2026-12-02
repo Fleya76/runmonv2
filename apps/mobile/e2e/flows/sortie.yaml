@@ -6,7 +6,11 @@ name: Sortie GPS enregistrée de bout en bout
 ---
 - runFlow: ../subflows/inscription-et-starter.yaml
 - tapOn: 'Courir : commencer une sortie'
-- tapOn: 'Démarrer'
+# Le GPS chauffe avant le départ ; au-delà de 15 s sans signal précis, on part quand même.
+- extendedWaitUntil:
+    visible: 'GPS prêt|Signal GPS faible'
+    timeout: 30000
+- tapOn: 'Démarrer( quand même)?'
 - extendedWaitUntil:
     visible: 'GPS actif'
     timeout: 15000

@@ -6,6 +6,8 @@ import {
   pauseSession,
   resumeSession,
   startSession,
+  suggestedKind,
+  WALK_SUGGESTION_PACE_S_PER_KM,
 } from './run-session';
 
 const t0 = Date.UTC(2026, 10, 13, 8);
@@ -85,5 +87,20 @@ describe('pause', () => {
   it('arrête le chronomètre pendant la pause', () => {
     const session = pauseSession(startSession('id', 'run', t0), t0 + 60_000);
     expect(liveStats(session, t0 + 600_000).elapsedS).toBe(60);
+  });
+});
+
+describe('suggestedKind', () => {
+  it('propose « Course » jusqu’à 10:00/km', () => {
+    expect(suggestedKind(5_000, 5 * 420)).toBe('run');
+    expect(suggestedKind(5_000, 5 * WALK_SUGGESTION_PACE_S_PER_KM)).toBe('run');
+  });
+
+  it('propose « Marche » au-delà de 10:00/km', () => {
+    expect(suggestedKind(3_000, 3 * 720)).toBe('walk');
+  });
+
+  it('propose « Course » sans distance', () => {
+    expect(suggestedKind(0, 600)).toBe('run');
   });
 });

@@ -17,7 +17,7 @@ import { useStepBob } from '@/shared/lib/use-step-bob';
 import { cn } from '@/shared/lib/utils';
 import type { GpsReadiness } from '../gps-readiness';
 import { useSubmitActivity } from '../run-queries';
-import { liveStats } from '../run-session';
+import { liveStats, suggestedKind } from '../run-session';
 import { useRunCues } from '../use-run-cues';
 import { useRunTracker } from '../use-run-tracker';
 
@@ -54,6 +54,53 @@ const TRACKING_STATE = {
   paused: { label: 'En pause', className: 'text-gold' },
   finished: { label: 'Sortie terminée', className: 'text-night-200' },
 } as const;
+
+/**
+ * Course ou marche, choisi à la fin : présélectionné d'après l'allure, pour que
+ * le départ ne demande aucune décision et qu'un coureur ne perde pas de VIT par erreur.
+ */
+function KindPicker({
+  value,
+  onChange,
+}: {
+  value: ActivityKind;
+  onChange: (kind: ActivityKind) => void;
+}) {
+  return (
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel="Type de sortie"
+      className="flex-row gap-3"
+    >
+      {KINDS.map((option) => (
+        <Pressable
+          key={option.value}
+          accessibilityRole="radio"
+          accessibilityState={{ checked: value === option.value }}
+          onPress={() => onChange(option.value)}
+          className="flex-1 active:opacity-80"
+        >
+          <PixelFrame
+            variant="panel"
+            ring={value === option.value ? 'ember' : 'none'}
+            raised
+            contentClassName={cn(
+              'min-h-11 items-center justify-center',
+              value === option.value && 'bg-night-600',
+            )}
+          >
+            <Text
+              variant="label"
+              className={value === option.value ? 'text-ember-light' : 'text-paper'}
+            >
+              {option.label}
+            </Text>
+          </PixelFrame>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
 
 /** Bouton de départ selon le GPS : on attend une position précise, sans jamais bloquer. */
 const START_LABEL: Record<GpsReadiness, string> = {
@@ -93,9 +140,11 @@ export function RunRecorder({ stake }: { stake: string | null }) {
   const router = useRouter();
   const tracker = useRunTracker();
   const submit = useSubmitActivity();
-  const [kind, setKind] = useState<ActivityKind>('run');
+  /** Choix du joueur à la fin ; sans choix, la nature proposée d'après l'allure. */
+  const [kindChoice, setKindChoice] = useState<ActivityKind | null>(null);
   const { status, session } = tracker;
   const stats = session ? liveStats(session, tracker.now) : null;
+  const kind = kindChoice ?? (stats ? suggestedKind(stats.distanceM, stats.elapsedS) : 'run');
   const running = status.kind === 'running';
   const paused = status.kind === 'paused';
   /** Sortie en cours, en pause ou non : pas de retour arrière ni d'abandon par geste. */
@@ -108,7 +157,7 @@ export function RunRecorder({ stake }: { stake: string | null }) {
     submit.mutate(
       {
         clientId: session.clientId,
-        kind: session.kind,
+        kind,
         points: session.points,
         ...(session.pauses.length > 0 ? { pauses: session.pauses } : {}),
       },
@@ -154,7 +203,7 @@ export function RunRecorder({ stake }: { stake: string | null }) {
       <Button
         size="lg"
         pending={status.kind === 'requesting' || readiness === 'searching'}
-        onPress={blocked ? () => void tracker.warmUp() : () => void tracker.start(kind)}
+        onPress={blocked ? () => void tracker.warmUp() : () => void tracker.start('run')}
       >
         <Text>{blocked ? 'Réessayer' : START_LABEL[readiness ?? 'ready']}</Text>
       </Button>
@@ -230,34 +279,6 @@ export function RunRecorder({ stake }: { stake: string | null }) {
               {stake}
             </Text>
           ) : null}
-          <View accessibilityRole="radiogroup" className="flex-row gap-3">
-            {KINDS.map((option) => (
-              <Pressable
-                key={option.value}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: kind === option.value }}
-                onPress={() => setKind(option.value)}
-                className="flex-1 active:opacity-80"
-              >
-                <PixelFrame
-                  variant="panel"
-                  ring={kind === option.value ? 'ember' : 'none'}
-                  raised
-                  contentClassName={cn(
-                    'min-h-11 items-center justify-center',
-                    kind === option.value && 'bg-night-600',
-                  )}
-                >
-                  <Text
-                    variant="label"
-                    className={kind === option.value ? 'text-ember-light' : 'text-paper'}
-                  >
-                    {option.label}
-                  </Text>
-                </PixelFrame>
-              </Pressable>
-            ))}
-          </View>
           <Text className="text-muted-foreground">
             Vous pouvez verrouiller l’écran et ranger le téléphone : la distance est mesurée par le
             GPS, puis vérifiée par le serveur.
@@ -350,6 +371,8 @@ export function RunRecorder({ stake }: { stake: string | null }) {
           message="Sortie interrompue retrouvée : l’application avait été fermée. Reprenez-la ou enregistrez-la telle quelle."
         />
       ) : null}
+
+      {finished && !stats.tooShort ? <KindPicker value={kind} onChange={setKindChoice} /> : null}
 
       {finished && stats.tooShort ? (
         <Banner tone="error" message="Sortie trop courte pour être enregistrée." />

@@ -137,3 +137,16 @@ export function liveStats(session: RunSession, now: number): LiveStats {
 export function isFull(session: RunSession): boolean {
   return session.points.length >= ACTIVITY_MAX_POINTS;
 }
+
+/**
+ * Plus lent que 10:00/km en moyenne, la sortie est présélectionnée « Marche ».
+ * Au-delà de 7:00/km la VIT est nulle dans les deux cas (`trainingWeights`) :
+ * ce seuil ne décide que de l'étiquette, jamais de ce qu'un coureur gagne.
+ */
+export const WALK_SUGGESTION_PACE_S_PER_KM = 600;
+
+/** Nature proposée à la fin de la sortie ; le joueur peut la changer avant d'enregistrer. */
+export function suggestedKind(distanceM: number, elapsedS: number): ActivityKind {
+  if (distanceM <= 0) return 'run';
+  return elapsedS / (distanceM / 1000) > WALK_SUGGESTION_PACE_S_PER_KM ? 'walk' : 'run';
+}
