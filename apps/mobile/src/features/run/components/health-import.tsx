@@ -8,6 +8,7 @@ import { Banner } from '@/shared/components/banner';
 import { GameIcon } from '@/shared/components/game-icon';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
+import { useMessages } from '@/shared/i18n/messages';
 import { formatDateTime } from '@/shared/lib/format';
 import { describeApiError } from '@/shared/lib/form-errors';
 import {
@@ -18,20 +19,20 @@ import {
   type HealthWorkout,
 } from '../health/health-import';
 import { healthSourceLabel, isRunningInExpoGo, loadHealthSource } from '../health/health-source';
+import { runMessages } from '../i18n';
 import { useSubmitActivity } from '../run-queries';
 
 const MAX_LISTED_WORKOUTS = 10;
-const KIND_LABELS = { run: 'Course', walk: 'Marche' } as const;
 
 /** Import d'une séance d'Apple Santé ou de Health Connect, choisie par le joueur. */
 export function HealthImport() {
-  if (!healthSourceLabel) return null;
+  const t = useMessages(runMessages).health;
+  const label = healthSourceLabel();
+  if (!label) return null;
   if (isRunningInExpoGo) {
-    return __DEV__ ? (
-      <Text variant="muted">Import {healthSourceLabel} : indisponible dans Expo Go.</Text>
-    ) : null;
+    return __DEV__ ? <Text variant="muted">{t.expoGo(label)}</Text> : null;
   }
-  return <HealthImportPanel label={healthSourceLabel} />;
+  return <HealthImportPanel label={label} />;
 }
 
 function HealthImportPanel({ label }: { label: string }) {
@@ -42,6 +43,8 @@ function HealthImportPanel({ label }: { label: string }) {
   const [loading, setLoading] = useState(false);
   const [importingId, setImportingId] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
+  const all = useMessages(runMessages);
+  const t = all.health;
 
   const load = async () => {
     setLocalError(null);
@@ -51,17 +54,17 @@ function HealthImportPanel({ label }: { label: string }) {
       setSource(health);
       const access = await health.requestAccess();
       if (access === 'unavailable') {
-        setLocalError(`${label} n’est pas disponible sur cet appareil.`);
+        setLocalError(t.unavailable(label));
         return;
       }
       if (access === 'denied') {
-        setLocalError(`Autorisez RunMon à lire vos entraînements dans ${label}.`);
+        setLocalError(t.denied(label));
         return;
       }
       const since = new Date(Date.now() - RULES.import.maxAgeDays * 24 * 60 * 60 * 1000);
       setWorkouts(latestWorkouts(await health.listWorkouts(since), MAX_LISTED_WORKOUTS));
     } catch {
-      setLocalError(`Impossible de lire vos entraînements dans ${label}.`);
+      setLocalError(t.unreadable(label));
     } finally {
       setLoading(false);
     }
@@ -74,7 +77,7 @@ function HealthImportPanel({ label }: { label: string }) {
     try {
       const points = toTrackPoints(await source.readRoute(workout.id));
       if (points.length < 2) {
-        setLocalError('Cette séance n’a pas de parcours GPS à importer.');
+        setLocalError(t.noRoute);
         return;
       }
       const hash = await Crypto.digestStringAsync(
@@ -94,7 +97,7 @@ function HealthImportPanel({ label }: { label: string }) {
     } catch (error) {
       // Les erreurs d'API sont affichées via `submit.error`.
       if (!(error instanceof ApiError)) {
-        setLocalError('Impossible de lire le parcours de cette séance.');
+        setLocalError(t.routeUnreadable);
       }
     } finally {
       setImportingId(null);
@@ -107,13 +110,10 @@ function HealthImportPanel({ label }: { label: string }) {
       {error ? <Banner tone="error" message={error} /> : null}
       <Button variant="secondary" pending={loading} onPress={() => void load()}>
         <GameIcon name="shoe" size={24} />
-        <Text>Importer depuis {label}</Text>
+        <Text>{t.importFrom(label)}</Text>
       </Button>
       {workouts?.length === 0 ? (
-        <Text variant="muted">
-          Aucune course ou marche trouvée sur les {RULES.import.maxAgeDays} derniers jours. Vérifiez
-          l’accès de RunMon dans {label}.
-        </Text>
+        <Text variant="muted">{t.none(RULES.import.maxAgeDays, label)}</Text>
       ) : null}
       {workouts?.map((workout) => (
         <Button
@@ -121,11 +121,14 @@ function HealthImportPanel({ label }: { label: string }) {
           variant="outline"
           pending={importingId === workout.id}
           disabled={importingId !== null}
-          accessibilityLabel={`Importer ${KIND_LABELS[workout.kind]} du ${formatDateTime(workout.startedAt.toISOString())}`}
+          accessibilityLabel={t.importLabel(
+            all.kinds[workout.kind],
+            formatDateTime(workout.startedAt.toISOString()),
+          )}
           onPress={() => void importWorkout(workout)}
         >
           <Text>
-            {KIND_LABELS[workout.kind]} · {formatDateTime(workout.startedAt.toISOString())}
+            {all.kinds[workout.kind]} · {formatDateTime(workout.startedAt.toISOString())}
           </Text>
         </Button>
       ))}

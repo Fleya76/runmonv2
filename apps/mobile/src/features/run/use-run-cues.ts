@@ -1,5 +1,6 @@
 import * as Speech from 'expo-speech';
 import { useEffect, useRef } from 'react';
+import { getLocale, LOCALE_TAGS } from '@/shared/i18n/locale';
 import { runCues } from './run-cues';
 
 /**
@@ -18,7 +19,8 @@ export function useRunCues(distanceM: number | null, elapsedS: number, enabled: 
     const cues = runCues(announcedM.current, distanceM, elapsedS);
     // Avancé même en silence : réactiver le son n'annonce pas les kilomètres déjà passés.
     announcedM.current = Math.max(announcedM.current, distanceM);
-    if (enabled && cues.length > 0) Speech.speak(cues.join(' '), { language: 'fr-FR' });
+    if (enabled && cues.length > 0)
+      Speech.speak(cues.join(' '), { language: LOCALE_TAGS[getLocale()] });
   }, [distanceM, elapsedS, enabled]);
 
   // Fin de l'écran : une phrase en cours s'arrête.

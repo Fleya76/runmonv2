@@ -10,7 +10,7 @@ import {
 } from './gps-readiness';
 import {
   isRunLocationActive,
-  RUN_LOCATION_OPTIONS,
+  runLocationOptions,
   RUN_LOCATION_TASK,
   stopRunLocationUpdates,
 } from './run-location-task';
@@ -174,10 +174,10 @@ export function useRunTracker() {
   /** Démarre le GPS d'arrière-plan, ou le repli au premier plan. */
   const launchUpdates = useCallback(async () => {
     try {
-      await Location.startLocationUpdatesAsync(RUN_LOCATION_TASK, RUN_LOCATION_OPTIONS);
+      await Location.startLocationUpdatesAsync(RUN_LOCATION_TASK, runLocationOptions());
       setStatus({ kind: 'running', background: true });
     } catch {
-      foreground.current = await Location.watchPositionAsync(RUN_LOCATION_OPTIONS, (location) => {
+      foreground.current = await Location.watchPositionAsync(runLocationOptions(), (location) => {
         if (runTrackingStore.addLocations([location])) void stopTracking();
       });
       setStatus({ kind: 'running', background: false });

@@ -10,14 +10,10 @@ import { Banner } from '@/shared/components/banner';
 import { GameIcon } from '@/shared/components/game-icon';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
+import { useMessages } from '@/shared/i18n/messages';
 import { describeApiError } from '@/shared/lib/form-errors';
+import { runMessages } from '../i18n';
 import { useSubmitActivity } from '../run-queries';
-
-const FILE_ERRORS = {
-  NO_TRACK_POINTS: 'Ce fichier ne contient pas de trace GPX.',
-  NO_TIMESTAMPS: 'Cette trace n’est pas datée : impossible de mesurer la sortie.',
-  UNREADABLE: 'Impossible de lire ce fichier.',
-} as const;
 
 /**
  * Import d'une sortie enregistrée ailleurs (montre, autre application). Le
@@ -28,6 +24,7 @@ export function GpxImport() {
   const submit = useSubmitActivity();
   const [reading, setReading] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
+  const t = useMessages(runMessages).gpx;
 
   const pick = async () => {
     setFileError(null);
@@ -43,14 +40,14 @@ export function GpxImport() {
     try {
       xml = await new File(asset.uri).text();
     } catch {
-      setFileError(FILE_ERRORS.UNREADABLE);
+      setFileError(t.errors.UNREADABLE);
       return;
     } finally {
       setReading(false);
     }
     const parsed = parseGpx(xml);
     if (!parsed.ok) {
-      setFileError(FILE_ERRORS[parsed.error]);
+      setFileError(t.errors[parsed.error]);
       return;
     }
     submit.mutate(
@@ -76,12 +73,9 @@ export function GpxImport() {
       {error ? <Banner tone="error" message={error} /> : null}
       <Button variant="secondary" pending={reading || submit.isPending} onPress={() => void pick()}>
         <GameIcon name="scroll" size={24} />
-        <Text>Importer un fichier GPX</Text>
+        <Text>{t.import}</Text>
       </Button>
-      <Text variant="muted">
-        Une trace importée compte pour l’XP, les ressources et les rencontres, mais ne capture pas
-        de territoire.
-      </Text>
+      <Text variant="muted">{t.hint}</Text>
     </View>
   );
 }

@@ -11,21 +11,21 @@ import { Screen } from '@/shared/components/screen';
 import { Choice } from '@/shared/components/choice';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
+import { commonMessages } from '@/shared/i18n/common';
+import { useMessages } from '@/shared/i18n/messages';
 import { describeApiError } from '@/shared/lib/form-errors';
 import { formatDistance, formatDuration, formatPace } from '@/shared/lib/format';
 import { useStepBob } from '@/shared/lib/use-step-bob';
 import { cn } from '@/shared/lib/utils';
 import type { GpsReadiness } from '../gps-readiness';
+import { runMessages } from '../i18n';
 import { useSubmitActivity } from '../run-queries';
 import { liveStats, suggestedKind } from '../run-session';
 import { useRunCues } from '../use-run-cues';
 import { useRunTracker } from '../use-run-tracker';
 import { useVoiceCues } from '../use-voice-cues';
 
-const KINDS: { value: ActivityKind; label: string }[] = [
-  { value: 'run', label: 'Course' },
-  { value: 'walk', label: 'Marche' },
-];
+const KINDS: readonly ActivityKind[] = ['run', 'walk'];
 
 /**
  * Chiffre lu en courant, d'un coup d'œil : grand, contrasté, sur une ligne (la
@@ -33,11 +33,12 @@ const KINDS: { value: ActivityKind; label: string }[] = [
  * lecteurs d'écran (« Durée : 12:34 »).
  */
 function BigStat({ label, value }: { label: string; value: string }) {
+  const common = useMessages(commonMessages);
   return (
     <PixelFrame
       variant="panel"
       accessible
-      accessibilityLabel={`${label} : ${value}`}
+      accessibilityLabel={common.labelled(label, value)}
       className="flex-1"
       contentClassName="items-center gap-0.5 px-1 py-2"
     >
@@ -50,10 +51,10 @@ function BigStat({ label, value }: { label: string; value: string }) {
 }
 
 /** État du suivi : couleur et mot, jamais la couleur seule (DA § 2.2). */
-const TRACKING_STATE = {
-  running: { label: 'GPS actif', className: 'text-leaf' },
-  paused: { label: 'En pause', className: 'text-gold' },
-  finished: { label: 'Sortie terminée', className: 'text-night-200' },
+const TRACKING_CLASS = {
+  running: 'text-leaf',
+  paused: 'text-gold',
+  finished: 'text-night-200',
 } as const;
 
 /**
@@ -67,34 +68,32 @@ function KindPicker({
   value: ActivityKind;
   onChange: (kind: ActivityKind) => void;
 }) {
+  const t = useMessages(runMessages);
   return (
     <View
       accessibilityRole="radiogroup"
-      accessibilityLabel="Type de sortie"
+      accessibilityLabel={t.kindLabel}
       className="flex-row gap-3"
     >
       {KINDS.map((option) => (
         <Pressable
-          key={option.value}
+          key={option}
           accessibilityRole="radio"
-          accessibilityState={{ checked: value === option.value }}
-          onPress={() => onChange(option.value)}
+          accessibilityState={{ checked: value === option }}
+          onPress={() => onChange(option)}
           className="flex-1 active:opacity-80"
         >
           <PixelFrame
             variant="panel"
-            ring={value === option.value ? 'ember' : 'none'}
+            ring={value === option ? 'ember' : 'none'}
             raised
             contentClassName={cn(
               'min-h-11 items-center justify-center',
-              value === option.value && 'bg-night-600',
+              value === option && 'bg-night-600',
             )}
           >
-            <Text
-              variant="label"
-              className={value === option.value ? 'text-ember-light' : 'text-paper'}
-            >
-              {option.label}
+            <Text variant="label" className={value === option ? 'text-ember-light' : 'text-paper'}>
+              {t.kinds[option]}
             </Text>
           </PixelFrame>
         </Pressable>
@@ -103,18 +102,11 @@ function KindPicker({
   );
 }
 
-/** Bouton de départ selon le GPS : on attend une position précise, sans jamais bloquer. */
-const START_LABEL: Record<GpsReadiness, string> = {
-  searching: 'Recherche du GPS…',
-  weak: 'Démarrer quand même',
-  ready: 'Démarrer',
-};
-
 /** État du GPS avant le départ, annoncé aux lecteurs d'écran quand il change. */
-const READINESS_STATE: Record<GpsReadiness, { label: string; className: string }> = {
-  searching: { label: 'Recherche du GPS…', className: 'text-night-200' },
-  weak: { label: 'Signal GPS faible', className: 'text-gold' },
-  ready: { label: 'GPS prêt', className: 'text-leaf' },
+const READINESS_CLASS: Record<GpsReadiness, string> = {
+  searching: 'text-night-200',
+  weak: 'text-gold',
+  ready: 'text-leaf',
 };
 
 /**
@@ -151,11 +143,13 @@ export function RunRecorder({ stake }: { stake: string | null }) {
   /** Sortie en cours, en pause ou non : pas de retour arrière ni d'abandon par geste. */
   const recording = running || paused;
   const voice = useVoiceCues();
+  const t = useMessages(runMessages);
+  const common = useMessages(commonMessages);
   useRunCues(running && stats ? stats.distanceM : null, stats?.elapsedS ?? 0, voice.enabled);
   const voiceToggle = (
     <Choice
       role="switch"
-      label="Annonces vocales"
+      label={t.voiceCues}
       selected={voice.enabled}
       onPress={() => voice.setEnabled(!voice.enabled)}
     />
@@ -181,15 +175,15 @@ export function RunRecorder({ stake }: { stake: string | null }) {
   };
 
   const confirmStop = () =>
-    Alert.alert('Terminer la sortie ?', undefined, [
-      { text: 'Continuer', style: 'cancel' },
-      { text: 'Terminer', onPress: tracker.stop },
+    Alert.alert(t.stopTitle, undefined, [
+      { text: t.keepGoing, style: 'cancel' },
+      { text: t.finish, onPress: tracker.stop },
     ]);
 
   const confirmDiscard = () =>
-    Alert.alert('Abandonner cette sortie ?', 'Elle ne sera pas enregistrée.', [
-      { text: 'Annuler', style: 'cancel' },
-      { text: 'Abandonner', style: 'destructive', onPress: () => router.back() },
+    Alert.alert(t.discardTitle, t.discardBody, [
+      { text: common.cancel, style: 'cancel' },
+      { text: t.discard, style: 'destructive', onPress: () => router.back() },
     ]);
 
   const setup =
@@ -214,11 +208,11 @@ export function RunRecorder({ stake }: { stake: string | null }) {
         pending={status.kind === 'requesting' || readiness === 'searching'}
         onPress={blocked ? () => void tracker.warmUp() : () => void tracker.start('run')}
       >
-        <Text>{blocked ? 'Réessayer' : START_LABEL[readiness ?? 'ready']}</Text>
+        <Text>{blocked ? common.retry : t.start[readiness ?? 'ready']}</Text>
       </Button>
       {/* Écran en plein écran modal : sur iOS, ni bouton retour ni geste pour le fermer. */}
       <Button variant="ghost" disabled={status.kind === 'requesting'} onPress={() => router.back()}>
-        <Text>Retour</Text>
+        <Text>{t.back}</Text>
       </Button>
     </>
   ) : recording ? (
@@ -226,30 +220,26 @@ export function RunRecorder({ stake }: { stake: string | null }) {
       <Button
         size="lg"
         variant="secondary"
-        accessibilityHint={
-          paused
-            ? 'Le temps et la distance comptent de nouveau'
-            : 'Le temps et la distance ne comptent plus jusqu’à la reprise'
-        }
+        accessibilityHint={paused ? t.resumeHint : t.pauseHint}
         onPress={paused ? tracker.resume : tracker.pause}
       >
-        <Text>{paused ? 'Reprendre' : 'Pause'}</Text>
+        <Text>{paused ? t.resume : t.pause}</Text>
       </Button>
       {voiceToggle}
       <Button size="lg" onPress={confirmStop}>
-        <Text>Terminer</Text>
+        <Text>{t.finish}</Text>
       </Button>
     </>
   ) : finished ? (
     <>
       {status.kind === 'recovered' ? (
         <Button size="lg" variant="secondary" onPress={() => void tracker.continueRecovered()}>
-          <Text>Reprendre la sortie</Text>
+          <Text>{t.resumeRun}</Text>
         </Button>
       ) : null}
       {stats.tooShort ? null : (
         <Button size="lg" pending={submit.isPending} onPress={send}>
-          <Text>{submit.isError ? 'Renvoyer la sortie' : 'Enregistrer la sortie'}</Text>
+          <Text>{submit.isError ? t.resend : t.save}</Text>
         </Button>
       )}
       <Button
@@ -257,7 +247,7 @@ export function RunRecorder({ stake }: { stake: string | null }) {
         disabled={submit.isPending}
         onPress={stats.tooShort ? () => router.back() : confirmDiscard}
       >
-        <Text>{stats.tooShort ? 'Retour' : 'Abandonner'}</Text>
+        <Text>{stats.tooShort ? t.back : t.discard}</Text>
       </Button>
     </>
   ) : null;
@@ -267,7 +257,7 @@ export function RunRecorder({ stake }: { stake: string | null }) {
       {/* Pas de retour arrière accidentel pendant l'enregistrement ou l'envoi. */}
       <Stack.Screen
         options={{
-          title: recording ? 'Sortie en cours' : 'Nouvelle sortie',
+          title: recording ? t.inProgress : t.newRun,
           headerBackVisible: !recording && session === null,
           gestureEnabled: !recording && session === null,
         }}
@@ -283,42 +273,29 @@ export function RunRecorder({ stake }: { stake: string | null }) {
               {stake}
             </Text>
           ) : null}
-          <Text className="text-muted-foreground">
-            Vous pouvez verrouiller l’écran et ranger le téléphone : la distance est mesurée par le
-            GPS, puis vérifiée par le serveur.
-          </Text>
+          <Text className="text-muted-foreground">{t.pocket}</Text>
           {voiceToggle}
           {readiness ? (
             <Text
               variant="micro"
               accessibilityLiveRegion="polite"
-              className={cn('text-center text-sm', READINESS_STATE[readiness].className)}
+              className={cn('text-center text-sm', READINESS_CLASS[readiness])}
             >
-              {READINESS_STATE[readiness].label}
+              {t.readiness[readiness]}
             </Text>
           ) : null}
-          {readiness === 'weak' ? (
-            <Banner
-              tone="warning"
-              message="Le signal est faible : les premiers mètres risquent de ne pas compter."
-            />
-          ) : null}
+          {readiness === 'weak' ? <Banner tone="warning" message={t.weakSignal} /> : null}
           {status.kind === 'denied' ? (
             <View className="gap-3">
-              <Banner
-                tone="error"
-                message="RunMon a besoin de votre position pendant la sortie pour mesurer la distance."
-              />
+              <Banner tone="error" message={t.locationNeeded} />
               {!status.canAskAgain ? (
                 <Button variant="secondary" onPress={() => void Linking.openSettings()}>
-                  <Text>Ouvrir les réglages</Text>
+                  <Text>{t.openSettings}</Text>
                 </Button>
               ) : null}
             </View>
           ) : null}
-          {status.kind === 'services-off' ? (
-            <Banner tone="error" message="Activez la localisation du téléphone, puis réessayez." />
-          ) : null}
+          {status.kind === 'services-off' ? <Banner tone="error" message={t.locationOff} /> : null}
         </View>
       ) : null}
 
@@ -332,61 +309,38 @@ export function RunRecorder({ stake }: { stake: string | null }) {
               maxFontSizeMultiplier={1.2}
               numberOfLines={1}
               adjustsFontSizeToFit
-              accessibilityLabel={`Distance : ${formatDistance(stats.distanceM)}`}
+              accessibilityLabel={common.labelled(t.distance, formatDistance(stats.distanceM))}
             >
               {formatDistance(stats.distanceM)}
             </Text>
             <Text
               variant="micro"
               accessibilityLiveRegion="polite"
-              className={cn('text-sm', TRACKING_STATE[trackingState].className)}
+              className={cn('text-sm', TRACKING_CLASS[trackingState])}
             >
-              {TRACKING_STATE[trackingState].label}
+              {t.tracking[trackingState]}
             </Text>
           </View>
           <View className="flex-row gap-3">
-            <BigStat label="Durée" value={formatDuration(stats.elapsedS)} />
-            <BigStat label="Allure" value={formatPace(stats.elapsedS, stats.distanceM)} />
-            <BigStat label="Dénivelé" value={`${stats.elevationGainM} m`} />
+            <BigStat label={t.duration} value={formatDuration(stats.elapsedS)} />
+            <BigStat label={t.pace} value={formatPace(stats.elapsedS, stats.distanceM)} />
+            <BigStat label={t.elevation} value={`${stats.elevationGainM} m`} />
           </View>
           {(status.kind === 'running' || status.kind === 'paused') && !status.background ? (
-            <Banner
-              tone="warning"
-              message="Suivi en arrière-plan indisponible sur cette version de l’application : gardez-la ouverte, écran allumé."
-            />
+            <Banner tone="warning" message={t.noBackground} />
           ) : null}
-          {session.mockedPoints > 0 ? (
-            <Banner
-              tone="warning"
-              message="Position simulée détectée : ces points ne sont pas comptés."
-            />
-          ) : null}
-          {stats.tooFast ? (
-            <Banner
-              tone="warning"
-              message="Vitesse trop élevée pour une sortie à pied : les segments au-delà de 25 km/h ne comptent pas."
-            />
-          ) : null}
+          {session.mockedPoints > 0 ? <Banner tone="warning" message={t.mocked} /> : null}
+          {stats.tooFast ? <Banner tone="warning" message={t.tooFast} /> : null}
         </View>
       ) : null}
 
-      {status.kind === 'recovered' ? (
-        <Banner
-          tone="success"
-          message="Sortie interrompue retrouvée : l’application avait été fermée. Reprenez-la ou enregistrez-la telle quelle."
-        />
-      ) : null}
+      {status.kind === 'recovered' ? <Banner tone="success" message={t.recovered} /> : null}
 
       {finished && !stats.tooShort ? <KindPicker value={kind} onChange={setKindChoice} /> : null}
 
-      {finished && stats.tooShort ? (
-        <Banner tone="error" message="Sortie trop courte pour être enregistrée." />
-      ) : null}
+      {finished && stats.tooShort ? <Banner tone="error" message={t.tooShort} /> : null}
       {finished && !stats.tooShort && submit.isError ? (
-        <Banner
-          tone="error"
-          message={`${describeApiError(submit.error)} Votre sortie est conservée : renvoyez-la quand vous voulez, elle ne sera comptée qu’une fois.`}
-        />
+        <Banner tone="error" message={t.kept(describeApiError(submit.error))} />
       ) : null}
     </Screen>
   );

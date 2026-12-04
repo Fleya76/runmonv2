@@ -3,6 +3,8 @@
  * ce qu'il faut dire quand la distance passe de `previousM` à `currentM`.
  */
 import { RULES } from '@runmon/game-core';
+import { pick } from '../../shared/i18n/messages';
+import { runMessages } from './i18n';
 
 /** « 5 minutes 40 » ; les secondes sont omises quand elles sont nulles. */
 export function spokenPace(elapsedS: number, distanceM: number): string | null {
@@ -12,18 +14,16 @@ export function spokenPace(elapsedS: number, distanceM: number): string | null {
   const seconds = secondsPerKm % 60;
   // Au-delà de 30 min/km, l'allure n'a plus de sens (pause, GPS qui démarre).
   if (minutes >= 30) return null;
-  const minuteWord = minutes > 1 ? 'minutes' : 'minute';
-  return seconds === 0 ? `${minutes} ${minuteWord}` : `${minutes} ${minuteWord} ${seconds}`;
+  return pick(runMessages).voice.pace(minutes, seconds);
 }
 
 /** Ce que le jeu ouvre à ce kilomètre : la première rencontre, puis une par tranche de 5 km. */
 function gameCue(km: number): string | null {
   const { minDistanceM, extraRollEveryM, maxPerRun } = RULES.drop;
-  if (km * 1000 === minDistanceM) return 'Une créature peut maintenant croiser votre route.';
+  const t = pick(runMessages).voice;
+  if (km * 1000 === minDistanceM) return t.firstEncounter;
   const extra = (km * 1000) / extraRollEveryM;
-  if (Number.isInteger(extra) && extra >= 1 && extra < maxPerRun) {
-    return 'Une rencontre de plus est possible.';
-  }
+  if (Number.isInteger(extra) && extra >= 1 && extra < maxPerRun) return t.extraEncounter;
   return null;
 }
 
@@ -35,11 +35,10 @@ export function runCues(previousM: number, currentM: number, elapsedS: number): 
   const from = Math.floor(Math.max(0, previousM) / 1000);
   const to = Math.floor(Math.max(0, currentM) / 1000);
   const cues: string[] = [];
+  const t = pick(runMessages).voice;
   for (let km = from + 1; km <= to; km += 1) {
     const pace = spokenPace(elapsedS, currentM);
-    cues.push(
-      pace ? `Kilomètre ${km}. Allure moyenne : ${pace} au kilomètre.` : `Kilomètre ${km}.`,
-    );
+    cues.push(pace ? t.kmPace(km, pace) : t.km(km));
     const game = gameCue(km);
     if (game) cues.push(game);
   }

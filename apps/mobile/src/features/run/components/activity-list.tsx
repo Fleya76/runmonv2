@@ -7,16 +7,18 @@ import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
 import { formatDateTime, formatDistance, formatNumber } from '@/shared/lib/format';
 import { StravaCard } from '@/features/strava';
+import { useMessages } from '@/shared/i18n/messages';
 import { useColors } from '@/shared/lib/theme';
+import { runMessages } from '../i18n';
 import { useActivityList } from '../run-queries';
 import { GpxImport } from './gpx-import';
 import { HealthImport } from './health-import';
 
-const STATUS_LABELS = { accepted: null, rejected: 'Refusée', duplicate: 'Doublon' } as const;
-
 export function ActivityList() {
   const router = useRouter();
   const colors = useColors();
+  const messages = useMessages(runMessages);
+  const t = messages.list;
   const {
     data,
     error,
@@ -53,16 +55,14 @@ export function ActivityList() {
             isPending={isPending}
             error={error}
             onRetry={() => void refetch()}
-            loadingLabel="Chargement des sorties"
+            loadingLabel={t.loading}
           />
         ) : (
           <PixelFrame variant="inset" contentClassName="items-center gap-4 p-6">
             <GameIcon name="shoe" size={48} />
-            <Text className="text-muted-foreground text-center">
-              Aucune sortie pour le moment. Votre première course fera grandir votre compagnon.
-            </Text>
+            <Text className="text-muted-foreground text-center">{t.empty}</Text>
             <Button size="lg" className="self-stretch" onPress={() => router.push('/run')}>
-              <Text>Courir</Text>
+              <Text>{t.run}</Text>
             </Button>
           </PixelFrame>
         )
@@ -71,8 +71,8 @@ export function ActivityList() {
         isFetchingNextPage ? <ActivityIndicator color={colors.primary} /> : undefined
       }
       renderItem={({ item }) => {
-        const status = STATUS_LABELS[item.status];
-        const title = `${item.kind === 'walk' ? 'Marche' : 'Course'} · ${formatDistance(item.distanceM)}`;
+        const status = t.status[item.status];
+        const title = `${messages.kinds[item.kind]} · ${formatDistance(item.distanceM)}`;
         const outcome = status ?? `+${formatNumber(item.creditedXp)} XP`;
         return (
           <Link

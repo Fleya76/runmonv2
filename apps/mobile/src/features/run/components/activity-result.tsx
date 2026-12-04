@@ -1,5 +1,5 @@
 import type { ActivityResult as ActivityResultDto } from '@runmon/contracts';
-import { ELEMENT_LABELS, ELEMENT_TYPES, TERRAIN_LABELS } from '@runmon/game-core';
+import { ELEMENT_TYPES } from '@runmon/game-core';
 import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { CreatureAvatar, speciesInfo, typeLabel, useCreatures } from '@/features/creatures';
@@ -13,6 +13,9 @@ import { GameIcon } from '@/shared/components/game-icon';
 import { PixelFrame } from '@/shared/components/pixel-frame';
 import { ResourceChip } from '@/shared/components/resource-chip';
 import { Text } from '@/shared/components/ui/text';
+import { commonMessages } from '@/shared/i18n/common';
+import { gameVocabulary } from '@/shared/i18n/game';
+import { useMessages } from '@/shared/i18n/messages';
 import { ELEMENT_STYLE } from '@/shared/lib/element-style';
 import {
   formatDateTime,
@@ -21,34 +24,19 @@ import {
   formatNumber,
   formatPace,
 } from '@/shared/lib/format';
+import { runMessages } from '../i18n';
 import { useActivity } from '../run-queries';
-
-const WEATHER_LABELS = {
-  clear: 'Ciel dégagé',
-  cloudy: 'Nuageux',
-  fog: 'Brouillard',
-  rain: 'Pluie',
-  snow: 'Neige',
-  storm: 'Orage',
-} as const;
-
-const STATUS_MESSAGES: Partial<Record<string, string>> = {
-  MOSTLY_TOO_FAST:
-    'La plus grande partie du tracé dépasse 25 km/h : cette sortie ne compte pas pour le jeu.',
-  TOO_FEW_POINTS: 'Le tracé ne contient pas assez de positions GPS pour être mesuré.',
-  OVERLAPS_EXISTING_ACTIVITY:
-    'Cette sortie recouvre une sortie déjà enregistrée : elle n’est comptée qu’une fois.',
-};
 
 export function ActivityResult({ activityId }: { activityId: string }) {
   const { data, error, isPending, refetch } = useActivity(activityId);
+  const t = useMessages(runMessages).result;
   if (!data) {
     return (
       <QueryState
         isPending={isPending}
         error={error}
         onRetry={() => void refetch()}
-        loadingLabel="Chargement de la sortie"
+        loadingLabel={t.loading}
       />
     );
   }
@@ -56,10 +44,11 @@ export function ActivityResult({ activityId }: { activityId: string }) {
 }
 
 function Metric({ label, value }: { label: string; value: string }) {
+  const common = useMessages(commonMessages);
   return (
     <View
       accessible
-      accessibilityLabel={`${label} : ${value}`}
+      accessibilityLabel={common.labelled(label, value)}
       className="min-w-20 flex-1 items-center gap-0.5"
     >
       <Text variant="number" className="text-paper" numberOfLines={1} adjustsFontSizeToFit>
@@ -85,24 +74,27 @@ function ResultView({ result }: { result: ActivityResultDto }) {
   const accepted = activity.status === 'accepted';
   const openDrops = drops.filter((d) => d.status === 'pending' || d.status === 'captured');
   const closedDrops = drops.filter((d) => d.status !== 'pending' && d.status !== 'captured');
+  const messages = useMessages(runMessages);
+  const t = messages.result;
+  const common = useMessages(commonMessages);
+  const vocabulary = gameVocabulary();
+  const statusMessages: Partial<Record<string, string>> = t.status;
 
   return (
     <View className="gap-5">
       <View className="gap-1">
         <Text variant="micro">{formatDateTime(activity.startedAt)}</Text>
-        <Text variant="h1">{activity.kind === 'walk' ? 'Marche terminée' : 'Course terminée'}</Text>
+        <Text variant="h1">{activity.kind === 'walk' ? t.walkDone : t.runDone}</Text>
       </View>
 
       {accepted ? null : (
         <Banner
           tone="error"
-          message={
-            STATUS_MESSAGES[activity.statusReason ?? ''] ?? 'Cette sortie n’a pas été comptée.'
-          }
+          message={statusMessages[activity.statusReason ?? ''] ?? t.notCounted}
         />
       )}
 
-      {openDrops.length > 1 ? <Text variant="h4">{`${openDrops.length} rencontres`}</Text> : null}
+      {openDrops.length > 1 ? <Text variant="h4">{t.encounters(openDrops.length)}</Text> : null}
       {openDrops.map((drop) => (
         <DropCard
           key={drop.id}
@@ -116,20 +108,26 @@ function ResultView({ result }: { result: ActivityResultDto }) {
         <GameIcon name="shoe" size={48} />
         <Text
           variant="display"
-          accessibilityLabel={`Distance : ${formatDistance(activity.distanceM)}`}
+          accessibilityLabel={common.labelled(
+            messages.distance,
+            formatDistance(activity.distanceM),
+          )}
         >
           {formatDistance(activity.distanceM)}
         </Text>
         <View className="flex-row flex-wrap gap-2">
-          <Metric label="Durée" value={formatDuration(activity.durationS)} />
-          <Metric label="Allure" value={formatPace(activity.durationS, activity.distanceM)} />
-          <Metric label="Dénivelé" value={`${activity.elevationGainM} m`} />
+          <Metric label={messages.duration} value={formatDuration(activity.durationS)} />
+          <Metric
+            label={messages.pace}
+            value={formatPace(activity.durationS, activity.distanceM)}
+          />
+          <Metric label={messages.elevation} value={`${activity.elevationGainM} m`} />
         </View>
       </PixelFrame>
 
       {accepted ? (
         <PixelFrame variant="panel" ring="gold" raised contentClassName="gap-4 p-4">
-          <Text variant="h4">Récompenses</Text>
+          <Text variant="h4">{t.rewards}</Text>
           <View className="flex-row items-center gap-3">
             <GameIcon name="orb" size={48} />
             <Text variant="display" className="text-sky-light">
@@ -137,19 +135,17 @@ function ResultView({ result }: { result: ActivityResultDto }) {
             </Text>
           </View>
           {activity.creditedXp < activity.distanceM ? (
-            <Text variant="muted">
-              Plafond de 60 km par jour atteint : le surplus ne compte pas.
-            </Text>
+            <Text variant="muted">{t.dailyCap}</Text>
           ) : null}
           {restBonus.xp > 0 ? (
             <Text variant="label" className="text-leaf">
-              {`Bonus de repos (${restBonus.days} ${restBonus.days > 1 ? 'jours' : 'jour'}) : +${formatNumber(restBonus.xp)} XP`}
+              {t.restBonus(restBonus.days, formatNumber(restBonus.xp))}
             </Text>
           ) : null}
 
           {gains.map((gain) => {
             const speciesId = speciesOf(gain.creatureId);
-            const name = speciesId ? speciesInfo(speciesId).name : 'Créature';
+            const name = speciesId ? speciesInfo(speciesId).name : t.creature;
             const levelUp = gain.levelAfter > gain.levelBefore;
             return (
               <PixelFrame
@@ -159,8 +155,8 @@ function ResultView({ result }: { result: ActivityResultDto }) {
                 accessible
                 accessibilityLabel={
                   levelUp
-                    ? `${name} passe du niveau ${gain.levelBefore} au niveau ${gain.levelAfter}`
-                    : `${name} gagne ${formatNumber(gain.xp)} XP`
+                    ? t.levelUpLabel(name, gain.levelBefore, gain.levelAfter)
+                    : t.xpLabel(name, formatNumber(gain.xp))
                 }
                 contentClassName="flex-row items-center gap-3 pr-3"
               >
@@ -171,7 +167,7 @@ function ResultView({ result }: { result: ActivityResultDto }) {
                   </Text>
                   <Text variant="small" className={levelUp ? 'text-gold' : 'text-sky-light'}>
                     {levelUp
-                      ? `Niveau ${gain.levelBefore} → ${gain.levelAfter} !`
+                      ? t.levelUp(gain.levelBefore, gain.levelAfter)
                       : `+${formatNumber(gain.xp)} XP`}
                   </Text>
                 </View>
@@ -181,12 +177,12 @@ function ResultView({ result }: { result: ActivityResultDto }) {
           })}
 
           {gainedEssences.length > 0 || result.foulees > 0 ? (
-            <View accessibilityLabel="Ressources gagnées" className="flex-row flex-wrap gap-2">
+            <View accessibilityLabel={t.resources} className="flex-row flex-wrap gap-2">
               {result.foulees > 0 ? (
                 <ResourceChip
                   icon="coin"
                   value={`+${formatNumber(result.foulees)}`}
-                  label={`+${formatNumber(result.foulees)} Foulées`}
+                  label={t.foulees(formatNumber(result.foulees))}
                 />
               ) : null}
               {gainedEssences.map((type) => (
@@ -194,7 +190,7 @@ function ResultView({ result }: { result: ActivityResultDto }) {
                   key={type}
                   icon={ELEMENT_STYLE[type].icon}
                   value={`+${formatNumber(essences[type] ?? 0)}`}
-                  label={`+${formatNumber(essences[type] ?? 0)} Essences ${ELEMENT_LABELS[type]}`}
+                  label={t.essences(formatNumber(essences[type] ?? 0), vocabulary.elements[type])}
                 />
               ))}
             </View>
@@ -205,13 +201,13 @@ function ResultView({ result }: { result: ActivityResultDto }) {
               <Pill key={type} label={typeLabel(type)} />
             ))}
             {activity.terrain.map((tag) => (
-              <Pill key={tag} label={TERRAIN_LABELS[tag]} />
+              <Pill key={tag} label={vocabulary.terrains[tag]} />
             ))}
-            {activity.source === 'gpx' ? <Pill label="Trace importée" /> : null}
-            {activity.source === 'strava' ? <Pill label="Importée de Strava" /> : null}
+            {activity.source === 'gpx' ? <Pill label={t.gpx} /> : null}
+            {activity.source === 'strava' ? <Pill label={t.strava} /> : null}
             {activity.weather ? (
               <Pill
-                label={`${WEATHER_LABELS[activity.weather.condition]} · ${Math.round(activity.weather.temperatureC)} °C`}
+                label={`${t.weather[activity.weather.condition]} · ${Math.round(activity.weather.temperatureC)} °C`}
               />
             ) : null}
           </View>
@@ -228,7 +224,7 @@ function ResultView({ result }: { result: ActivityResultDto }) {
       ) : null}
 
       <Button variant="secondary" size="lg" onPress={() => router.dismissTo('/')}>
-        <Text>Retour au Camp</Text>
+        <Text>{t.backToCamp}</Text>
       </Button>
     </View>
   );
