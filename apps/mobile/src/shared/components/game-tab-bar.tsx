@@ -64,6 +64,10 @@ export function GameTabBar({
         <Text
           variant="small"
           className={cn('text-xs', focused ? 'text-ember-light' : 'text-night-400')}
+          // « Campamento » (es) remplit presque l'onglet : le libellé rétrécit plutôt que de passer à la ligne.
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
         >
           {tab.label}
         </Text>

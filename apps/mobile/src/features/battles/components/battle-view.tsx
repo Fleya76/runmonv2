@@ -535,7 +535,10 @@ function Commands({ battle, locked }: { battle: Battle; locked: boolean }) {
             disabled={busy}
             onPress={() => setShowTeam((open) => !open)}
           >
-            <Text>{showTeam ? t.moves : t.team}</Text>
+            {/* « Capacidades » (es) déborde d'un tiers de rangée : il rétrécit sur une ligne. */}
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+              {showTeam ? t.moves : t.team}
+            </Text>
           </Button>
         ) : null}
         <Button
@@ -546,7 +549,9 @@ function Commands({ battle, locked }: { battle: Battle; locked: boolean }) {
           pending={pendingKind?.kind === 'auto'}
           onPress={confirmAuto}
         >
-          <Text>{t.autoButton}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+            {t.autoButton}
+          </Text>
         </Button>
         <Button
           variant="secondary"
@@ -555,7 +560,9 @@ function Commands({ battle, locked }: { battle: Battle; locked: boolean }) {
           disabled={busy}
           onPress={confirmFlee}
         >
-          <Text>{flee.action}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+            {flee.action}
+          </Text>
         </Button>
       </View>
     </View>
