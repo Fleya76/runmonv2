@@ -1,17 +1,11 @@
 import type { Battle, BattleEventDto, BattleSide } from '@runmon/contracts';
-import { findMove, findSpecies, STATUS_RULES, typeMultiplier } from '@runmon/game-core';
-
-const STAT_SHORT = { atk: 'ATQ', def: 'DEF', spd: 'VIT' } as const;
-
-const STATUS_SENTENCES = {
-  burn: 'est brûlé',
-  winded: 'est essoufflé',
-  cramp: 'a une crampe',
-  soaked: 'est trempé',
-} as const;
+import { findMove, findSpecies, typeMultiplier } from '@runmon/game-core';
+import { gameVocabulary, moveText } from '../../shared/i18n/game';
+import { pick } from '../../shared/i18n/messages';
+import { battleMessages } from './i18n';
 
 export function moveName(moveId: string): string {
-  return findMove(moveId)?.name ?? moveId;
+  return moveText(moveId)?.name ?? moveId;
 }
 
 /** Nom affiché d'une créature du combat ; l'adversaire est « sauvage » ou « défenseur ». */
@@ -19,13 +13,14 @@ export function fighterName(battle: Battle, side: BattleSide, index: number): st
   const fighter = battle.sides[side].fighters[index];
   const name = fighter ? (findSpecies(fighter.speciesId)?.name ?? fighter.speciesId) : '?';
   if (side === 'a') return name;
-  if (battle.perspective === 'defender') return `${name} (assaillant)`;
-  if (battle.mode === 'duel') return `${name} (adverse)`;
-  return battle.mode === 'wild' ? `${name} sauvage` : `${name} (défenseur)`;
+  const t = pick(battleMessages).names;
+  if (battle.perspective === 'defender') return t.attacker(name);
+  if (battle.mode === 'duel') return t.rival(name);
+  return battle.mode === 'wild' ? t.wild(name) : t.defender(name);
 }
 
 function percent(value: number): string {
-  return `${Math.round(value * 100)} %`;
+  return pick(battleMessages).percent(Math.round(value * 100));
 }
 
 /**
@@ -34,49 +29,50 @@ function percent(value: number): string {
  */
 export function describeEvent(battle: Battle, event: BattleEventDto): string | null {
   const other: BattleSide = event.kind !== 'end' && event.side === 'a' ? 'b' : 'a';
+  const messages = pick(battleMessages);
+  const t = messages.events;
+  const name = (side: BattleSide, index: number) => fighterName(battle, side, index);
   switch (event.kind) {
     case 'switch':
-      return `${fighterName(battle, event.side, event.to)} entre en jeu.`;
+      return t.switch(name(event.side, event.to));
     case 'move':
-      return `${fighterName(battle, event.side, event.fighter)} utilise ${moveName(event.move)}.`;
+      return t.move(name(event.side, event.fighter), moveName(event.move));
     case 'cramp':
-      return `${fighterName(battle, event.side, event.fighter)} a une crampe et ne peut pas agir.`;
+      return t.cramp(name(event.side, event.fighter));
     case 'dodge':
-      return `${fighterName(battle, event.side, event.fighter)} esquive !`;
+      return t.dodge(name(event.side, event.fighter));
     case 'damage': {
-      const name = fighterName(battle, event.side, event.fighter);
-      if (event.source === 'burn') return `${name} souffre de sa brûlure (−${event.amount} PV).`;
+      const target = name(event.side, event.fighter);
+      if (event.source === 'burn') return t.burn(target, event.amount);
       const notes = [
-        event.crit ? 'Coup critique !' : null,
-        event.effectiveness > 1 ? 'C’est très efficace.' : null,
-        event.effectiveness < 1 ? 'Ce n’est pas très efficace.' : null,
+        event.crit ? t.crit : null,
+        event.effectiveness > 1 ? t.strong : null,
+        event.effectiveness < 1 ? t.weak : null,
       ].filter((note) => note !== null);
-      return [...notes, `${name} perd ${event.amount} PV.`].join(' ');
+      return [...notes, t.damage(target, event.amount)].join(' ');
     }
     case 'heal':
-      return `${fighterName(battle, event.side, event.fighter)} récupère ${event.amount} PV.`;
-    case 'stage': {
-      const verb = event.delta > 0 ? 'augmente' : 'baisse';
-      return `${STAT_SHORT[event.stat]} de ${fighterName(battle, event.side, event.fighter)} ${verb}.`;
-    }
+      return t.heal(name(event.side, event.fighter), event.amount);
+    case 'stage':
+      return t.stage(messages.stats[event.stat], name(event.side, event.fighter), event.delta > 0);
     case 'status':
-      return `${fighterName(battle, event.side, event.fighter)} ${STATUS_SENTENCES[event.status]}.`;
+      return t.status(name(event.side, event.fighter), messages.statuses[event.status]);
     case 'status-end':
-      return `${fighterName(battle, event.side, event.fighter)} n’est plus affecté (${STATUS_RULES[event.status].label}).`;
+      return t.statusEnd(name(event.side, event.fighter), gameVocabulary().statuses[event.status]);
     case 'breath':
-      return `${fighterName(battle, event.side, event.fighter)} reprend ${event.amount} Souffle.`;
+      return t.breath(name(event.side, event.fighter), event.amount);
     case 'dodge-up':
-      return `${fighterName(battle, event.side, event.fighter)} esquivera mieux pendant ${event.turns} tours.`;
+      return t.dodgeUp(name(event.side, event.fighter), event.turns);
     case 'ko':
-      return `${fighterName(battle, event.side, event.fighter)} est K.O. !`;
+      return t.ko(name(event.side, event.fighter));
     case 'capture': {
-      const target = fighterName(battle, other, battle.sides[other].active);
+      const target = name(other, battle.sides[other].active);
       return event.success
-        ? `Capture réussie (${percent(event.chance)}) : ${target} est à vous !`
-        : `${target} se libère (${percent(event.chance)} de chances).`;
+        ? t.captured(percent(event.chance), target)
+        : t.broke(target, percent(event.chance));
     }
     case 'forfeit':
-      return event.side === 'a' ? 'Vous prenez la fuite.' : `${fighterName(battle, 'b', 0)} fuit.`;
+      return event.side === 'a' ? t.youFlee : t.flees(name('b', 0));
     case 'end':
       return null;
   }
@@ -125,74 +121,16 @@ export function lastTurnLines(battle: Battle): string[] {
     .filter((line) => line !== null);
 }
 
-const WILD_RESULTS = {
-  captured: (name: string) => `${name} est capturé !`,
-  escaped: (name: string) => `${name} est vaincu, mais s’échappe avant la capture.`,
-  lost: (name: string) => `${name} l’emporte et s’enfuit. L’XP de votre sortie est conservée.`,
-  fled: (name: string) => `Vous avez pris la fuite : ${name} est parti.`,
-  won: (name: string) => `${name} est vaincu.`,
-} as const;
-
-const SIEGE_RESULTS = {
-  won: () => 'Victoire : les hexagones traversés sont à vous !',
-  lost: (name: string) => `${name} tient bon : la zone est protégée pendant 6 h.`,
-  fled: () => 'Vous avez abandonné le siège : la zone reste à son défenseur.',
-  captured: () => 'Siège terminé.',
-  escaped: () => 'Siège terminé.',
-} as const;
-
-/** Le défenseur revoit le siège : l'issue est la sienne (camps inversés par l'API). */
-const DEFENSE_RESULTS = {
-  won: () => 'Défense réussie : la zone est protégée pendant 6 h.',
-  lost: (name: string) => `${name} a pris les hexagones traversés.`,
-  fled: () => 'L’assaillant a abandonné : la zone reste à vous.',
-  captured: () => 'Siège terminé.',
-  escaped: () => 'Siège terminé.',
-} as const;
-
-const DUEL_RESULTS = {
-  won: () => 'Victoire ! Votre classement monte.',
-  lost: () => 'Défaite : l’équipe adverse a tenu. Votre classement baisse.',
-  fled: () => 'Duel abandonné : il compte comme une défaite.',
-  captured: () => 'Duel terminé.',
-  escaped: () => 'Duel terminé.',
-} as const;
-
-/** Le défenseur revoit le duel : l'issue est la sienne. */
-const DUEL_DEFENSE_RESULTS = {
-  won: () => 'Votre équipe de défense a tenu.',
-  lost: () => 'Votre équipe de défense a été battue.',
-  fled: () => 'L’adversaire a abandonné le duel.',
-  captured: () => 'Duel terminé.',
-  escaped: () => 'Duel terminé.',
-} as const;
-
-const ASSAULT_RESULTS = {
-  won: () => 'Assaut réussi : la garnison de la zone est entamée.',
-  lost: (name: string) => `${name} repousse l’assaut : la garnison tient.`,
-  fled: () => 'Assaut abandonné : la garnison tient.',
-  captured: () => 'Assaut terminé.',
-  escaped: () => 'Assaut terminé.',
-} as const;
-
-/** Le défenseur revoit l'assaut : l'issue est la sienne. */
-const ASSAULT_DEFENSE_RESULTS = {
-  won: () => 'Votre défenseur a repoussé l’assaut.',
-  lost: () => 'L’assaut a entamé la garnison de votre zone.',
-  fled: () => 'L’assaillant a abandonné.',
-  captured: () => 'Assaut terminé.',
-  escaped: () => 'Assaut terminé.',
-} as const;
-
 function resultMessages(battle: Battle) {
+  const t = pick(battleMessages).results;
   if (battle.mode === 'assault') {
-    return battle.perspective === 'defender' ? ASSAULT_DEFENSE_RESULTS : ASSAULT_RESULTS;
+    return battle.perspective === 'defender' ? t.assaultDefense : t.assault;
   }
   if (battle.mode === 'duel') {
-    return battle.perspective === 'defender' ? DUEL_DEFENSE_RESULTS : DUEL_RESULTS;
+    return battle.perspective === 'defender' ? t.duelDefense : t.duel;
   }
-  if (battle.perspective === 'defender') return DEFENSE_RESULTS;
-  return battle.mode === 'siege' ? SIEGE_RESULTS : WILD_RESULTS;
+  if (battle.perspective === 'defender') return t.defense;
+  return battle.mode === 'siege' ? t.siege : t.wild;
 }
 
 /** Phrase de fin de combat, selon le mode et l'issue ; `null` tant qu'il continue. */

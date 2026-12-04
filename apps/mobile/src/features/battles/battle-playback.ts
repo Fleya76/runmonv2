@@ -1,6 +1,8 @@
 import type { Battle, BattleEventDto, BattleSide } from '@runmon/contracts';
 import { findMove, type StatusKind } from '@runmon/game-core';
+import { pick } from '../../shared/i18n/messages';
 import { describeEvent } from './battle-text';
+import { battleMessages } from './i18n';
 
 /** Ce que l'écran montre d'une créature à un instant du rejeu. */
 export interface FighterFrame {
@@ -127,7 +129,8 @@ function apply(
       if (fighter) fighter.hp = event.hpAfter;
       const strong = event.source === 'move' && event.effectiveness > 1;
       const weak = event.source === 'move' && event.effectiveness < 1;
-      const label = event.crit ? 'Critique !' : strong ? 'Efficace !' : weak ? 'Résisté' : null;
+      const t = pick(battleMessages).callouts;
+      const label = event.crit ? t.crit : strong ? t.strong : weak ? t.weak : null;
       return {
         effect: { side: event.side, kind: event.crit ? 'crit' : strong ? 'heavy' : 'hit' },
         callout: callout(
@@ -188,8 +191,8 @@ function apply(
       return {
         effect: { side: target, kind: 'capture' },
         callout: event.success
-          ? callout(target, 'Capturé !', 'heal')
-          : callout(target, 'Raté !', 'damage'),
+          ? callout(target, pick(battleMessages).callouts.captured, 'heal')
+          : callout(target, pick(battleMessages).callouts.missed, 'damage'),
         pace: 'impact',
       };
     }

@@ -6,7 +6,7 @@ import type {
   BattleRewards,
   BattleSide,
 } from '@runmon/contracts';
-import { ELEMENT_LABELS, findMove, findSpecies } from '@runmon/game-core';
+import { findMove, findSpecies } from '@runmon/game-core';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
@@ -28,12 +28,15 @@ import { ResourceChip } from '@/shared/components/resource-chip';
 import { QueryState } from '@/shared/components/query-state';
 import { Button } from '@/shared/components/ui/button';
 import { PIXEL_MAX_FONT_SCALE, Text } from '@/shared/components/ui/text';
+import { gameVocabulary, moveText } from '@/shared/i18n/game';
+import { pick, useMessages } from '@/shared/i18n/messages';
 import { ELEMENT_STYLE } from '@/shared/lib/element-style';
 import { formatNumber } from '@/shared/lib/format';
 import { describeApiError } from '@/shared/lib/form-errors';
 import { useColors } from '@/shared/lib/theme';
 import { cn } from '@/shared/lib/utils';
 import { defeatTip } from '../battle-coach';
+import { battleMessages } from '../i18n';
 import { useBattle, usePlayTurn } from '../battle-queries';
 import {
   benchOf,
@@ -48,16 +51,11 @@ import { type BattlePlayback, useBattlePlayback } from '../use-battle-playback';
 import { CoachBubble } from './battle-help';
 import { BreathPips, FighterPlate, FighterSprite } from './fighter-panel';
 
-const PLAY_ERRORS: Partial<Record<string, string>> = {
-  BATTLE_NOT_ENOUGH_BREATH: 'Pas assez de Souffle pour cette capacité.',
-  BATTLE_STEP_MISMATCH: 'Le combat a avancé : il vient d’être rechargé.',
-  BATTLE_ENDED: 'Ce combat est terminé.',
-};
-
 /** Message d'une action refusée : propre au combat si le code est connu. */
 function playErrorMessage(error: unknown): string | null {
   if (!error) return null;
-  if (error instanceof ApiError) return PLAY_ERRORS[error.code] ?? describeApiError(error);
+  const errors: Partial<Record<string, string>> = pick(battleMessages).view.errors;
+  if (error instanceof ApiError) return errors[error.code] ?? describeApiError(error);
   return describeApiError(error);
 }
 
@@ -127,49 +125,19 @@ function decorOf(battle: Battle): Decor {
   return battle.arena ? WILD_DECORS[battle.arena] : MEADOW;
 }
 
-const FLEE_TEXTS = {
-  wild: {
-    title: 'Prendre la fuite ?',
-    message: 'La créature sauvage partira : vous ne pourrez plus la capturer.',
-    action: 'Fuir',
-  },
-  siege: {
-    title: 'Abandonner le siège ?',
-    message: 'La zone restera à son défenseur.',
-    action: 'Abandonner',
-  },
-  duel: {
-    title: 'Abandonner le duel ?',
-    message: 'Il comptera comme une défaite.',
-    action: 'Abandonner',
-  },
-  assault: {
-    title: 'Abandonner l’assaut ?',
-    message: 'La garnison de la zone restera intacte.',
-    action: 'Abandonner',
-  },
-} as const;
-
-/** « Auto » termine le combat d'un coup : ce que le joueur cède, selon le mode. */
-const AUTO_TEXTS = {
-  wild: 'L’IA joue jusqu’au bout sans tenter de capture : vaincue, la créature s’échappera.',
-  siege: 'L’IA joue le siège jusqu’au bout, sans retour en arrière.',
-  duel: 'L’IA joue le duel jusqu’au bout ; le résultat compte pour votre classement.',
-  assault: 'L’IA joue l’assaut jusqu’au bout, sans retour en arrière.',
-} as const;
-
 /** Phrases visibles dans la boîte de dialogue : les dernières, la plus récente en bas. */
 const MAX_DIALOG_LINES = 3;
 
 export function BattleView({ battleId }: { battleId: string }) {
   const { data, error, isPending, refetch } = useBattle(battleId);
+  const t = useMessages(battleMessages).view;
   if (!data) {
     return (
       <QueryState
         isPending={isPending}
         error={error}
         onRetry={() => void refetch()}
-        loadingLabel="Chargement du combat"
+        loadingLabel={t.loading}
       />
     );
   }
@@ -280,6 +248,7 @@ function DialogBox({
   onSkip: () => void;
 }) {
   const latest = lines.at(-1) ?? intro;
+  const t = useMessages(battleMessages).view;
   useEffect(() => {
     AccessibilityInfo.announceForAccessibilityWithOptions(latest, { queue: true });
   }, [latest]);
@@ -289,12 +258,12 @@ function DialogBox({
       disabled={!playing}
       onPress={onSkip}
       accessibilityRole={playing ? 'button' : 'text'}
-      accessibilityLabel={playing ? 'Passer l’animation du tour' : latest}
+      accessibilityLabel={playing ? t.skip : latest}
     >
       <PixelFrame variant="paper" raised contentClassName="h-24 overflow-hidden px-3 py-2">
         {playing ? (
           <Text variant="micro" className="text-ink self-end opacity-70">
-            Toucher pour passer
+            {t.tapToSkip}
           </Text>
         ) : null}
         <View className="flex-1 justify-end gap-1">
@@ -326,12 +295,6 @@ function DialogBox({
   );
 }
 
-const MATCHUP_LABELS: Record<Matchup, string | null> = {
-  strong: 'efficace',
-  weak: 'résistée',
-  neutral: null,
-};
-
 /**
  * Capacité : bande à la couleur du type, flèche d'efficacité contre l'adversaire,
  * puissance (ou effet d'une capacité de soutien) et coût en Souffle.
@@ -354,27 +317,29 @@ function MoveButton({
   onPress: () => void;
 }) {
   const colors = useColors();
+  const t = useMessages(battleMessages).view;
   const move = findMove(moveId);
+  const text = moveText(moveId);
   const type = move?.type ?? fallbackType;
   const cost = move?.breathCost ?? 0;
   const attack = move !== undefined && move.power > 0;
   const affordable = cost <= breath;
   const inactive = disabled || !affordable;
-  const matchupLabel = matchup ? MATCHUP_LABELS[matchup] : null;
+  const matchupLabel: string | null = matchup ? t.matchup[matchup] : null;
   const detail = [
-    cost > 0 ? `Souffle ${cost}` : 'Gratuit',
-    attack ? `Puissance ${move.power}` : 'Soutien',
-    `type ${ELEMENT_LABELS[type]}`,
+    cost > 0 ? t.breathCost(cost) : t.free,
+    attack ? t.power(move.power) : t.support,
+    t.type(gameVocabulary().elements[type]),
     matchupLabel,
-    affordable ? null : 'Souffle insuffisant',
+    affordable ? null : t.noBreath,
   ]
     .filter((part) => part !== null)
     .join(', ');
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${move?.name ?? moveId}, ${detail}`}
-      accessibilityHint={move?.description}
+      accessibilityLabel={`${text?.name ?? moveId}, ${detail}`}
+      accessibilityHint={text?.description}
       accessibilityState={{ disabled: inactive, busy: pending }}
       disabled={inactive}
       onPress={onPress}
@@ -394,7 +359,7 @@ function MoveButton({
           <View className="flex-row items-center gap-1.5">
             <GameIcon name={ELEMENT_STYLE[type].icon} size={12} />
             <Text numberOfLines={1} variant="label" className="text-paper flex-1">
-              {move?.name ?? moveId}
+              {text?.name ?? moveId}
             </Text>
             {pending ? <ActivityIndicator size="small" color={colors.foreground} /> : null}
             {matchup === 'strong' ? <GameIcon name="up" size={12} /> : null}
@@ -408,13 +373,13 @@ function MoveButton({
               </View>
             ) : (
               <Text numberOfLines={2} className="text-night-200 flex-1 text-xs leading-tight">
-                {move?.description ?? 'Soutien'}
+                {text?.description ?? t.support}
               </Text>
             )}
             {cost > 0 ? (
               <BreathPips breath={Math.min(cost, breath)} max={cost} />
             ) : (
-              <Text variant="micro">Gratuit</Text>
+              <Text variant="micro">{t.free}</Text>
             )}
           </View>
         </PixelFrame>
@@ -438,6 +403,7 @@ function Bench({
   onPick: (to: number) => void;
 }) {
   const colors = useColors();
+  const t = useMessages(battleMessages).view;
   const bench = benchOf(battle);
   if (bench.length === 0) return null;
   return (
@@ -455,7 +421,12 @@ function Bench({
               <Pressable
                 key={fighter.index}
                 accessibilityRole="button"
-                accessibilityLabel={`Envoyer ${name}${type ? `, type ${ELEMENT_LABELS[type]}` : ''}, ${fighter.hp} PV sur ${fighter.maxHp}`}
+                accessibilityLabel={t.send(
+                  name,
+                  type ? gameVocabulary().elements[type] : null,
+                  fighter.hp,
+                  fighter.maxHp,
+                )}
                 accessibilityState={{ disabled, busy: pending }}
                 disabled={disabled}
                 onPress={() => onPick(fighter.index)}
@@ -492,6 +463,7 @@ function Bench({
 function Commands({ battle, locked }: { battle: Battle; locked: boolean }) {
   const play = usePlayTurn(battle.id);
   const [showTeam, setShowTeam] = useState(false);
+  const t = useMessages(battleMessages).view;
   const me = battle.sides.a.fighters[battle.sides.a.active];
   if (!me) return null;
 
@@ -503,16 +475,16 @@ function Commands({ battle, locked }: { battle: Battle; locked: boolean }) {
   const ownType = findSpecies(me.speciesId)?.type ?? 'normal';
   const hasBench = benchOf(battle).length > 0;
 
-  const flee = FLEE_TEXTS[battle.mode];
+  const flee = t.flee[battle.mode];
   const confirmFlee = () =>
     Alert.alert(flee.title, flee.message, [
-      { text: 'Rester', style: 'cancel' },
+      { text: t.stay, style: 'cancel' },
       { text: flee.action, style: 'destructive', onPress: () => send({ kind: 'flee' }) },
     ]);
   const confirmAuto = () =>
-    Alert.alert('Laisser l’IA finir ?', AUTO_TEXTS[battle.mode], [
-      { text: 'Jouer moi-même', style: 'cancel' },
-      { text: 'Lancer Auto', onPress: () => send({ kind: 'auto' }) },
+    Alert.alert(t.autoTitle, t.auto[battle.mode], [
+      { text: t.playMyself, style: 'cancel' },
+      { text: t.startAuto, onPress: () => send({ kind: 'auto' }) },
     ]);
 
   return (
@@ -521,7 +493,7 @@ function Commands({ battle, locked }: { battle: Battle; locked: boolean }) {
       {showTeam ? (
         <Bench
           battle={battle}
-          title="Qui envoyer ? Changer prend le tour"
+          title={t.whoToSend}
           disabled={busy}
           pendingTo={pendingKind?.kind === 'switch' ? pendingKind.to : null}
           onPick={(to) => send({ kind: 'switch', to })}
@@ -550,7 +522,7 @@ function Commands({ battle, locked }: { battle: Battle; locked: boolean }) {
           onPress={() => send({ kind: 'capture' })}
         >
           <GameIcon name="paw" size={24} />
-          <Text>{`Capturer (${Math.round(battle.captureChance * 100)} %)`}</Text>
+          <Text>{t.capture(Math.round(battle.captureChance * 100))}</Text>
         </Button>
       ) : null}
       <View className="flex-row gap-2">
@@ -563,7 +535,7 @@ function Commands({ battle, locked }: { battle: Battle; locked: boolean }) {
             disabled={busy}
             onPress={() => setShowTeam((open) => !open)}
           >
-            <Text>{showTeam ? 'Capacités' : 'Équipe'}</Text>
+            <Text>{showTeam ? t.moves : t.team}</Text>
           </Button>
         ) : null}
         <Button
@@ -574,7 +546,7 @@ function Commands({ battle, locked }: { battle: Battle; locked: boolean }) {
           pending={pendingKind?.kind === 'auto'}
           onPress={confirmAuto}
         >
-          <Text>Auto</Text>
+          <Text>{t.autoButton}</Text>
         </Button>
         <Button
           variant="secondary"
@@ -594,12 +566,13 @@ function Commands({ battle, locked }: { battle: Battle; locked: boolean }) {
 function Replacement({ battle, locked }: { battle: Battle; locked: boolean }) {
   const play = usePlayTurn(battle.id);
   const errorMessage = playErrorMessage(play.error);
+  const t = useMessages(battleMessages).view;
   return (
     <View className="gap-3">
       {errorMessage ? <Banner tone="error" message={errorMessage} /> : null}
       <Bench
         battle={battle}
-        title="Votre créature est K.O. : qui envoyez-vous ?"
+        title={t.whoReplaces}
         disabled={locked || play.isPending}
         pendingTo={
           play.isPending && play.variables.action.kind === 'switch'
@@ -613,11 +586,12 @@ function Replacement({ battle, locked }: { battle: Battle; locked: boolean }) {
 }
 
 function resultTitle(battle: Battle): string {
-  if (battle.result === 'captured') return 'Capturé !';
-  if (isVictory(battle)) return 'Victoire !';
-  if (battle.result === 'fled') return 'Fuite';
-  if (battle.result === 'escaped') return 'Il s’est échappé';
-  return 'Défaite';
+  const t = pick(battleMessages).view.titles;
+  if (battle.result === 'captured') return t.captured;
+  if (isVictory(battle)) return t.victory;
+  if (battle.result === 'fled') return t.fled;
+  if (battle.result === 'escaped') return t.escaped;
+  return t.defeat;
 }
 
 /**
@@ -628,6 +602,7 @@ function RevengeButton({ battle }: { battle: Battle }) {
   const router = useRouter();
   const duels = useDuels();
   const revenge = useStartDuel();
+  const t = useMessages(battleMessages).view;
   // Heure d'ouverture de l'écran : le délai de revanche se compte en heures.
   const [openedAt] = useState(() => Date.now());
   const duel = duels.data?.find((item) => item.id === battle.duelId);
@@ -654,7 +629,7 @@ function RevengeButton({ battle }: { battle: Battle }) {
           )
         }
       >
-        <Text>{`Revanche contre ${duel.opponentName}`}</Text>
+        <Text>{t.revenge(duel.opponentName)}</Text>
       </Button>
     </View>
   );
@@ -680,20 +655,21 @@ function useCountUp(target: number): number {
 function Rewards({ rewards }: { rewards: BattleRewards }) {
   const foulees = useCountUp(rewards.foulees);
   const xp = useCountUp(rewards.xp);
+  const t = useMessages(battleMessages).view;
   return (
     <View className="flex-row flex-wrap justify-center gap-2">
       {rewards.foulees > 0 ? (
         <ResourceChip
           icon="coin"
           value={`+${formatNumber(foulees)}`}
-          label={`${formatNumber(rewards.foulees)} Foulées gagnées`}
+          label={t.fouleesEarned(formatNumber(rewards.foulees))}
         />
       ) : null}
       {rewards.xp > 0 ? (
         <ResourceChip
           icon="orb"
           value={`+${formatNumber(xp)} XP`}
-          label={`${formatNumber(rewards.xp)} XP gagnée par votre créature active`}
+          label={t.xpEarned(formatNumber(rewards.xp))}
         />
       ) : null}
     </View>
@@ -710,7 +686,8 @@ function Result({ battle }: { battle: Battle }) {
   const reduceMotion = useReducedMotion();
   const drops = usePendingDrops();
   const opponent = battle.sides.b.fighters[0];
-  const name = opponent ? speciesInfo(opponent.speciesId).name : 'La créature';
+  const t = useMessages(battleMessages).view;
+  const name = opponent ? speciesInfo(opponent.speciesId).name : t.theCreature;
   const drop = drops.data?.find((item) => item.id === battle.dropId);
   const message = resultMessage(battle, name);
   const won = isVictory(battle);
@@ -748,7 +725,7 @@ function Result({ battle }: { battle: Battle }) {
       ) : null}
       {battle.mode === 'siege' || battle.mode === 'assault' ? (
         <Button size="lg" onPress={() => router.navigate('/map')}>
-          <Text>Voir la carte</Text>
+          <Text>{t.seeMap}</Text>
         </Button>
       ) : null}
       {battle.mode === 'duel' ? (
@@ -757,11 +734,11 @@ function Result({ battle }: { battle: Battle }) {
           variant={battle.perspective === 'defender' && !won ? 'secondary' : 'default'}
           onPress={() => router.navigate('/league')}
         >
-          <Text>Retour à l’Arène</Text>
+          <Text>{t.backToArena}</Text>
         </Button>
       ) : null}
       <Button variant="secondary" onPress={() => router.dismissTo('/')}>
-        <Text>Retour au Camp</Text>
+        <Text>{t.backToCamp}</Text>
       </Button>
     </View>
   );
@@ -778,12 +755,13 @@ function BattleContent({ battle }: { battle: Battle }) {
   const active = battle.status === 'active';
   const finished = !active && !playback.playing;
   const owner = battle.perspective === 'owner';
+  const t = useMessages(battleMessages).view;
   return (
     <View className="flex-1 gap-3">
       <Arena battle={battle} playback={playback} rise={finished && !isVictory(battle)} />
       <DialogBox
         lines={lines}
-        intro={`${fighterName(battle, 'b', 0)} vous barre la route. Que faites-vous ?`}
+        intro={t.intro(fighterName(battle, 'b', 0))}
         playing={playback.playing}
         onSkip={playback.skip}
       />

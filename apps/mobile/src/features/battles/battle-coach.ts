@@ -1,14 +1,15 @@
 import type { Battle, BattleFighterDto } from '@runmon/contracts';
 import {
-  ELEMENT_LABELS,
   ELEMENT_TYPES,
   type ElementType,
   findMove,
   findSpecies,
-  ROLE_LABELS,
   roleOf,
   typeMultiplier,
 } from '@runmon/game-core';
+import { gameVocabulary, moveText } from '../../shared/i18n/game';
+import { pick } from '../../shared/i18n/messages';
+import { battleMessages } from './i18n';
 
 /**
  * Tutoriel de combat : un conseil adapté à la situation du tour, pour apprendre
@@ -21,6 +22,8 @@ export function coachTip(battle: Battle): string | null {
   const me = mine.fighters[mine.active];
   const foe = battle.sides.b.fighters[battle.sides.b.active];
   if (!me || !foe) return null;
+  const t = pick(battleMessages).coach;
+  const elements = gameVocabulary().elements;
   const foeType = typeOf(foe);
   const bench = mine.fighters.filter((fighter, index) => index !== mine.active && fighter.hp > 0);
   const strongOnBench = foeType
@@ -32,16 +35,16 @@ export function coachTip(battle: Battle): string | null {
 
   if (battle.expecting === 'replace') {
     return strongOnBench && foeType
-      ? `Envoyez ${nameOf(strongOnBench)} : son type est efficace contre ${ELEMENT_LABELS[foeType]}.`
-      : 'Choisissez la créature la plus en forme pour continuer.';
+      ? t.sendStrong(nameOf(strongOnBench), elements[foeType])
+      : t.pickFittest;
   }
   if (battle.expecting !== 'action') return null;
 
   if (battle.mode === 'wild' && battle.captureChance >= 0.5) {
-    return `La créature est affaiblie : ${Math.round(battle.captureChance * 100)} % de chances de la capturer. Tentez la capture !`;
+    return t.capture(Math.round(battle.captureChance * 100));
   }
   if (me.hp / me.maxHp < 0.3 && bench.some((fighter) => fighter.hp / fighter.maxHp > 0.5)) {
-    return 'Votre créature faiblit. Changer de créature prend le tour, mais la met à l’abri.';
+    return t.weakening;
   }
 
   const myType = typeOf(me);
@@ -62,23 +65,27 @@ export function coachTip(battle: Battle): string | null {
         .sort((x, y) => (y?.power ?? 0) - (x?.power ?? 0))[0]
     : undefined;
   if (effective && foeType) {
-    return `${effective.name} est efficace contre le type ${ELEMENT_LABELS[foeType]} : 30 % de dégâts en plus.`;
+    return t.effective(moveText(effective.id)?.name ?? effective.name, elements[foeType]);
   }
 
   if (myType && foeType && typeMultiplier(myType, foeType) < 1 && strongOnBench) {
-    return `Le type ${ELEMENT_LABELS[foeType]} résiste au vôtre. ${nameOf(strongOnBench)} serait plus efficace.`;
+    return t.resisted(elements[foeType], nameOf(strongOnBench));
   }
 
   const tooExpensive = me.moves
     .map((id) => findMove(id))
     .find((move) => move !== undefined && move.power > 0 && move.breathCost > me.breath);
   if (tooExpensive && battle.turn <= 3) {
-    return `${tooExpensive.name} coûte ${tooExpensive.breathCost} de Souffle, vous en avez ${me.breath}. Le Souffle remonte d’un point par tour ; l’attaque de base est gratuite.`;
+    return t.tooExpensive(
+      moveText(tooExpensive.id)?.name ?? tooExpensive.name,
+      tooExpensive.breathCost,
+      me.breath,
+    );
   }
 
   if (battle.turn === 0) {
-    const role = ROLE_LABELS[roleOf(foe.speciesId)];
-    return `Votre adversaire est un ${role.name} : ${lowerFirst(role.passive)}`;
+    const role = gameVocabulary().roles[roleOf(foe.speciesId)];
+    return t.role(role.name, lowerFirst(role.passive));
   }
   return null;
 }
@@ -92,16 +99,17 @@ export function defeatTip(battle: Battle): string | null {
   const foe = battle.sides.b.fighters[battle.sides.b.active];
   const foeType = foe ? typeOf(foe) : null;
   if (!foe || !foeType) return null;
+  const elements = gameVocabulary().elements;
   const counters = ELEMENT_TYPES.filter((type) => typeMultiplier(type, foeType) > 1).map(
-    (type) => ELEMENT_LABELS[type],
+    (type) => elements[type],
   );
   if (counters.length === 0) return null;
-  return `${nameOf(foe)} est de type ${ELEMENT_LABELS[foeType]}. Une créature de type ${joinOr(counters)} frapperait plus fort.`;
+  return pick(battleMessages).coach.defeat(nameOf(foe), elements[foeType], joinOr(counters));
 }
 
 function joinOr(items: string[]): string {
   if (items.length <= 1) return items.join('');
-  return `${items.slice(0, -1).join(', ')} ou ${items.at(-1) ?? ''}`;
+  return `${items.slice(0, -1).join(', ')} ${pick(battleMessages).coach.or} ${items.at(-1) ?? ''}`;
 }
 
 function typeOf(fighter: BattleFighterDto): ElementType | null {
@@ -109,7 +117,7 @@ function typeOf(fighter: BattleFighterDto): ElementType | null {
 }
 
 function nameOf(fighter: BattleFighterDto): string {
-  return findSpecies(fighter.speciesId)?.name ?? 'Une autre créature';
+  return findSpecies(fighter.speciesId)?.name ?? pick(battleMessages).coach.another;
 }
 
 function lowerFirst(text: string): string {

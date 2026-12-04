@@ -1,5 +1,5 @@
 import type { BattleSide } from '@runmon/contracts';
-import { ELEMENT_LABELS, findSpecies, STATUS_RULES } from '@runmon/game-core';
+import { findSpecies } from '@runmon/game-core';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import Animated, {
@@ -22,10 +22,11 @@ import { Text } from '@/shared/components/ui/text';
 import { ELEMENT_STYLE } from '@/shared/lib/element-style';
 import { pixelColors } from '@/shared/lib/theme';
 import { useStepBob } from '@/shared/lib/use-step-bob';
+import { gameVocabulary } from '@/shared/i18n/game';
+import { useMessages } from '@/shared/i18n/messages';
 import { cn } from '@/shared/lib/utils';
+import { battleMessages } from '../i18n';
 import type { Callout, CalloutTone, EffectKind, FighterFrame } from '../battle-playback';
-
-const STAGE_LABELS = { atk: 'ATQ', def: 'DEF', spd: 'VIT' } as const;
 
 const CALLOUT_OUTLINE = {
   textShadowColor: pixelColors.night950,
@@ -110,8 +111,9 @@ function HpBar({ ratio, label }: { ratio: number; label: string }) {
 
 /** Souffle en losanges : on voit d'un coup d'œil si un coup fort est possible. */
 export function BreathPips({ breath, max }: { breath: number; max: number }) {
+  const t = useMessages(battleMessages).panel;
   return (
-    <View accessibilityLabel={`Souffle ${breath} sur ${max}`} className="flex-row gap-1.5 px-1">
+    <View accessibilityLabel={t.breath(breath, max)} className="flex-row gap-1.5 px-1">
       {Array.from({ length: max }, (_, index) => (
         <View
           key={index}
@@ -140,13 +142,22 @@ export function FighterPlate({
 }) {
   const stages = (['atk', 'def', 'spd'] as const).filter((stat) => fighter.stages[stat] !== 0);
   const type = findSpecies(fighter.speciesId)?.type ?? null;
-  const typeLabel = type ? `, type ${ELEMENT_LABELS[type]}` : '';
+  const messages = useMessages(battleMessages);
+  const t = messages.panel;
+  const typeLabel = type ? gameVocabulary().elements[type] : null;
   return (
     <PixelFrame
       variant="paper"
       raised
       accessible
-      accessibilityLabel={`${side === 'a' ? 'Votre créature' : 'Adversaire'} : ${name}${typeLabel}, niveau ${fighter.level}, ${fighter.hp} PV sur ${fighter.maxHp}, Souffle ${fighter.breath} sur ${fighter.maxBreath}`}
+      accessibilityLabel={t.plate(
+        side === 'a' ? t.you : t.opponent,
+        name,
+        typeLabel,
+        fighter.level,
+        t.hp(fighter.hp, fighter.maxHp),
+        t.breath(fighter.breath, fighter.maxBreath),
+      )}
       contentClassName="gap-1.5 px-2.5 pb-2 pt-1.5"
     >
       <View className="flex-row items-center gap-1.5">
@@ -154,9 +165,11 @@ export function FighterPlate({
         <Text numberOfLines={1} className="font-pixel-bold text-ink flex-1 text-base">
           {name}
         </Text>
-        <Text variant="micro" className="text-ink">{`Niv ${fighter.level}`}</Text>
+        <Text variant="micro" className="text-ink">
+          {t.lv(fighter.level)}
+        </Text>
       </View>
-      <HpBar ratio={fighter.maxHp > 0 ? fighter.hp / fighter.maxHp : 0} label={`PV de ${name}`} />
+      <HpBar ratio={fighter.maxHp > 0 ? fighter.hp / fighter.maxHp : 0} label={t.hpOf(name)} />
       <View className="flex-row items-center justify-between">
         <Text className="font-pixel text-ink text-sm">{`${fighter.hp} / ${fighter.maxHp}`}</Text>
         <BreathPips breath={fighter.breath} max={fighter.maxBreath} />
@@ -164,13 +177,13 @@ export function FighterPlate({
       {fighter.status || stages.length > 0 ? (
         <View className="flex-row flex-wrap gap-1">
           {fighter.status ? (
-            <Pill tone="danger" label={STATUS_RULES[fighter.status].label} />
+            <Pill tone="danger" label={gameVocabulary().statuses[fighter.status]} />
           ) : null}
           {stages.map((stat) => (
             <Pill
               key={stat}
               tone={fighter.stages[stat] > 0 ? 'success' : 'muted'}
-              label={`${STAGE_LABELS[stat]} ${fighter.stages[stat] > 0 ? '+' : ''}${fighter.stages[stat]}`}
+              label={`${messages.stats[stat]} ${fighter.stages[stat] > 0 ? '+' : ''}${fighter.stages[stat]}`}
             />
           ))}
         </View>
