@@ -1,5 +1,7 @@
 import type { Assault, Rent, Siege, TerritoryCell, Zone } from '@runmon/contracts';
+import { pick } from '../../shared/i18n/messages';
 import { formatTimeLeft } from '../../shared/lib/format';
+import { territoryMessages } from './i18n';
 
 /**
  * Pourquoi un assaut à distance n'est pas possible contre cette zone, en clair ;
@@ -9,55 +11,45 @@ export function assaultBlocker(
   cell: Pick<TerritoryCell, 'zoneId' | 'shielded' | 'defended' | 'garrison'>,
   assaultsLeft: number | null,
 ): string | null {
-  if (!cell.zoneId) return 'Cet hexagone n’appartient à aucune zone.';
-  if (cell.shielded) return 'Zone protégée par un bouclier : revenez plus tard.';
-  if (!cell.defended) {
-    return 'Zone sans défenseur : traversez-la en courant pour la prendre, sans combat.';
-  }
-  if (cell.garrison === 0) {
-    return 'Garnison tombée : traversez la zone en courant pour la prendre, sans siège.';
-  }
-  if (assaultsLeft === 0) return 'Vous avez utilisé vos 3 assauts du jour.';
+  const t = pick(territoryMessages).blocker;
+  if (!cell.zoneId) return t.noZone;
+  if (cell.shielded) return t.shielded;
+  if (!cell.defended) return t.undefended;
+  if (cell.garrison === 0) return t.fallen;
+  if (assaultsLeft === 0) return t.quota;
   return null;
 }
 
 /** Assauts à distance encore possibles aujourd'hui ; `null` si le quota est inconnu ou épuisé. */
 export function assaultsLeftText(assaultsLeft: number | null): string | null {
   if (assaultsLeft === null || assaultsLeft <= 0) return null;
-  return assaultsLeft > 1
-    ? `Encore ${assaultsLeft} assauts à distance aujourd’hui.`
-    : 'Dernier assaut à distance du jour.';
+  return pick(territoryMessages).assaultsLeft(assaultsLeft);
 }
 
 /** État de la garnison d'une de ses zones. */
 export function garrisonText(zone: Pick<Zone, 'garrison' | 'vulnerable'>): string {
-  const base = `Garnison ${zone.garrison.current} / ${zone.garrison.max}`;
-  return zone.vulnerable ? `${base} · vulnérable : repassez-y en courant pour la renforcer` : base;
+  const t = pick(territoryMessages);
+  const base = t.garrison(zone.garrison.current, zone.garrison.max);
+  return zone.vulnerable ? t.vulnerable(base) : base;
 }
 
 export function rentText(rent: Rent): string {
-  if (rent.cells === 0) return 'Aucun hexagone : pas encore de rente.';
-  const cells = rent.cells > 1 ? `${rent.cells} hexagones` : '1 hexagone';
-  return rent.claimedToday
-    ? `Rente du jour collectée (${cells}).`
-    : `Rente du jour : ${rent.amount} Foulées pour ${cells}.`;
+  const t = pick(territoryMessages);
+  if (rent.cells === 0) return t.noRent;
+  const cells = t.cells(rent.cells);
+  return rent.claimedToday ? t.rentClaimed(cells) : t.rentToday(rent.amount, cells);
 }
 
 /** Ce que le joueur doit retenir d'un assaut, selon son rôle et l'issue. */
 export function assaultSummary(assault: Assault): string {
+  const t = pick(territoryMessages).assault;
   if (assault.result === null) {
-    return assault.role === 'attacker'
-      ? 'Assaut en cours.'
-      : 'Une de vos zones subit un assaut à distance.';
+    return assault.role === 'attacker' ? t.ongoing : t.underAttack;
   }
   if (assault.role === 'attacker') {
-    return assault.result === 'won'
-      ? `Assaut réussi : garnison −${assault.damage}.`
-      : 'Assaut repoussé : la garnison tient.';
+    return assault.result === 'won' ? t.won(assault.damage) : t.repelled;
   }
-  return assault.result === 'won'
-    ? 'Assaut repoussé par votre défenseur.'
-    : `Votre zone a perdu ${assault.damage} points de garnison.`;
+  return assault.result === 'won' ? t.defended : t.lost(assault.damage);
 }
 
 /**
@@ -72,35 +64,24 @@ export function mapNotice(state: {
   truncated: boolean;
   empty: boolean;
 }): string | null {
-  if (state.zoomedOut) return 'Zoomez pour voir les territoires.';
-  if (state.error) return 'Territoires indisponibles pour le moment.';
-  if (state.loading) return 'Chargement des territoires…';
-  if (state.truncated) return 'Trop d’hexagones ici : zoomez pour tout voir.';
-  if (state.empty) {
-    return 'Aucune zone dans ce coin : courez au moins 150 m dans un hexagone pour prendre la première.';
-  }
+  const t = pick(territoryMessages).notice;
+  if (state.zoomedOut) return t.zoomedOut;
+  if (state.error) return t.error;
+  if (state.loading) return t.loading;
+  if (state.truncated) return t.truncated;
+  if (state.empty) return t.empty;
   return null;
-}
-
-function cells(count: number): string {
-  return count > 1 ? `${count} hexagones` : '1 hexagone';
 }
 
 /** Ce que le joueur doit savoir d'un siège, selon son rôle et l'issue. */
 export function siegeSummary(siege: Siege): string {
-  const stake = cells(siege.cellCount);
+  const all = pick(territoryMessages);
+  const t = all.siege;
+  const stake = all.cells(siege.cellCount);
   if (siege.role === 'attacker') {
-    if (siege.status === 'pending') {
-      return `${stake} en jeu · ${formatTimeLeft(siege.expiresAt)} pour le jouer, sinon combat rapide.`;
-    }
-    return siege.status === 'won'
-      ? `Siège gagné : ${stake} conquis.`
-      : 'Siège perdu : le défenseur garde sa zone.';
+    if (siege.status === 'pending') return t.pending(stake, formatTimeLeft(siege.expiresAt));
+    return siege.status === 'won' ? t.won(stake) : t.lost;
   }
-  if (siege.status === 'pending') {
-    return `Votre zone est assiégée : ${stake} en jeu. Votre défenseur se battra seul.`;
-  }
-  return siege.status === 'won'
-    ? `Zone attaquée : ${stake} ${siege.cellCount > 1 ? 'perdus' : 'perdu'}.`
-    : 'Défense réussie : la zone est protégée pendant 6 h.';
+  if (siege.status === 'pending') return t.underSiege(stake);
+  return siege.status === 'won' ? t.zoneLost(stake, siege.cellCount) : t.defended;
 }

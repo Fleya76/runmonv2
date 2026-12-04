@@ -5,27 +5,28 @@ import { GameIcon } from '@/shared/components/game-icon';
 import { PixelFrame } from '@/shared/components/pixel-frame';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
+import { useMessages } from '@/shared/i18n/messages';
 import { describeApiError } from '@/shared/lib/form-errors';
 import { rewardHaptic } from '@/shared/lib/haptics';
 import { useAssaults, useClaimRent, useRent } from '../territory-queries';
+import { territoryMessages } from '../i18n';
 import { assaultSummary, rentText } from '../territory-text';
 
 /** Rente quotidienne des cellules tenues. Rien tant que le joueur n'a pas de cellule. */
 export function RentCard() {
   const { data: rent } = useRent();
   const claim = useClaimRent();
+  const t = useMessages(territoryMessages);
   if (!rent || rent.cells === 0) return null;
   return (
     <PixelFrame variant="panel" raised contentClassName="gap-3 p-4">
       <View className="flex-row items-center gap-2">
         <GameIcon name="coin" size={24} />
-        <Text variant="h4">Rente</Text>
+        <Text variant="h4">{t.rent}</Text>
       </View>
       {/* Annoncé une fois collectée : « Rente du jour collectée ». */}
       <Text accessibilityLiveRegion="polite">{rentText(rent)}</Text>
-      <Text variant="muted">
-        La rente, c’est ce que rapportent vos zones : des Foulées à collecter une fois par jour.
-      </Text>
+      <Text variant="muted">{t.rentHelp}</Text>
       {claim.error ? <Banner tone="error" message={describeApiError(claim.error)} /> : null}
       {rent.claimedToday ? null : (
         <Button
@@ -33,7 +34,7 @@ export function RentCard() {
           pending={claim.isPending}
           onPress={() => claim.mutate(undefined, { onSuccess: rewardHaptic })}
         >
-          <Text>{`Collecter ${rent.amount} Foulées`}</Text>
+          <Text>{t.collect(rent.amount)}</Text>
         </Button>
       )}
     </PixelFrame>
@@ -44,21 +45,22 @@ export function RentCard() {
 export function RentButton() {
   const { data: rent } = useRent();
   const claim = useClaimRent();
+  const t = useMessages(territoryMessages);
   if (!rent || rent.cells === 0 || rent.claimedToday) return null;
   return (
     <Button
       variant="reward"
       accessibilityLabel={
         claim.isError
-          ? `Collecte impossible : ${describeApiError(claim.error)}`
-          : `Collecter la rente : ${rent.amount} Foulées`
+          ? t.collectFailedLabel(describeApiError(claim.error))
+          : t.collectRent(rent.amount)
       }
       pending={claim.isPending}
       onPress={() =>
         claim.mutate(undefined, {
           onSuccess: rewardHaptic,
           // Sur la carte, pas de place pour un bandeau : l'échec s'affiche en alerte native.
-          onError: (error) => Alert.alert('Collecte impossible', describeApiError(error)),
+          onError: (error) => Alert.alert(t.collectFailed, describeApiError(error)),
         })
       }
     >
@@ -72,11 +74,12 @@ export function RentButton() {
 export function AssaultHistory() {
   const router = useRouter();
   const { data } = useAssaults();
+  const t = useMessages(territoryMessages);
   if (!data || data.items.length === 0) return null;
   return (
     <View className="gap-3">
       <Text variant="h4" role="heading">
-        Assauts à distance
+        {t.remoteAssaults}
       </Text>
       {data.items.map((assault) => {
         const battleId = assault.battleId;
@@ -85,7 +88,7 @@ export function AssaultHistory() {
             <View className="flex-row items-center gap-2">
               <GameIcon name="sword" size={24} />
               <Text variant="label" className="text-paper">
-                {assault.role === 'attacker' ? 'Assaut lancé' : 'Assaut subi'}
+                {assault.role === 'attacker' ? t.assaultLaunched : t.assaultSuffered}
               </Text>
             </View>
             <Text>{assaultSummary(assault)}</Text>
@@ -96,7 +99,7 @@ export function AssaultHistory() {
                   router.push({ pathname: '/battle/[battleId]', params: { battleId } })
                 }
               >
-                <Text>Revoir le combat</Text>
+                <Text>{t.replay}</Text>
               </Button>
             ) : null}
           </PixelFrame>

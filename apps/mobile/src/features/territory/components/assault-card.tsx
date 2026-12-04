@@ -8,7 +8,10 @@ import { PixelFrame } from '@/shared/components/pixel-frame';
 import { ProgressBar } from '@/shared/components/progress-bar';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
+import { commonMessages } from '@/shared/i18n/common';
+import { useMessages } from '@/shared/i18n/messages';
 import { describeApiError } from '@/shared/lib/form-errors';
+import { territoryMessages } from '../i18n';
 import { useAssaults, useStartAssault } from '../territory-queries';
 import { assaultBlocker, assaultsLeftText } from '../territory-text';
 
@@ -17,6 +20,8 @@ export function AssaultCard({ cell, onClose }: { cell: TerritoryCell; onClose: (
   const router = useRouter();
   const assaults = useAssaults();
   const start = useStartAssault();
+  const t = useMessages(territoryMessages);
+  const common = useMessages(commonMessages);
   const zoneId = cell.zoneId;
   const open = assaults.data?.items.find(
     (assault) => assault.role === 'attacker' && assault.result === null,
@@ -39,17 +44,19 @@ export function AssaultCard({ cell, onClose }: { cell: TerritoryCell; onClose: (
   return (
     <PixelFrame variant="panel" ring="stone" raised contentClassName="gap-3 p-4">
       <View className="flex-row items-center justify-between gap-2">
-        <Text variant="h4">Zone rivale</Text>
-        {cell.crewTag ? <Pill tone="danger" label={`Équipe ${cell.crewTag}`} /> : null}
+        <Text variant="h4">{t.rivalZone}</Text>
+        {cell.crewTag ? <Pill tone="danger" label={t.crewTag(cell.crewTag)} /> : null}
       </View>
       <View className="flex-row items-center gap-2">
         <GameIcon name="sword" size={24} />
-        <Text variant="label" className="text-paper">{`Garnison ${cell.garrison} / 100`}</Text>
+        <Text variant="label" className="text-paper">
+          {t.garrison(cell.garrison, 100)}
+        </Text>
       </View>
       <ProgressBar
         tone="danger"
         value={cell.garrison / 100}
-        label={`Garnison : ${cell.garrison} sur 100`}
+        label={t.garrisonLabel(cell.garrison)}
       />
       {start.error ? <Banner tone="error" message={describeApiError(start.error)} /> : null}
       {blocker && !open ? (
@@ -58,21 +65,18 @@ export function AssaultCard({ cell, onClose }: { cell: TerritoryCell; onClose: (
         <>
           <Button size="lg" pending={start.isPending} onPress={attack}>
             <GameIcon name="sword" size={24} />
-            <Text>{open ? 'Reprendre l’assaut' : 'Assaut à distance'}</Text>
+            <Text>{open ? t.resumeAssault : t.remoteAssault}</Text>
           </Button>
           {quota ? (
             <Text variant="small" className="text-night-200 text-center">
               {quota}
             </Text>
           ) : null}
-          <Text variant="muted">
-            La garnison, c’est la résistance de la zone. Un assaut gagné en retire 30 ; à zéro, la
-            zone se prend en la traversant en courant, sans siège.
-          </Text>
+          <Text variant="muted">{t.garrisonHelp}</Text>
         </>
       )}
       <Button variant="ghost" onPress={onClose}>
-        <Text>Fermer</Text>
+        <Text>{common.close}</Text>
       </Button>
     </PixelFrame>
   );

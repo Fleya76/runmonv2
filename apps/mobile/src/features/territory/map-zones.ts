@@ -1,4 +1,6 @@
 import type { TerritoryCell } from '@runmon/contracts';
+import { pick } from '../../shared/i18n/messages';
+import { territoryMessages } from './i18n';
 import type { MapRegion } from './map-geometry';
 
 /**
@@ -98,21 +100,12 @@ export function showsZoneMarkers(region: Pick<MapRegion, 'latitudeDelta'>): bool
   return region.latitudeDelta <= MARKERS_MAX_LATITUDE_DELTA;
 }
 
-const SIDE_LABEL: Record<ZoneSide, string> = {
-  mine: 'Votre zone',
-  ally: 'Zone alliée',
-  rival: 'Zone rivale',
-};
-
 /** Description d'un pictogramme pour les lecteurs d'écran. */
 export function zoneMarkerLabel(marker: ZoneMarker): string {
-  const parts = [SIDE_LABEL[marker.side]];
-  if (marker.state === 'defended') {
-    parts.push(`défendue par une créature, garnison ${marker.garrison} sur 100`);
-  } else {
-    parts.push('ouverte : elle se prend en courant, sans combat');
-  }
-  if (marker.shielded) parts.push('protégée par un bouclier');
-  if (marker.alert) parts.push('à renforcer : touchez pour modifier sa défense');
+  const t = pick(territoryMessages).marker;
+  const parts: string[] = [t[marker.side]];
+  parts.push(marker.state === 'defended' ? t.defended(marker.garrison) : t.open);
+  if (marker.shielded) parts.push(t.shielded);
+  if (marker.alert) parts.push(t.alert);
   return parts.join(', ');
 }
