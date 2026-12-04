@@ -6,16 +6,14 @@ import {
   SPECIES,
   type SpeciesDefinition,
 } from '@runmon/game-core';
+import { commonMessages } from '../../shared/i18n/common';
+import { pick } from '../../shared/i18n/messages';
+import { habitatText, questText } from '../../shared/i18n/species-texts';
+import { creatureMessages } from './i18n';
 
 /** Filtres du Bestiaire par état. */
 export const BESTIARY_FILTERS = ['all', 'caught', 'missing'] as const;
 export type BestiaryFilter = (typeof BESTIARY_FILTERS)[number];
-
-export const BESTIARY_FILTER_LABELS: Record<BestiaryFilter, string> = {
-  all: 'Toutes',
-  caught: 'Capturées',
-  missing: 'Manquantes',
-};
 
 export interface BestiaryProgressDto {
   seen: readonly string[];
@@ -69,15 +67,17 @@ export function bestiaryCounts(progress: BestiaryProgressDto): {
  * Une forme évoluée renvoie à sa forme précédente, nommée seulement si elle est déjà vue.
  */
 export function whereToFind(species: SpeciesDefinition, progress: BestiaryProgressDto): string {
-  if (species.quest) return `${species.habitat} : ${species.quest}`;
+  const t = pick(creatureMessages);
+  if (species.quest) {
+    return pick(commonMessages).labelled(habitatText(species.habitat), questText(species.quest));
+  }
   const previous = SPECIES.find((form) => form.evolvesTo === species.id);
   if (previous) {
-    const name = progress.seen.includes(previous.id) ? previous.name : 'une autre espèce';
-    const level = previous.evolveLevel === null ? '' : ` (niveau ${previous.evolveLevel})`;
-    return `En faisant évoluer ${name}${level}.`;
+    const name = progress.seen.includes(previous.id) ? previous.name : t.where.anotherSpecies;
+    return t.where.evolve(name, previous.evolveLevel);
   }
-  if (species.starter) return 'Starter : proposé à l’inscription.';
-  return species.habitat;
+  if (species.starter) return t.where.starter;
+  return habitatText(species.habitat);
 }
 
 /** Formes de la ligne évolutive, de la base au stade final. */

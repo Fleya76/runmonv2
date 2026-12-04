@@ -1,12 +1,4 @@
-import {
-  type BestiaryStatus,
-  bestiaryStatus,
-  findSpecies,
-  RARITY_LABELS,
-  type SpeciesDefinition,
-  STAT_KEYS,
-  STAT_LABELS,
-} from '@runmon/game-core';
+import { bestiaryStatus, findSpecies, type SpeciesDefinition, STAT_KEYS } from '@runmon/game-core';
 import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { CreatureAvatar } from '@/shared/components/creature-avatar';
@@ -17,19 +9,17 @@ import { ProgressBar } from '@/shared/components/progress-bar';
 import { QueryState } from '@/shared/components/query-state';
 import { TypeBadge } from '@/shared/components/type-badge';
 import { Text } from '@/shared/components/ui/text';
+import { gameVocabulary, runConditionText } from '@/shared/i18n/game';
+import { useMessages } from '@/shared/i18n/messages';
+import { animalName } from '@/shared/i18n/species-texts';
 import { ELEMENT_STYLE } from '@/shared/lib/element-style';
 import { RARITY_STYLE } from '@/shared/lib/rarity-style';
 import { cn } from '@/shared/lib/utils';
 import { type BestiaryProgressDto, evolutionLine, speciesNumber, whereToFind } from '../bestiary';
 import { useBestiary, useCreatures } from '../creatures-queries';
+import { creatureMessages } from '../i18n';
 import { speciesHref } from './bestiary-grid';
 import { CreatureCard } from './creature-card';
-
-const STATUS_LABELS: Record<BestiaryStatus, string> = {
-  unknown: 'Inconnue',
-  seen: 'Vue',
-  caught: 'Capturée',
-};
 
 /**
  * Fiche d'espèce du Bestiaire (ADR 0030). Ce qu'elle dévoile dépend de l'état :
@@ -39,22 +29,21 @@ const STATUS_LABELS: Record<BestiaryStatus, string> = {
 export function SpeciesDetail({ speciesId }: { speciesId: string }) {
   const { data, error, isPending, refetch } = useBestiary();
   const species = findSpecies(speciesId);
+  const t = useMessages(creatureMessages);
   if (!data) {
     return (
       <QueryState
         isPending={isPending}
         error={error}
         onRetry={() => void refetch()}
-        loadingLabel="Chargement du Bestiaire"
+        loadingLabel={t.loadingBestiary}
       />
     );
   }
   if (!species) {
     return (
       <PixelFrame variant="inset" contentClassName="p-4">
-        <Text variant="muted">
-          Espèce inconnue de cette version de l’application : mettez-la à jour pour la découvrir.
-        </Text>
+        <Text variant="muted">{t.speciesSheet.outdated}</Text>
       </PixelFrame>
     );
   }
@@ -71,6 +60,7 @@ function SpeciesView({
   const status = bestiaryStatus(progress, species.id);
   const known = status !== 'unknown';
   const caught = status === 'caught';
+  const t = useMessages(creatureMessages).speciesSheet;
 
   return (
     <View className="gap-5">
@@ -89,7 +79,7 @@ function SpeciesView({
           <TypeBadge type={species.type} />
         </View>
         <View className="absolute right-2 top-2">
-          <Pill label={STATUS_LABELS[status]} tone={caught ? 'primary' : 'muted'} />
+          <Pill label={t.status[status]} tone={caught ? 'primary' : 'muted'} />
         </View>
       </PixelFrame>
 
@@ -98,15 +88,18 @@ function SpeciesView({
         <View className="flex-row flex-wrap items-baseline justify-between gap-2">
           <Text variant="h1">{known ? species.name : '???'}</Text>
           {known ? (
-            <Pill label={RARITY_LABELS[species.rarity]} tone={RARITY_STYLE[species.rarity].tone} />
+            <Pill
+              label={gameVocabulary().rarities[species.rarity]}
+              tone={RARITY_STYLE[species.rarity].tone}
+            />
           ) : null}
         </View>
-        {known ? <Text variant="muted">{`Inspirée de : ${species.animal}`}</Text> : null}
+        {known ? <Text variant="muted">{t.inspiredBy(animalName(species.animal))}</Text> : null}
       </View>
 
       <PixelFrame variant="paper" contentClassName="gap-1 p-4">
         <Text variant="label" className="text-ink">
-          Où la trouver
+          {t.where}
         </Text>
         <Text className="text-ink">{whereToFind(species, progress)}</Text>
       </PixelFrame>
@@ -114,13 +107,7 @@ function SpeciesView({
       {known ? <Line species={species} progress={progress} /> : null}
       {caught ? <BaseStats species={species} /> : null}
       {caught ? <Owned species={species} /> : null}
-      {!caught ? (
-        <Text variant="muted">
-          {known
-            ? 'Capturez-en une pour découvrir ses stats de base.'
-            : 'Croisez-la au détour d’une sortie pour en apprendre plus.'}
-        </Text>
-      ) : null}
+      {!caught ? <Text variant="muted">{known ? t.catchToLearn : t.meetToLearn}</Text> : null}
     </View>
   );
 }
@@ -135,10 +122,11 @@ function Line({
 }) {
   const router = useRouter();
   const line = evolutionLine(species.id);
+  const t = useMessages(creatureMessages).speciesSheet;
   if (line.length < 2) return null;
   return (
     <PixelFrame variant="panel" raised contentClassName="gap-3 p-4">
-      <Text variant="h4">Évolution</Text>
+      <Text variant="h4">{t.evolution}</Text>
       <View className="flex-row flex-wrap items-center justify-center gap-2">
         {line.map((form, index) => {
           const status = bestiaryStatus(progress, form.id);
@@ -148,7 +136,7 @@ function Line({
               {index > 0 ? <GameIcon name="next" size={24} /> : null}
               <Pressable
                 accessibilityRole="link"
-                accessibilityLabel={`${name}, ${STATUS_LABELS[status].toLowerCase()}`}
+                accessibilityLabel={`${name}, ${t.status[status].toLowerCase()}`}
                 accessibilityState={{ selected: form.id === species.id }}
                 disabled={form.id === species.id}
                 onPress={() => router.replace(speciesHref(form.id))}
@@ -168,7 +156,7 @@ function Line({
       </View>
       {species.evolvesTo && species.evolveLevel !== null && species.evolveCondition ? (
         <Text variant="muted">
-          {`Évolue au niveau ${species.evolveLevel} : ${species.evolveCondition.description}`}
+          {t.evolvesAt(species.evolveLevel, runConditionText(species.evolveCondition))}
         </Text>
       ) : null}
     </PixelFrame>
@@ -178,14 +166,16 @@ function Line({
 /** Stats de base de l'espèce (niveau 1, sans entraînement), relatives à la plus forte. */
 function BaseStats({ species }: { species: SpeciesDefinition }) {
   const best = Math.max(1, ...STAT_KEYS.map((key) => species.baseStats[key]));
+  const t = useMessages(creatureMessages).speciesSheet;
+  const stats = gameVocabulary().stats;
   return (
     <PixelFrame variant="panel" raised contentClassName="gap-3 p-4">
-      <Text variant="h4">Stats de base</Text>
+      <Text variant="h4">{t.baseStats}</Text>
       {STAT_KEYS.map((key) => (
         <View key={key} className="gap-1">
           <View className="flex-row items-baseline justify-between gap-2">
             <Text variant="label" className="text-paper">
-              {`${STAT_LABELS[key].short} · ${STAT_LABELS[key].name}`}
+              {`${stats[key].short} · ${stats[key].name}`}
             </Text>
             <Text variant="number" className="text-paper">
               {species.baseStats[key]}
@@ -193,7 +183,7 @@ function BaseStats({ species }: { species: SpeciesDefinition }) {
           </View>
           <ProgressBar
             value={species.baseStats[key] / best}
-            label={`${STAT_LABELS[key].name} de base : ${species.baseStats[key]}`}
+            label={t.baseStat(stats[key].name, species.baseStats[key])}
           />
         </View>
       ))}
@@ -205,17 +195,12 @@ function BaseStats({ species }: { species: SpeciesDefinition }) {
 function Owned({ species }: { species: SpeciesDefinition }) {
   const { data } = useCreatures();
   const owned = (data ?? []).filter((creature) => creature.speciesId === species.id);
+  const t = useMessages(creatureMessages).speciesSheet;
   if (!data) return null;
   return (
     <View className="gap-2">
-      <Text variant="h4">
-        {owned.length > 0
-          ? `Dans votre collection (${owned.length})`
-          : 'Plus dans votre collection'}
-      </Text>
-      {owned.length === 0 ? (
-        <Text variant="muted">Vos créatures de cette espèce ont évolué depuis.</Text>
-      ) : null}
+      <Text variant="h4">{owned.length > 0 ? t.owned(owned.length) : t.noLongerOwned}</Text>
+      {owned.length === 0 ? <Text variant="muted">{t.evolvedSince}</Text> : null}
       {owned.map((creature) => (
         <CreatureCard key={creature.id} creature={creature} />
       ))}

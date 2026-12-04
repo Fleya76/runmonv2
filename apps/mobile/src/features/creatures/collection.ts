@@ -4,12 +4,6 @@ import { ELEMENT_TYPES, type ElementType, findSpecies, RARITIES } from '@runmon/
 export const COLLECTION_SORTS = ['level', 'rarity', 'recent'] as const;
 export type CollectionSort = (typeof COLLECTION_SORTS)[number];
 
-export const SORT_LABELS: Record<CollectionSort, string> = {
-  level: 'Niveau',
-  rarity: 'Rareté',
-  recent: 'Récentes',
-};
-
 interface Collected {
   speciesId: string;
   level: number;

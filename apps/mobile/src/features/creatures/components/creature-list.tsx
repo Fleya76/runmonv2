@@ -1,23 +1,25 @@
 import type { Creature } from '@runmon/contracts';
-import { ELEMENT_LABELS, type ElementType, RULES } from '@runmon/game-core';
+import { type ElementType, RULES } from '@runmon/game-core';
 import { useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, View } from 'react-native';
 import { GameIcon } from '@/shared/components/game-icon';
 import { PixelFrame } from '@/shared/components/pixel-frame';
 import { QueryState } from '@/shared/components/query-state';
 import { Text } from '@/shared/components/ui/text';
+import { gameVocabulary } from '@/shared/i18n/game';
+import { useMessages } from '@/shared/i18n/messages';
 import { ELEMENT_STYLE } from '@/shared/lib/element-style';
 import { useColors } from '@/shared/lib/theme';
 import {
   COLLECTION_SORTS,
   type CollectionSort,
   filterByType,
-  SORT_LABELS,
   showTypeFilters,
   sortCreatures,
   typesIn,
 } from '../collection';
 import { useCreatures } from '../creatures-queries';
+import { creatureMessages } from '../i18n';
 import { CreatureCard, CreatureTile, TeamSlot } from './creature-card';
 import { FilterChip } from './filter-chip';
 
@@ -41,12 +43,14 @@ function Header({
   onSort: (sort: CollectionSort) => void;
 }) {
   const slots = Array.from({ length: RULES.team.max }, (_, index) => team[index]);
+  const t = useMessages(creatureMessages);
+  const elements = gameVocabulary().elements;
   return (
     <View className="gap-4 pb-4">
       <View className="gap-2">
         <View className="flex-row items-baseline justify-between">
           <Text variant="h4" role="heading">
-            Équipe
+            {t.list.team}
           </Text>
           <Text variant="micro">{`${team.length} / ${RULES.team.max}`}</Text>
         </View>
@@ -57,37 +61,31 @@ function Header({
             ))}
           </View>
         </ScrollView>
-        <Text variant="muted">
-          {`La créature couronnée reçoit toute l’XP de vos sorties ; le reste de l’équipe en partage ${Math.round(RULES.teamShareFactor * 100)} %.`}
-        </Text>
+        <Text variant="muted">{t.list.crownHint(Math.round(RULES.teamShareFactor * 100))}</Text>
       </View>
 
       <View className="gap-2">
         <View className="flex-row items-baseline justify-between">
           <Text variant="h4" role="heading">
-            Réserve
+            {t.list.reserve}
           </Text>
           <Text variant="micro">{`${reserveCount} / ${RULES.reserve.max}`}</Text>
         </View>
         {showTypeFilters(reserveCount, types.length, type) ? (
           <View
             accessibilityRole="radiogroup"
-            accessibilityLabel="Type"
+            accessibilityLabel={t.type}
             className="flex-row flex-wrap gap-2"
           >
-            <FilterChip
-              label="Tous les types"
-              selected={type === null}
-              onPress={() => onType(null)}
-            >
+            <FilterChip label={t.allTypes} selected={type === null} onPress={() => onType(null)}>
               <Text variant="small" className="text-paper">
-                Tous
+                {t.allShort}
               </Text>
             </FilterChip>
             {types.map((item) => (
               <FilterChip
                 key={item}
-                label={ELEMENT_LABELS[item]}
+                label={elements[item]}
                 selected={type === item}
                 onPress={() => onType(type === item ? null : item)}
               >
@@ -98,21 +96,21 @@ function Header({
         ) : null}
         <View
           accessibilityRole="radiogroup"
-          accessibilityLabel="Tri"
+          accessibilityLabel={t.sortLabel}
           className="flex-row flex-wrap items-center gap-2"
         >
           <Text variant="micro" aria-hidden>
-            Trier
+            {t.sort}
           </Text>
           {COLLECTION_SORTS.map((item) => (
             <FilterChip
               key={item}
-              label={`Trier par ${SORT_LABELS[item].toLowerCase()}`}
+              label={t.sortBy(t.sorts[item])}
               selected={sort === item}
               onPress={() => onSort(item)}
             >
               <Text variant="small" className="text-paper">
-                {SORT_LABELS[item]}
+                {t.sorts[item]}
               </Text>
             </FilterChip>
           ))}
@@ -131,6 +129,7 @@ export function CreatureList() {
   const { data, error, isPending, refetch, isRefetching } = useCreatures();
   const [type, setType] = useState<ElementType | null>(null);
   const [sort, setSort] = useState<CollectionSort>('level');
+  const t = useMessages(creatureMessages).list;
 
   if (!data) {
     return (
@@ -139,7 +138,7 @@ export function CreatureList() {
           isPending={isPending}
           error={error}
           onRetry={() => void refetch()}
-          loadingLabel="Chargement des créatures"
+          loadingLabel={t.loading}
         />
       </View>
     );
@@ -184,9 +183,7 @@ export function CreatureList() {
         <PixelFrame variant="inset" contentClassName="items-center gap-2 p-6">
           <GameIcon name="paw" size={48} />
           <Text className="text-muted-foreground text-center">
-            {reserve.length === 0
-              ? 'La réserve est vide. Les créatures rencontrées en fin de sortie peuvent y être gardées.'
-              : 'Aucune créature de ce type en réserve.'}
+            {reserve.length === 0 ? t.emptyReserve : t.noneOfType}
           </Text>
         </PixelFrame>
       }
@@ -201,19 +198,20 @@ export function CreatureList() {
 export function ActiveCreature() {
   const { data, error, isPending, refetch } = useCreatures();
   const active = data?.find((creature) => creature.isActive);
+  const t = useMessages(creatureMessages).list;
   if (!data) {
     return (
       <QueryState
         isPending={isPending}
         error={error}
         onRetry={() => void refetch()}
-        loadingLabel="Chargement de la créature active"
+        loadingLabel={t.loadingActive}
       />
     );
   }
   return active ? (
     <CreatureCard creature={active} />
   ) : (
-    <Text className="text-muted-foreground">Aucune créature active.</Text>
+    <Text className="text-muted-foreground">{t.noActive}</Text>
   );
 }

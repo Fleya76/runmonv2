@@ -1,5 +1,5 @@
 import type { Creature } from '@runmon/contracts';
-import { findSpecies, RARITY_LABELS } from '@runmon/game-core';
+import { findSpecies } from '@runmon/game-core';
 import { type Href, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { Alert, Pressable, View } from 'react-native';
@@ -17,9 +17,13 @@ import { PixelFrame } from '@/shared/components/pixel-frame';
 import { ProgressBar } from '@/shared/components/progress-bar';
 import { TypeBadge } from '@/shared/components/type-badge';
 import { Text } from '@/shared/components/ui/text';
+import { commonMessages } from '@/shared/i18n/common';
+import { gameVocabulary } from '@/shared/i18n/game';
+import { pick, useMessages } from '@/shared/i18n/messages';
 import { describeApiError } from '@/shared/lib/form-errors';
 import { RARITY_STYLE } from '@/shared/lib/rarity-style';
 import { useActivateCreature } from '../creatures-queries';
+import { creatureMessages } from '../i18n';
 import { speciesInfo } from '../species-info';
 
 export function levelProgressValue(creature: Creature): number {
@@ -32,13 +36,14 @@ function creatureHref(creature: Creature): Href {
 
 function accessibleSummary(creature: Creature): string {
   const { name, typeLabel, rarityLabel } = speciesInfo(creature.speciesId);
+  const t = pick(creatureMessages).card;
   return [
     name,
-    `niveau ${creature.level}`,
+    t.level(creature.level),
     typeLabel,
     rarityLabel,
-    creature.isActive ? 'active' : null,
-    creature.evolution.canEvolve ? 'peut évoluer' : null,
+    creature.isActive ? t.active : null,
+    creature.evolution.canEvolve ? t.canEvolve : null,
   ]
     .filter(Boolean)
     .join(', ');
@@ -92,24 +97,26 @@ export function CreatureTile({ creature }: { creature: Creature }) {
   const species = findSpecies(creature.speciesId);
   const { name } = speciesInfo(creature.speciesId);
   const rarity = species ? RARITY_STYLE[species.rarity] : RARITY_STYLE.common;
+  const t = useMessages(creatureMessages).card;
+  const common = useMessages(commonMessages);
 
   const quickActions = () => {
     const canActivate = creature.location === 'team' && !creature.isActive;
-    Alert.alert(name, `Niveau ${creature.level}`, [
+    Alert.alert(name, t.levelTitle(creature.level), [
       ...(canActivate
         ? [
             {
-              text: 'Rendre active',
+              text: t.makeActive,
               // Hors de la fiche, pas de bandeau pour l'afficher : l'échec revient en alerte native.
               onPress: () =>
                 activate.mutate(undefined, {
-                  onError: (error) => Alert.alert('Action impossible', describeApiError(error)),
+                  onError: (error) => Alert.alert(t.actionFailed, describeApiError(error)),
                 }),
             },
           ]
         : []),
-      { text: 'Voir la fiche', onPress: () => router.push(creatureHref(creature)) },
-      { text: 'Fermer', style: 'cancel' as const },
+      { text: t.viewSheet, onPress: () => router.push(creatureHref(creature)) },
+      { text: common.close, style: 'cancel' as const },
     ]);
   };
 
@@ -132,7 +139,7 @@ export function CreatureTile({ creature }: { creature: Creature }) {
         <Text variant="label" numberOfLines={1} className="text-paper text-sm">
           {name}
         </Text>
-        <Text variant="micro">{`Niv ${creature.level}`}</Text>
+        <Text variant="micro">{t.lv(creature.level)}</Text>
         {species ? (
           <View className="absolute left-1 top-1">
             <TypeBadge type={species.type} compact />
@@ -148,12 +155,13 @@ export function CreatureTile({ creature }: { creature: Creature }) {
 /** Emplacement d'équipe : la créature, ou une case creusée vide. */
 export function TeamSlot({ creature }: { creature: Creature | undefined }) {
   const router = useRouter();
+  const t = useMessages(creatureMessages).card;
   if (!creature) {
     return (
       <PixelFrame
         variant="inset"
         accessible
-        accessibilityLabel="Emplacement d’équipe libre"
+        accessibilityLabel={t.emptySlot}
         contentClassName="h-20 w-20 items-center justify-center"
       >
         <Text className="font-pixel text-night-600 text-2xl" aria-hidden>
@@ -185,6 +193,7 @@ export function TeamSlot({ creature }: { creature: Creature | undefined }) {
 /** Ligne de créature (résultats, choix) : sprite, nom, niveau, type, progression. */
 export function CreatureCard({ creature }: { creature: Creature }) {
   const router = useRouter();
+  const t = useMessages(creatureMessages).card;
   const { name } = speciesInfo(creature.speciesId);
   const species = findSpecies(creature.speciesId);
   const rarity = species ? RARITY_STYLE[species.rarity] : RARITY_STYLE.common;
@@ -206,21 +215,17 @@ export function CreatureCard({ creature }: { creature: Creature }) {
             <Text variant="large" className="text-paper">
               {name}
             </Text>
-            <Text variant="micro">{`Niv ${creature.level}`}</Text>
+            <Text variant="micro">{t.lv(creature.level)}</Text>
           </View>
           {species ? (
             <View className="flex-row flex-wrap gap-2">
               <TypeBadge type={species.type} />
               <Text variant="micro" className="self-center">
-                {RARITY_LABELS[species.rarity]}
+                {gameVocabulary().rarities[species.rarity]}
               </Text>
             </View>
           ) : null}
-          <ProgressBar
-            tone="xp"
-            value={levelProgressValue(creature)}
-            label="Progression du niveau"
-          />
+          <ProgressBar tone="xp" value={levelProgressValue(creature)} label={t.levelProgress} />
         </View>
       </PixelFrame>
     </Pressable>

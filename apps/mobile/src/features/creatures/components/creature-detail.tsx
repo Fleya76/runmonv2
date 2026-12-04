@@ -1,14 +1,5 @@
 import type { Creature, ElementTypeDto } from '@runmon/contracts';
-import {
-  ELEMENT_LABELS,
-  findSpecies,
-  RARITY_LABELS,
-  ROLE_LABELS,
-  RULES,
-  SPECIALTY_LABELS,
-  STAT_KEYS,
-  STAT_LABELS,
-} from '@runmon/game-core';
+import { findSpecies, RULES, STAT_KEYS } from '@runmon/game-core';
 import * as Crypto from 'expo-crypto';
 import { useRef, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
@@ -25,6 +16,10 @@ import { Badge } from '@/shared/components/badge';
 import { TypeBadge } from '@/shared/components/type-badge';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
+import { commonMessages } from '@/shared/i18n/common';
+import { gameVocabulary, runConditionText } from '@/shared/i18n/game';
+import { useMessages } from '@/shared/i18n/messages';
+import { animalName } from '@/shared/i18n/species-texts';
 import { ELEMENT_STYLE } from '@/shared/lib/element-style';
 import { describeApiError } from '@/shared/lib/form-errors';
 import { formatDistance, formatNumber } from '@/shared/lib/format';
@@ -37,18 +32,20 @@ import {
   useEvolveCreature,
   useMoveCreature,
 } from '../creatures-queries';
+import { creatureMessages } from '../i18n';
 import { speciesInfo } from '../species-info';
 import { levelProgressValue } from './creature-card';
 
 export function CreatureDetail({ creatureId }: { creatureId: string }) {
   const { data, error, isPending, refetch } = useCreature(creatureId);
+  const t = useMessages(creatureMessages).detail;
   if (!data) {
     return (
       <QueryState
         isPending={isPending}
         error={error}
         onRetry={() => void refetch()}
-        loadingLabel="Chargement de la créature"
+        loadingLabel={t.loading}
       />
     );
   }
@@ -57,7 +54,6 @@ export function CreatureDetail({ creatureId }: { creatureId: string }) {
 
 const TABS = ['stats', 'role', 'evolution'] as const;
 type Tab = (typeof TABS)[number];
-const TAB_LABELS: Record<Tab, string> = { stats: 'Stats', role: 'Rôle', evolution: 'Évolution' };
 
 /** En-tête de fiche : la créature en grand, sur le fond de son type. */
 function Hero({ creature }: { creature: Creature }) {
@@ -87,7 +83,10 @@ function Hero({ creature }: { creature: Creature }) {
       ) : null}
       {species ? (
         <View className="absolute right-2 top-2">
-          <Pill label={RARITY_LABELS[species.rarity]} tone={RARITY_STYLE[species.rarity].tone} />
+          <Pill
+            label={gameVocabulary().rarities[species.rarity]}
+            tone={RARITY_STYLE[species.rarity].tone}
+          />
         </View>
       ) : null}
     </PixelFrame>
@@ -97,6 +96,7 @@ function Hero({ creature }: { creature: Creature }) {
 function CreatureView({ creature }: { creature: Creature }) {
   const { name, species } = speciesInfo(creature.speciesId);
   const [tab, setTab] = useState<Tab>(creature.evolution.canEvolve ? 'evolution' : 'stats');
+  const t = useMessages(creatureMessages).detail;
 
   return (
     <View className="gap-5">
@@ -105,22 +105,24 @@ function CreatureView({ creature }: { creature: Creature }) {
       <View className="gap-1">
         <View className="flex-row items-baseline justify-between gap-2">
           <Text variant="h1">{name}</Text>
-          {creature.isActive ? <Pill label="Active" tone="primary" /> : null}
+          {creature.isActive ? <Pill label={t.active} tone="primary" /> : null}
         </View>
-        {species ? <Text variant="muted">{species.animal}</Text> : null}
+        {species ? <Text variant="muted">{animalName(species.animal)}</Text> : null}
       </View>
 
       <View className="gap-2">
         <View className="flex-row items-baseline justify-between">
-          <Text variant="label" className="text-paper">{`Niveau ${creature.level}`}</Text>
+          <Text variant="label" className="text-paper">
+            {t.level(creature.level)}
+          </Text>
           <Text variant="small" className="text-sky-light">
             {creature.xpForNextLevel > 0
               ? `${formatNumber(creature.xpIntoLevel)} / ${formatNumber(creature.xpForNextLevel)} XP`
-              : 'Niveau maximal'}
+              : t.maxLevel}
           </Text>
         </View>
-        <ProgressBar tone="xp" value={levelProgressValue(creature)} label="Progression du niveau" />
-        <Text variant="muted">{`1 XP = 1 mètre couru · ${formatDistance(creature.metrics.distanceM)} parcourus en tant que créature active`}</Text>
+        <ProgressBar tone="xp" value={levelProgressValue(creature)} label={t.levelProgress} />
+        <Text variant="muted">{t.xpHint(formatDistance(creature.metrics.distanceM))}</Text>
       </View>
 
       <Actions creature={creature} />
@@ -135,7 +137,7 @@ function CreatureView({ creature }: { creature: Creature }) {
               key={item}
               accessibilityRole="tab"
               accessibilityState={{ selected }}
-              accessibilityLabel={ready ? `${TAB_LABELS[item]}, évolution possible` : undefined}
+              accessibilityLabel={ready ? t.evolutionReady(t.tabs[item]) : undefined}
               onPress={() => setTab(item)}
               className="flex-1 active:opacity-80"
             >
@@ -148,7 +150,7 @@ function CreatureView({ creature }: { creature: Creature }) {
                 )}
               >
                 <Text variant="label" className={selected ? 'text-ember-light' : 'text-night-200'}>
-                  {TAB_LABELS[item]}
+                  {t.tabs[item]}
                 </Text>
               </PixelFrame>
               {ready ? <Badge alert /> : null}
@@ -167,13 +169,16 @@ function CreatureView({ creature }: { creature: Creature }) {
 /** Stats en barres, relatives à la plus forte : on voit d'un coup d'œil le profil. */
 function Stats({ creature }: { creature: Creature }) {
   const best = Math.max(1, ...STAT_KEYS.map((key) => creature.stats[key]));
+  const t = useMessages(creatureMessages).detail;
+  const stats = gameVocabulary().stats;
+  const common = useMessages(commonMessages);
   return (
     <PixelFrame variant="panel" raised contentClassName="gap-4 p-4">
       {STAT_KEYS.map((key) => (
         <View key={key} className="gap-1">
           <View className="flex-row items-baseline justify-between gap-2">
             <Text variant="label" className="text-paper">
-              {`${STAT_LABELS[key].short} · ${STAT_LABELS[key].name}`}
+              {`${stats[key].short} · ${stats[key].name}`}
             </Text>
             <Text variant="number" className="text-paper">
               {creature.stats[key]}
@@ -181,12 +186,12 @@ function Stats({ creature }: { creature: Creature }) {
           </View>
           <ProgressBar
             value={creature.stats[key] / best}
-            label={`${STAT_LABELS[key].name} : ${creature.stats[key]}`}
+            label={common.labelled(stats[key].name, String(creature.stats[key]))}
           />
           <Text variant="muted">
             {creature.trainingPoints[key] > 0
-              ? `${STAT_LABELS[key].fedBy} · dont ${creature.trainingPoints[key]} d’entraînement`
-              : STAT_LABELS[key].fedBy}
+              ? t.training(stats[key].fedBy, creature.trainingPoints[key])
+              : stats[key].fedBy}
           </Text>
         </View>
       ))}
@@ -195,14 +200,19 @@ function Stats({ creature }: { creature: Creature }) {
 }
 
 function Role({ creature }: { creature: Creature }) {
+  const t = useMessages(creatureMessages).detail;
+  const { roles, specialties } = gameVocabulary();
   return (
     <PixelFrame variant="panel" raised contentClassName="gap-3 p-4">
-      <Text variant="h4">{ROLE_LABELS[creature.role].name}</Text>
-      <Text>{ROLE_LABELS[creature.role].passive}</Text>
+      <Text variant="h4">{roles[creature.role].name}</Text>
+      <Text>{roles[creature.role].passive}</Text>
       <Text variant="muted">
         {creature.specialty
-          ? `Spécialité : ${SPECIALTY_LABELS[creature.specialty].name}, acquise par ${SPECIALTY_LABELS[creature.specialty].earnedBy}.`
-          : 'Pas encore de spécialité : elle vient de ce que vos sorties entraînent le plus.'}
+          ? t.specialty(
+              specialties[creature.specialty].name,
+              specialties[creature.specialty].earnedBy,
+            )
+          : t.noSpecialty}
       </Text>
     </PixelFrame>
   );
@@ -227,13 +237,15 @@ function BuyMissingEssences({
   const clientId = useRef(Crypto.randomUUID());
   const price = missing * RULES.foulees.essencePrice;
   const affordable = foulees >= price;
-  const label = `${missing} Essences ${ELEMENT_LABELS[type]}`;
+  const t = useMessages(creatureMessages).detail;
+  const common = useMessages(commonMessages);
+  const label = t.essences(missing, gameVocabulary().elements[type]);
 
   const confirm = () =>
-    Alert.alert(`Acheter ${label} ?`, `Pour ${formatNumber(price)} Foulées.`, [
-      { text: 'Annuler', style: 'cancel' },
+    Alert.alert(t.buyTitle(label), t.buyBody(formatNumber(price)), [
+      { text: common.cancel, style: 'cancel' },
       {
-        text: 'Acheter',
+        text: t.buy,
         onPress: () =>
           buy.mutate(
             { clientId: clientId.current, type, amount: missing },
@@ -250,12 +262,10 @@ function BuyMissingEssences({
     <View className="gap-2">
       {buy.isError ? <Banner tone="error" message={describeApiError(buy.error)} /> : null}
       <Button variant="secondary" disabled={!affordable} pending={buy.isPending} onPress={confirm}>
-        <Text>{`Acheter ${label} (${formatNumber(price)} Foulées)`}</Text>
+        <Text>{t.buyLabel(label, formatNumber(price))}</Text>
       </Button>
       {!affordable ? (
-        <Text variant="muted">
-          {`Il vous manque ${formatNumber(price - foulees)} Foulées : courses, duels et quêtes en rapportent.`}
-        </Text>
+        <Text variant="muted">{t.missingFoulees(formatNumber(price - foulees))}</Text>
       ) : null}
     </View>
   );
@@ -264,11 +274,13 @@ function BuyMissingEssences({
 function Evolution({ creature }: { creature: Creature }) {
   const evolve = useEvolveCreature(creature.id);
   const player = usePlayer();
+  const t = useMessages(creatureMessages).detail;
+  const elements = gameVocabulary().elements;
   const { evolution } = creature;
   if (!evolution.toSpeciesId || !evolution.condition) {
     return (
       <PixelFrame variant="inset" contentClassName="p-4">
-        <Text variant="muted">Stade final : cette créature n’évolue plus.</Text>
+        <Text variant="muted">{t.finalStage}</Text>
       </PixelFrame>
     );
   }
@@ -287,18 +299,18 @@ function Evolution({ creature }: { creature: Creature }) {
         {/* La forme suivante reste un mystère tant qu'elle n'est pas atteinte. */}
         <CreatureAvatar speciesId={evolution.toSpeciesId} size={64} silhouette />
       </View>
-      <Text variant="h4" className="text-center">{`Évolution : ${next}`}</Text>
+      <Text variant="h4" className="text-center">
+        {t.evolutionTo(next)}
+      </Text>
 
       <View className="gap-2">
         <Text variant="label" className={levelReached ? 'text-leaf' : 'text-paper'}>
-          {`Niveau ${evolution.level ?? '?'} ${levelReached ? 'atteint' : `(actuel : ${creature.level})`}`}
+          {levelReached
+            ? t.levelReached(String(evolution.level ?? '?'))
+            : t.levelCurrent(String(evolution.level ?? '?'), creature.level)}
         </Text>
-        <Text>{evolution.condition.description}</Text>
-        <ProgressBar
-          tone="reward"
-          value={evolution.progress ?? 0}
-          label="Progression de la condition d’évolution"
-        />
+        <Text>{runConditionText(evolution.condition)}</Text>
+        <ProgressBar tone="reward" value={evolution.progress ?? 0} label={t.conditionProgress} />
         {cost && !evolution.canEvolve && balance < cost.amount ? (
           <BuyMissingEssences
             type={cost.type}
@@ -307,14 +319,12 @@ function Evolution({ creature }: { creature: Creature }) {
           />
         ) : null}
         {cost && !canPay ? (
-          <Text variant="muted">
-            {`Autre voie : ${cost.amount} Essences ${ELEMENT_LABELS[cost.type]} (vous en avez ${balance}). Chaque km couru avec une créature ${ELEMENT_LABELS[cost.type]} active en rapporte une.`}
-          </Text>
+          <Text variant="muted">{t.otherWay(cost.amount, elements[cost.type], balance)}</Text>
         ) : null}
       </View>
 
       {evolve.isError ? <Banner tone="error" message={describeApiError(evolve.error)} /> : null}
-      {evolve.isSuccess ? <Banner tone="success" message={`${next} est né !`} /> : null}
+      {evolve.isSuccess ? <Banner tone="success" message={t.born(next)} /> : null}
 
       <Button
         variant="reward"
@@ -323,21 +333,19 @@ function Evolution({ creature }: { creature: Creature }) {
         pending={evolve.isPending && !evolve.variables.useEssences}
         onPress={() => evolve.mutate({ useEssences: false })}
       >
-        <Text>{evolution.canEvolve ? 'Faire évoluer' : 'Pas encore prête'}</Text>
+        <Text>{evolution.canEvolve ? t.evolve : t.notReady}</Text>
       </Button>
 
       {canPay && cost ? (
         <View className="gap-2">
-          <Text variant="muted">
-            {`Ou dépensez ${cost.amount} Essences ${ELEMENT_LABELS[cost.type]} à la place de la condition de course (vous en avez ${balance}).`}
-          </Text>
+          <Text variant="muted">{t.orSpend(cost.amount, elements[cost.type], balance)}</Text>
           <Button
             variant="secondary"
             disabled={balance < cost.amount}
             pending={evolve.isPending && evolve.variables.useEssences}
             onPress={() => evolve.mutate({ useEssences: true })}
           >
-            <Text>{`Évoluer pour ${cost.amount} Essences`}</Text>
+            <Text>{t.evolveFor(cost.amount)}</Text>
           </Button>
         </View>
       ) : null}
@@ -349,28 +357,25 @@ function Actions({ creature }: { creature: Creature }) {
   const activate = useActivateCreature(creature.id);
   const move = useMoveCreature(creature.id);
   const error = activate.error ?? move.error;
+  const t = useMessages(creatureMessages).detail;
 
   return (
     <View className="gap-3">
       {error ? <Banner tone="error" message={describeApiError(error)} /> : null}
       {creature.location === 'team' && !creature.isActive ? (
         <Button size="lg" pending={activate.isPending} onPress={() => activate.mutate(undefined)}>
-          <Text>Rendre active</Text>
+          <Text>{t.makeActive}</Text>
         </Button>
       ) : null}
       {creature.isActive ? (
-        <Text variant="muted">
-          {`La créature active reçoit toute l’XP de vos sorties ; le reste de l’équipe en partage ${Math.round(RULES.teamShareFactor * 100)} %.`}
-        </Text>
+        <Text variant="muted">{t.activeHint(Math.round(RULES.teamShareFactor * 100))}</Text>
       ) : (
         <Button
           variant="secondary"
           pending={move.isPending}
           onPress={() => move.mutate(creature.location === 'team' ? 'reserve' : 'team')}
         >
-          <Text>
-            {creature.location === 'team' ? 'Envoyer en réserve' : 'Rappeler dans l’équipe'}
-          </Text>
+          <Text>{creature.location === 'team' ? t.toReserve : t.toTeam}</Text>
         </Button>
       )}
     </View>

@@ -1,4 +1,4 @@
-import { ELEMENT_LABELS, ELEMENT_TYPES, type ElementType, RARITY_LABELS } from '@runmon/game-core';
+import { ELEMENT_TYPES, type ElementType } from '@runmon/game-core';
 import { type Href, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
@@ -8,11 +8,12 @@ import { PixelFrame } from '@/shared/components/pixel-frame';
 import { ProgressBar } from '@/shared/components/progress-bar';
 import { QueryState } from '@/shared/components/query-state';
 import { Text } from '@/shared/components/ui/text';
+import { gameVocabulary } from '@/shared/i18n/game';
+import { pick, useMessages } from '@/shared/i18n/messages';
 import { ELEMENT_STYLE } from '@/shared/lib/element-style';
 import { RARITY_STYLE } from '@/shared/lib/rarity-style';
 import { useColors } from '@/shared/lib/theme';
 import {
-  BESTIARY_FILTER_LABELS,
   BESTIARY_FILTERS,
   type BestiaryEntry,
   bestiaryCounts,
@@ -20,6 +21,7 @@ import {
   type BestiaryFilter,
 } from '../bestiary';
 import { useBestiary } from '../creatures-queries';
+import { creatureMessages } from '../i18n';
 import { FilterChip } from './filter-chip';
 
 const COLUMNS = 3;
@@ -30,13 +32,16 @@ export function speciesHref(speciesId: string): Href {
 
 function entryLabel(entry: BestiaryEntry): string {
   const { species, number, status } = entry;
-  if (status === 'unknown') return `${number}, espèce inconnue, ${ELEMENT_LABELS[species.type]}`;
+  const t = pick(creatureMessages).tile;
+  const vocabulary = gameVocabulary();
+  const type = vocabulary.elements[species.type];
+  if (status === 'unknown') return t.unknown(number, type);
   return [
     number,
     species.name,
-    ELEMENT_LABELS[species.type],
-    status === 'caught' ? RARITY_LABELS[species.rarity] : null,
-    status === 'caught' ? 'capturée' : 'vue',
+    type,
+    status === 'caught' ? vocabulary.rarities[species.rarity] : null,
+    status === 'caught' ? t.caught : t.seen,
   ]
     .filter(Boolean)
     .join(', ');
@@ -95,37 +100,36 @@ function Header({
   filter: BestiaryFilter;
   onFilter: (filter: BestiaryFilter) => void;
 }) {
+  const t = useMessages(creatureMessages);
+  const elements = gameVocabulary().elements;
   return (
     <View className="gap-4 pb-4">
       <PixelFrame variant="panel" raised contentClassName="gap-2 p-3">
         <View className="flex-row items-baseline justify-between">
-          <Text
-            variant="label"
-            className="text-paper"
-          >{`Vues ${counts.seen} / ${counts.total}`}</Text>
+          <Text variant="label" className="text-paper">
+            {t.seen(counts.seen, counts.total)}
+          </Text>
           <Text variant="label" className="text-gold-light">
-            {`Capturées ${counts.caught} / ${counts.total}`}
+            {t.caughtCount(counts.caught, counts.total)}
           </Text>
         </View>
         <ProgressBar
           tone="reward"
           value={counts.caught / counts.total}
-          label={`Bestiaire complété à ${Math.round((counts.caught / counts.total) * 100)} %`}
+          label={t.completion(Math.round((counts.caught / counts.total) * 100))}
         />
-        <Text variant="muted">
-          Chaque espèce vit quelque part : ouvrez une case pour savoir où courir pour la croiser.
-        </Text>
+        <Text variant="muted">{t.bestiaryHint}</Text>
       </PixelFrame>
 
       <View
         accessibilityRole="radiogroup"
-        accessibilityLabel="Espèces"
+        accessibilityLabel={t.species}
         className="flex-row flex-wrap gap-2"
       >
         {BESTIARY_FILTERS.map((item) => (
           <FilterChip
             key={item}
-            label={BESTIARY_FILTER_LABELS[item]}
+            label={t.bestiaryFilters[item]}
             selected={filter === item}
             onPress={() => onFilter(item)}
           />
@@ -133,16 +137,16 @@ function Header({
       </View>
       {/* Types : une rangée qui défile plutôt que 2 à 3 lignes de pastilles avant la grille. */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <View accessibilityRole="radiogroup" accessibilityLabel="Type" className="flex-row gap-2">
-          <FilterChip label="Tous les types" selected={type === null} onPress={() => onType(null)}>
+        <View accessibilityRole="radiogroup" accessibilityLabel={t.type} className="flex-row gap-2">
+          <FilterChip label={t.allTypes} selected={type === null} onPress={() => onType(null)}>
             <Text variant="small" className="text-paper">
-              Tous
+              {t.allShort}
             </Text>
           </FilterChip>
           {ELEMENT_TYPES.map((item) => (
             <FilterChip
               key={item}
-              label={ELEMENT_LABELS[item]}
+              label={elements[item]}
               selected={type === item}
               onPress={() => onType(type === item ? null : item)}
             >
@@ -164,6 +168,7 @@ export function BestiaryGrid() {
   const { data, error, isPending, refetch, isRefetching } = useBestiary();
   const [type, setType] = useState<ElementType | null>(null);
   const [filter, setFilter] = useState<BestiaryFilter>('all');
+  const t = useMessages(creatureMessages);
 
   if (!data) {
     return (
@@ -172,7 +177,7 @@ export function BestiaryGrid() {
           isPending={isPending}
           error={error}
           onRetry={() => void refetch()}
-          loadingLabel="Chargement du Bestiaire"
+          loadingLabel={t.loadingBestiary}
         />
       </View>
     );
@@ -209,9 +214,7 @@ export function BestiaryGrid() {
         <PixelFrame variant="inset" contentClassName="items-center gap-2 p-6">
           <GameIcon name="paw" size={48} />
           <Text className="text-muted-foreground text-center">
-            {filter === 'caught'
-              ? 'Aucune espèce capturée avec ces filtres.'
-              : 'Toutes les espèces de ces filtres sont capturées. Bravo !'}
+            {filter === 'caught' ? t.noneCaught : t.allCaught}
           </Text>
         </PixelFrame>
       }
