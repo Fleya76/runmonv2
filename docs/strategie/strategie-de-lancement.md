@@ -18,6 +18,7 @@ réécrite en silence.
 | **Sous-titre stores**     | « Jeu de créatures pour coureurs : cours, collectionne, combats. »                                                                                                                         |
 | **Ce qui nous distingue** | La progression récompense l'effort de course (allure, dénivelé, régularité) ; les combats sont équitables (niveau égalisé en ligue) ; les créatures et l'univers Pixel Art sont originaux. |
 | **Jouer sans courir**     | C'est un outil de **rétention** (jours de repos, blessure, pluie), pas un argument d'acquisition.                                                                                          |
+| **Objectif du fondateur** | **À définir** : revenu d'appoint, salaire à terme ou projet vitrine, avec le revenu mensuel visé à 18 mois. C'est la cible de la décision de fin de bêta.                                  |
 
 **Ce qu'on ne dit jamais** : « Pokémon » dans l'ASO, les publicités ou les noms de créatures.
 « Inspiré des jeux de créatures des années 2000 » suffit.
@@ -50,7 +51,7 @@ réécrite en silence.
 | **1. Pré-lancement**      | Décembre 2026 à janvier 2027        | Valider l'intérêt et recruter                  | 150 inscrits qualifiés à Rouen ; 1 000 inscrits au total, dont au moins 50 % de coureurs réguliers |
 | **2. Bêta fermée**        | Février à mars 2027                 | Vérifier que les joueurs restent               | Critères du § 5                                                                                    |
 | **3. Lancement initial**  | Avril 2027 (si la bêta est validée) | Premiers joueurs actifs                        | 1 000 joueurs mensuels à 3 mois, D30 ≥ 6 %                                                         |
-| **4. Croissance**         | À partir de l'été 2027              | Amplifier ce qui marche                        | Uniquement si les seuils de publicité payante du § 5 sont atteints                                 |
+| **4. Croissance**         | À partir de l'été 2027              | Amplifier ce qui marche, en organique          | Clubs ambassadeurs, parrainage, contenu ; pas de publicité à la performance (§ 5)                  |
 
 ### Recrutement de la bêta (Rouen)
 
@@ -58,12 +59,15 @@ réécrite en silence.
   run club, bande d'amis), plus des individus.
 - **Formulaire de liste d'attente** : pôle de course, sorties par semaine, jeux de créatures déjà
   joués, iPhone ou Android, seul ou en groupe. Avec une case de consentement RGPD.
-- **Répartition visée** : 60 % de runner-gamers, 20 % de coureurs réguliers, 20 % de collectionneurs.
+- **Répartition visée** : 60 % de runner-gamers, 20 % de coureurs réguliers, 20 % de collectionneurs ;
+  **au moins 60 % de testeurs de 25 à 40 ans**, l'âge de la cible principale.
 - **Volumes** : 150 inscrits qualifiés → 100 invitations → 60 à 70 installations → environ 40 actifs à J7.
-- **Canaux** : défi inter-écoles avec les bureaux des sports ; run clubs ; magasins de running (i-Run
-  Rouen, Foulées Rouen-Isneauville) ; boutiques de cartes (Konoba Cards, Le Warp, La Boutique du
-  Rétrogaming) ; r/rouen et groupes Facebook ; presse locale ; une campagne Meta de 150 à 300 € sur
-  15 km autour de Rouen, **pour mesurer le coût d'une inscription, pas pour acquérir**.
+- **Canaux**, par ordre de priorité : run clubs ; magasins de running (i-Run Rouen, Foulées
+  Rouen-Isneauville) ; boutiques de cartes (Konoba Cards, Le Warp, La Boutique du Rétrogaming) ;
+  r/rouen et groupes Facebook ; presse locale ; en complément, le défi inter-écoles avec les bureaux
+  des sports (public de 18 à 23 ans, utile pour la densité des territoires mais hors du cœur de
+  cible) ; une campagne Meta de 150 à 300 € sur 15 km autour de Rouen, **pour mesurer le coût d'une
+  inscription, pas pour acquérir**.
 - **Avantages des testeurs** : statut « Fondateur » permanent, créature cosmétique exclusive (aucun
   avantage de combat), vote sur un nom ou un design, sortie de lancement en vrai.
 
@@ -73,12 +77,17 @@ La liste détaillée des lieux et des canaux est dans l'[annexe Rouen de l'audit
 
 Ces seuils sont fixés **avant** d'avoir les données, pour ne pas les adapter après coup.
 
-| Décision                                          | Condition                                                                                                                                                                                                                   |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Ouvrir au public** (fin de bêta)                | D7 bêta ≥ 25 % ; D30 bêta ≥ 12 % ; au moins 40 % de « très déçu » au test de Sean Ellis chez les runner-gamers ; au moins 2 sorties par semaine chez les coureurs actifs ; moins de 2 % de distance perdue par le suivi GPS |
-| **Ne pas lancer, retravailler**                   | D30 bêta < 6 % **et** moins de 25 % de « très déçu »                                                                                                                                                                        |
-| **Activer la publicité payante**                  | Sur des cohortes hors bêta : D1 ≥ 35 %, D7 ≥ 15 %, D30 ≥ 6 % ; revenu cumulé par installation à J90 ≥ CPI mesuré ; un contenu organique qui a déjà dépassé 50 000 vues                                                      |
-| **Investir davantage** (art, communauté, anglais) | D30 ≥ 8 % stable sur trois cohortes et au moins 10 000 joueurs mensuels organiques                                                                                                                                          |
+| Décision                                          | Condition                                                                                                                                                                                                                                                                                           |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Ouvrir au public** (fin de bêta)                | **Critères principaux** : au moins 40 % de « très déçu » au test de Sean Ellis chez les runner-gamers, confirmé par les entretiens ; au moins 2 sorties par semaine chez les coureurs actifs ; moins de 2 % de distance perdue par le suivi GPS. **Indicateurs** : D7 bêta ≥ 25 % ; D30 bêta ≥ 12 % |
+| **Ne pas lancer, retravailler**                   | Moins de 25 % de « très déçu » **et** D30 bêta < 6 %                                                                                                                                                                                                                                                |
+| **Publicité payante**                             | **Non prévue.** Elle supposerait un revenu cumulé par installation à J90 proche du CPI (2 à 4 €) ; avec un ARPU d'environ 0,21 € par mois et un D30 de 6 %, une installation rapporte quelques centimes en 90 jours. La croissance se planifie en organique (§ 8)                                   |
+| **Investir davantage** (art, communauté, anglais) | D30 ≥ 8 % stable sur trois cohortes et au moins 10 000 joueurs mensuels organiques                                                                                                                                                                                                                  |
+
+**Pourquoi le D30 n'est qu'un indicateur** : avec environ 65 installations, un D30 de 12 % représente
+8 personnes, et sa marge d'erreur (environ 5 à 22 %) recouvre les seuils « ouvrir » et « ne pas
+lancer ». Les testeurs recrutés par groupes gonflent aussi la rétention. La décision repose donc sur
+le test de Sean Ellis, les entretiens et les sorties par semaine ; le D30 sert à confirmer.
 
 **Mesures suivies pendant la bêta** : D1, D7 et D30 ; sorties par joueur et par semaine ; part des
 sorties au tracé complet ; part des joueurs qui courent au moins une fois ; joueurs « sans course »
@@ -116,6 +125,9 @@ Ces règles s'appliquent au développement tant que ce document ne dit pas le co
 | Sauvegarde locale de la sortie en cours (si le système tue l'app)                                        | Fait dans le code (27/11/2026, ADR 0032) ; **à valider sur appareils**                    |
 | Disponibilité de la marque « RunMon » (INPI, EUIPO, stores)                                              | À vérifier                                                                                |
 | Réponse écrite de Strava sur l'affichage des territoires                                                 | À demander                                                                                |
+| Structure juridique pour vendre sur les stores (au minimum une micro-entreprise)                         | À faire                                                                                   |
+| Statut de professionnel exigé par le DSA sur l'App Store (adresse et contact publics)                    | À faire                                                                                   |
+| Statut RGPD des données Apple Santé et Health Connect (données de santé ou non)                          | À vérifier                                                                                |
 
 **Contraintes des stores** : sur Google Play, un compte développeur personnel récent doit faire un
 test fermé avec au moins 12 testeurs pendant 14 jours avant la production (seuil à revérifier). Sur
@@ -133,6 +145,10 @@ arrière-plan par l'enregistrement des sorties.
 
 Pas de publicité dans l'app.
 
+La fausse porte « RunMon+ » ne mesure que des clics. Pour estimer la disposition à payer, les
+entretiens de la bêta posent aussi des questions de prix (trop cher, cher mais acceptable, bon
+marché, trop bon marché pour être sérieux).
+
 ## 8. Acquisition et communauté
 
 - **Organique d'abord** : TikTok et Reels (3 à 5 vidéos par semaine : sortie → créature qui évolue,
@@ -140,7 +156,7 @@ Pas de publicité dans l'app.
   créature présentée chaque semaine.
 - **Ambassadeurs** : un par club ou école, avec un code de parrainage, une créature de club et une
   mise en avant dans le jeu.
-- **Publicité payante** : interdite tant que les seuils du § 5 ne sont pas atteints.
+- **Publicité payante** : non prévue (§ 5). Seule exception : la campagne de mesure de la bêta.
 - **Budget des 90 premiers jours** : environ 1 500 €, plafonné (landing page, tests de message,
   goodies, sortie de lancement, micro-créateurs).
 - **Temps** : environ 50 % du temps du fondateur va à la distribution (contenu, communauté, clubs).
@@ -158,10 +174,14 @@ Pas de publicité dans l'app.
 
 ## Journal des décisions
 
-| Date       | Décision                                                                       | Raison                                                                                                                                                                           |
-| ---------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 18/11/2026 | Positionnement « jeu de créatures des coureurs », cible runner-gamer           | Niche peu servie, cohérente avec le code ; le public « tout le monde » est le plus cher et le plus disputé ([audit § 4](audit-marketing-2026-11.md#4-positionnement-recommandé)) |
-| 18/11/2026 | Ville pilote : Rouen, trois pôles                                              | Présence du fondateur, plus de 50 000 étudiants, taille compatible avec la densité nécessaire aux territoires                                                                    |
-| 18/11/2026 | Gel des nouveaux systèmes jusqu'à la fin de la bêta                            | 16 modules livrés, aucune mesure de rétention                                                                                                                                    |
-| 18/11/2026 | Monétisation cosmétique et abonnement, jamais de puissance payante             | Promesse d'équité des combats ; public adulte et sportif méfiant envers le pay-to-win                                                                                            |
-| 18/11/2026 | Suivi GPS en arrière-plan avec la seule autorisation « pendant l'utilisation » | Défaut bloquant identifié par l'audit ; évite la déclaration de localisation en arrière-plan sur Google Play ([exploitation](../operations.md))                                  |
+| Date       | Décision                                                                            | Raison                                                                                                                                                                           |
+| ---------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 18/11/2026 | Positionnement « jeu de créatures des coureurs », cible runner-gamer                | Niche peu servie, cohérente avec le code ; le public « tout le monde » est le plus cher et le plus disputé ([audit § 4](audit-marketing-2026-11.md#4-positionnement-recommandé)) |
+| 18/11/2026 | Ville pilote : Rouen, trois pôles                                                   | Présence du fondateur, plus de 50 000 étudiants, taille compatible avec la densité nécessaire aux territoires                                                                    |
+| 18/11/2026 | Gel des nouveaux systèmes jusqu'à la fin de la bêta                                 | 16 modules livrés, aucune mesure de rétention                                                                                                                                    |
+| 18/11/2026 | Monétisation cosmétique et abonnement, jamais de puissance payante                  | Promesse d'équité des combats ; public adulte et sportif méfiant envers le pay-to-win                                                                                            |
+| 18/11/2026 | Suivi GPS en arrière-plan avec la seule autorisation « pendant l'utilisation »      | Défaut bloquant identifié par l'audit ; évite la déclaration de localisation en arrière-plan sur Google Play ([exploitation](../operations.md))                                  |
+| 04/12/2026 | Fin de bêta décidée sur le test de Sean Ellis et les entretiens ; D30 en indicateur | Environ 65 installations : la marge d'erreur du D30 recouvre les seuils « ouvrir » et « ne pas lancer »                                                                          |
+| 04/12/2026 | Pas de publicité payante prévue ; croissance organique uniquement                   | Le revenu par installation à J90 (quelques centimes) reste très loin du CPI (2 à 4 €) avec les hypothèses du § 7                                                                 |
+| 04/12/2026 | Recrutement de la bêta recentré sur les 25 à 40 ans                                 | Les campus touchent les 18 à 23 ans, hors de la cible principale                                                                                                                 |
+| 04/12/2026 | Objectif du fondateur et volet juridique ajoutés                                    | La décision de fin de bêta a besoin d'une cible ; vendre sur les stores exige une structure et le statut DSA                                                                     |
