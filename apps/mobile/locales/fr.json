@@ -1,0 +1,8 @@
+{
+  "ios": {
+    "NSLocationWhenInUseUsageDescription": "RunMon utilise votre position pendant une sortie, y compris écran verrouillé, pour mesurer la distance parcourue et faire progresser vos créatures.",
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "RunMon utilise votre position pendant une sortie, y compris écran verrouillé, pour mesurer la distance parcourue et faire progresser vos créatures.",
+    "NSLocationAlwaysUsageDescription": "RunMon utilise votre position pendant une sortie, y compris écran verrouillé, pour mesurer la distance parcourue et faire progresser vos créatures.",
+    "NSHealthShareUsageDescription": "RunMon lit vos entraînements et leur parcours, uniquement quand vous choisissez d’en importer un, pour faire progresser vos créatures."
+  }
+}

@@ -6,6 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GameIcon } from '@/shared/components/game-icon';
 import { PixelOutline } from '@/shared/components/pixel-frame';
 import { Text } from '@/shared/components/ui/text';
+import { useMessages } from '@/shared/i18n/messages';
+import { navigationMessages } from '@/shared/i18n/navigation';
 import type { PixelIconName } from '@/shared/lib/pixel-art';
 import { cn } from '@/shared/lib/utils';
 
@@ -32,6 +34,7 @@ export function GameTabBar({
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const half = Math.ceil(tabs.length / 2);
+  const t = useMessages(navigationMessages);
 
   const renderTab = (tab: GameTab) => {
     const index = state.routes.findIndex((route) => route.name === tab.name);
@@ -107,7 +110,7 @@ export function GameTabBar({
                 adjustsFontSizeToFit
                 minimumFontScale={0.8}
               >
-                Courir
+                {t.run}
               </Text>
             </View>
           </View>

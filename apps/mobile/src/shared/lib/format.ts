@@ -1,16 +1,51 @@
-/** Formats d'affichage (français). Fonctions pures, testées sans React Native. */
+/** Formats d'affichage dans la langue courante. Fonctions pures, testées sans React Native. */
+import { getLocale, type Locale, LOCALE_TAGS } from '../i18n/locale';
+import { defineMessages, pick } from '../i18n/messages';
 
-const km = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const integer = new Intl.NumberFormat('fr-FR');
+const messages = defineMessages({
+  fr: { lessThanAMinute: 'moins d’une minute' },
+  en: { lessThanAMinute: 'under a minute' },
+  es: { lessThanAMinute: 'menos de un minuto' },
+});
 
-/** 5 023 m → « 5,02 km » ; sous 1 km → « 850 m ». */
+interface Formatters {
+  km: Intl.NumberFormat;
+  integer: Intl.NumberFormat;
+  dateTime: Intl.DateTimeFormat;
+}
+
+const cache = new Map<Locale, Formatters>();
+
+/** Les formats `Intl` coûtent cher à créer : un jeu par langue, créé au premier usage. */
+function formatters(): Formatters {
+  const locale = getLocale();
+  let entry = cache.get(locale);
+  if (!entry) {
+    const tag = LOCALE_TAGS[locale];
+    entry = {
+      km: new Intl.NumberFormat(tag, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      integer: new Intl.NumberFormat(tag),
+      dateTime: new Intl.DateTimeFormat(tag, {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    };
+    cache.set(locale, entry);
+  }
+  return entry;
+}
+
+/** 5 023 m → « 5,02 km » (« 5.02 km » en anglais) ; sous 1 km → « 850 m ». */
 export function formatDistance(meters: number): string {
   if (meters < 1000) return `${Math.round(meters)} m`;
-  return `${km.format(meters / 1000)} km`;
+  return `${formatters().km.format(meters / 1000)} km`;
 }
 
 export function formatNumber(value: number): string {
-  return integer.format(value);
+  return formatters().integer.format(value);
 }
 
 /** 1 930 s → « 32:10 » ; au-delà d'une heure → « 1:02:03 ». */
@@ -31,22 +66,14 @@ export function formatPace(durationS: number, distanceM: number): string {
   return `${minutes}:${String(secondsPerKm % 60).padStart(2, '0')} /km`;
 }
 
-const dateFormat = new Intl.DateTimeFormat('fr-FR', {
-  weekday: 'short',
-  day: 'numeric',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-});
-
 /** Temps restant avant une échéance, arrondi : « 5 h », « 40 min », « moins d’une minute ». */
 export function formatTimeLeft(untilIso: string, now = Date.now()): string {
   const minutes = Math.floor((Date.parse(untilIso) - now) / 60_000);
-  if (minutes < 1) return 'moins d’une minute';
+  if (minutes < 1) return pick(messages).lessThanAMinute;
   if (minutes < 60) return `${minutes} min`;
   return `${Math.floor(minutes / 60)} h`;
 }
 
 export function formatDateTime(iso: string): string {
-  return dateFormat.format(new Date(iso));
+  return formatters().dateTime.format(new Date(iso));
 }

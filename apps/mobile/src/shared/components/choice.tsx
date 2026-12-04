@@ -1,6 +1,8 @@
 import { Pressable, View } from 'react-native';
 import { PixelFrame } from '@/shared/components/pixel-frame';
 import { Text } from '@/shared/components/ui/text';
+import { commonMessages } from '@/shared/i18n/common';
+import { useMessages } from '@/shared/i18n/messages';
 import { cn } from '@/shared/lib/utils';
 
 /**
@@ -23,6 +25,7 @@ export function Choice({
   role?: 'radio' | 'checkbox' | 'switch';
   disabled?: boolean;
 }) {
+  const t = useMessages(commonMessages);
   return (
     <Pressable
       accessibilityRole={role}
@@ -43,7 +46,7 @@ export function Choice({
         </View>
         {role === 'switch' ? (
           <Text variant="micro" className={selected ? 'text-ember-light' : undefined}>
-            {selected ? 'Oui' : 'Non'}
+            {selected ? t.on : t.off}
           </Text>
         ) : null}
       </PixelFrame>

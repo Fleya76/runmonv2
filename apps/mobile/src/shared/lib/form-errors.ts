@@ -1,13 +1,24 @@
 import { ApiError } from '@runmon/api-client';
+import { apiErrorMessage } from '../i18n/api-errors';
+import { commonMessages } from '../i18n/common';
+import { getLocale } from '../i18n/locale';
+import { pick } from '../i18n/messages';
 import type { FieldValues, Path, UseFormSetError } from 'react-hook-form';
 
-/** Message générique selon la catégorie d'erreur, jamais selon le texte du serveur. */
+/**
+ * Message d'une erreur d'API, jamais d'après le texte du serveur sauf en français :
+ * le serveur écrit déjà en français, avec les chiffres utiles. Ailleurs, le code
+ * de l'erreur choisit le message traduit.
+ */
 export function describeApiError(error: unknown): string {
-  if (!(error instanceof ApiError)) return 'Une erreur inattendue est survenue.';
-  if (error.isNetworkError) return 'Pas de connexion au serveur. Vérifiez votre réseau.';
-  if (error.status === 429) return 'Trop de tentatives. Réessayez dans une minute.';
-  if (error.status >= 500) return 'Le service rencontre un problème. Réessayez plus tard.';
-  return error.message;
+  const t = pick(commonMessages).errors;
+  if (!(error instanceof ApiError)) return t.unexpected;
+  if (error.isNetworkError) return t.network;
+  if (error.status === 429) return t.rateLimited;
+  if (error.status >= 500) return t.server;
+  const locale = getLocale();
+  if (locale === 'fr') return error.message;
+  return apiErrorMessage(error.code, locale) ?? t.refused;
 }
 
 /** Erreurs de validation sur les champs, sinon un message global (`root`). */

@@ -1,0 +1,8 @@
+{
+  "ios": {
+    "NSLocationWhenInUseUsageDescription": "RunMon usa tu ubicación durante una salida, incluso con la pantalla bloqueada, para medir la distancia recorrida y hacer progresar a tus criaturas.",
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "RunMon usa tu ubicación durante una salida, incluso con la pantalla bloqueada, para medir la distancia recorrida y hacer progresar a tus criaturas.",
+    "NSLocationAlwaysUsageDescription": "RunMon usa tu ubicación durante una salida, incluso con la pantalla bloqueada, para medir la distancia recorrida y hacer progresar a tus criaturas.",
+    "NSHealthShareUsageDescription": "RunMon lee tus entrenamientos y sus recorridos, solo cuando eliges importar uno, para hacer progresar a tus criaturas."
+  }
+}

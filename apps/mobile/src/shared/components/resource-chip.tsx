@@ -1,6 +1,8 @@
 import { Pressable, View } from 'react-native';
 import { GameIcon } from '@/shared/components/game-icon';
 import { Text } from '@/shared/components/ui/text';
+import { commonMessages } from '@/shared/i18n/common';
+import { useMessages } from '@/shared/i18n/messages';
 import type { PixelIconName } from '@/shared/lib/pixel-art';
 
 /**
@@ -19,6 +21,7 @@ export function ResourceChip({
   label: string;
   onPress?: () => void;
 }) {
+  const t = useMessages(commonMessages);
   const content = (
     <>
       <GameIcon name={icon} size={24} />
@@ -40,7 +43,7 @@ export function ResourceChip({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityHint="Explique à quoi sert cette ressource"
+      accessibilityHint={t.resourceHint}
       onPress={onPress}
       // 36 dp de haut + 4 dp de chaque côté : zone tactile de 44 dp sans grossir la pastille.
       hitSlop={4}

@@ -8,6 +8,8 @@ import { AuthProvider, useAuth } from '@/features/auth';
 import { registerRunLocationTask } from '@/features/run';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
+import { useRestoredLocale } from '@/shared/i18n/locale-preference';
+import { defineMessages, useLocale, useMessages } from '@/shared/i18n/messages';
 import { useGameFonts } from '@/shared/lib/fonts';
 import { queryClient } from '@/shared/lib/query-client';
 import { ThemeProvider, useColors } from '@/shared/lib/theme';
@@ -17,17 +19,47 @@ import { useUpgradeRequired } from '@/shared/lib/upgrade-required';
 // de sortie à l'application en arrière-plan.
 registerRunLocationTask();
 
+const messages = defineMessages({
+  fr: {
+    upgradeTitle: 'Mise à jour nécessaire',
+    upgradeBody:
+      'Cette version de l’application n’est plus prise en charge. Installez la dernière version depuis le store pour continuer.',
+    loading: 'Chargement',
+    unreachable: 'Impossible de joindre le serveur.',
+    retry: 'Réessayer',
+  },
+  en: {
+    upgradeTitle: 'Update required',
+    upgradeBody:
+      'This version of the app is no longer supported. Install the latest version from the store to continue.',
+    loading: 'Loading',
+    unreachable: 'Can’t reach the server.',
+    retry: 'Try again',
+  },
+  es: {
+    upgradeTitle: 'Actualización necesaria',
+    upgradeBody:
+      'Esta versión de la aplicación ya no es compatible. Instala la última versión desde la tienda para continuar.',
+    loading: 'Cargando',
+    unreachable: 'No se puede conectar con el servidor.',
+    retry: 'Reintentar',
+  },
+});
+
 export default function RootLayout() {
   const fontsReady = useGameFonts();
+  const localeReady = useRestoredLocale();
+  const locale = useLocale();
   // Quelques millisecondes au démarrage : le fond du thème reste affiché.
-  if (!fontsReady) return <View className="bg-night-900 flex-1" />;
+  if (!fontsReady || !localeReady) return <View className="bg-night-900 flex-1" />;
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <ThemeProvider>
             <StatusBar style="light" />
-            <RootNavigator />
+            {/* Changer de langue remonte les écrans : aucun texte mémorisé ne reste dans l'ancienne. */}
+            <RootNavigator key={locale} />
           </ThemeProvider>
         </AuthProvider>
       </QueryClientProvider>
@@ -39,15 +71,13 @@ function RootNavigator() {
   const { state, retry } = useAuth();
   const colors = useColors();
   const upgradeRequired = useUpgradeRequired();
+  const t = useMessages(messages);
 
   if (upgradeRequired) {
     return (
       <View className="bg-background flex-1 items-center justify-center gap-4 p-6">
-        <Text variant="h1">Mise à jour nécessaire</Text>
-        <Text className="text-muted-foreground text-center">
-          Cette version de l’application n’est plus prise en charge. Installez la dernière version
-          depuis le store pour continuer.
-        </Text>
+        <Text variant="h1">{t.upgradeTitle}</Text>
+        <Text className="text-muted-foreground text-center">{t.upgradeBody}</Text>
       </View>
     );
   }
@@ -55,7 +85,7 @@ function RootNavigator() {
   if (state.status === 'restoring') {
     return (
       <View className="bg-background flex-1 items-center justify-center gap-4 p-6">
-        <ActivityIndicator accessibilityLabel="Chargement" color={colors.primary} />
+        <ActivityIndicator accessibilityLabel={t.loading} color={colors.primary} />
       </View>
     );
   }
@@ -63,9 +93,9 @@ function RootNavigator() {
   if (state.status === 'unreachable') {
     return (
       <View className="bg-background flex-1 items-center justify-center gap-4 p-6">
-        <Text>Impossible de joindre le serveur.</Text>
+        <Text>{t.unreachable}</Text>
         <Button onPress={retry}>
-          <Text>Réessayer</Text>
+          <Text>{t.retry}</Text>
         </Button>
       </View>
     );

@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { formatDistance, formatDuration, formatPace, formatTimeLeft } from './format';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setLocale } from '../i18n/locale';
+import { formatDistance, formatDuration, formatNumber, formatPace, formatTimeLeft } from './format';
 
 // Intl insère des espaces insécables : on les normalise pour comparer.
 const plain = (value: string) => value.replace(/\s/g, ' ');
@@ -37,5 +38,20 @@ describe('formatTimeLeft', () => {
     expect(formatTimeLeft('2026-11-14T11:30:00Z', now)).toBe('23 h');
     expect(formatTimeLeft('2026-11-13T12:40:00Z', now)).toBe('40 min');
     expect(formatTimeLeft('2026-11-13T12:00:30Z', now)).toBe('moins d’une minute');
+  });
+});
+
+describe('formats selon la langue', () => {
+  afterEach(() => setLocale('fr'));
+
+  it('suit la langue courante pour les décimales et les textes', () => {
+    setLocale('en');
+    expect(formatDistance(5_023)).toBe('5.02 km');
+    expect(formatNumber(12_500)).toBe('12,500');
+    expect(formatTimeLeft('2026-11-13T12:00:30Z', Date.parse('2026-11-13T12:00:00Z'))).toBe(
+      'under a minute',
+    );
+    setLocale('es');
+    expect(plain(formatDistance(5_023))).toBe('5,02 km');
   });
 });

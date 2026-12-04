@@ -1,0 +1,8 @@
+{
+  "ios": {
+    "NSLocationWhenInUseUsageDescription": "RunMon uses your location during a run, even with the screen locked, to measure the distance covered and level up your creatures.",
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "RunMon uses your location during a run, even with the screen locked, to measure the distance covered and level up your creatures.",
+    "NSLocationAlwaysUsageDescription": "RunMon uses your location during a run, even with the screen locked, to measure the distance covered and level up your creatures.",
+    "NSHealthShareUsageDescription": "RunMon reads your workouts and their routes, only when you choose to import one, to level up your creatures."
+  }
+}
