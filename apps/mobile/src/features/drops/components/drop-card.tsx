@@ -12,28 +12,19 @@ import { TypeBadge } from '@/shared/components/type-badge';
 import { RARITY_STYLE } from '@/shared/lib/rarity-style';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
+import { commonMessages } from '@/shared/i18n/common';
+import { pick, useMessages } from '@/shared/i18n/messages';
+import { animalName } from '@/shared/i18n/species-texts';
 import { describeApiError } from '@/shared/lib/form-errors';
 import { useClaimDrop, useStartBattle } from '../drops-queries';
-
-const ERRORS: Partial<Record<string, string>> = {
-  CREATURE_TEAM_FULL: 'Votre équipe est complète : gardez-la en réserve ou libérez une place.',
-  CREATURE_RESERVE_FULL: 'Votre réserve est pleine.',
-  DROP_ALREADY_RESOLVED: 'Cette rencontre est déjà résolue.',
-  DROP_NOT_CAPTURED: 'Capturez d’abord cette créature en l’affrontant.',
-  BATTLE_NO_ACTIVE_CREATURE: 'Choisissez une créature active pour combattre.',
-};
+import { dropMessages } from '../i18n';
 
 function errorMessage(error: unknown): string | null {
   if (!error) return null;
-  if (error instanceof ApiError) return ERRORS[error.code] ?? describeApiError(error);
+  const errors: Partial<Record<string, string>> = pick(dropMessages).errors;
+  if (error instanceof ApiError) return errors[error.code] ?? describeApiError(error);
   return describeApiError(error);
 }
-
-const CLOSED_MESSAGES = {
-  kept: 'a rejoint vos créatures.',
-  released: 'a été relâché.',
-  fled: 's’est enfui.',
-} as const;
 
 const REVEAL_DELAY_MS = 700;
 /** Rencontres déjà révélées : la silhouette ne se rejoue pas à chaque retour sur l'écran. */
@@ -76,11 +67,11 @@ export function DropCard({
   const start = useStartBattle(drop.id);
   const { name, typeLabel, rarityLabel, species } = speciesInfo(drop.speciesId);
   const hidden = useEncounterReveal(drop.id, reveal && drop.status === 'pending');
+  const t = useMessages(dropMessages);
+  const common = useMessages(commonMessages);
 
   if (drop.status === 'kept' || drop.status === 'released' || drop.status === 'fled') {
-    return (
-      <Text className="text-muted-foreground">{`${name} ${CLOSED_MESSAGES[drop.status]}`}</Text>
-    );
+    return <Text className="text-muted-foreground">{t.closed[drop.status](name)}</Text>;
   }
 
   const captured = drop.status === 'captured';
@@ -94,9 +85,9 @@ export function DropCard({
     });
 
   const confirmRelease = () =>
-    Alert.alert(`Relâcher ${name} ?`, 'Vous ne pourrez plus le récupérer.', [
-      { text: 'Annuler', style: 'cancel' },
-      { text: 'Relâcher', style: 'destructive', onPress: () => claim.mutate('release') },
+    Alert.alert(t.releaseTitle(name), t.releaseBody, [
+      { text: common.cancel, style: 'cancel' },
+      { text: t.release, style: 'destructive', onPress: () => claim.mutate('release') },
     ]);
 
   return (
@@ -106,15 +97,13 @@ export function DropCard({
       raised
       // Pendant la silhouette, le lecteur d'écran ne dévoile pas la créature avant l'image.
       accessibilityLabel={
-        hidden
-          ? 'Rencontre : une créature sauvage, encore inconnue'
-          : `Rencontre : ${name}${typeLabel ? `, ${typeLabel}` : ''}${rarityLabel ? `, ${rarityLabel}` : ''}`
+        hidden ? t.hiddenLabel : t.label([name, typeLabel, rarityLabel].filter(Boolean).join(', '))
       }
       contentClassName="gap-4 p-4"
     >
       {/* Une phrase, pas une micro-étiquette (DA § 2.3 : micro = deux mots au plus). */}
       <Text variant="label" className="text-gold">
-        {captured ? 'Capturé ! Où le placer ?' : 'Une créature sauvage vous a suivi !'}
+        {captured ? t.captured : t.followed}
       </Text>
       <View className="flex-row items-center gap-3">
         {hidden ? (
@@ -127,7 +116,7 @@ export function DropCard({
         <View className="flex-1 gap-2">
           <Text
             variant="h3"
-            accessibilityLabel={hidden ? 'Créature inconnue' : undefined}
+            accessibilityLabel={hidden ? t.unknown : undefined}
             // La révélation est annoncée : le nom remplace « ??? ».
             accessibilityLiveRegion={reveal ? 'polite' : undefined}
           >
@@ -144,7 +133,7 @@ export function DropCard({
               <Pill label={rarityLabel} tone={RARITY_STYLE[species.rarity].tone} />
             ) : null}
           </View>
-          {species && !hidden ? <Text variant="muted">{species.animal}</Text> : null}
+          {species && !hidden ? <Text variant="muted">{animalName(species.animal)}</Text> : null}
         </View>
       </View>
       {reason && !hidden ? (
@@ -161,7 +150,7 @@ export function DropCard({
               disabled={busy}
               onPress={() => claim.mutate('team')}
             >
-              <Text>Ajouter à l’équipe</Text>
+              <Text>{t.addToTeam}</Text>
             </Button>
             <Button
               variant="secondary"
@@ -169,22 +158,19 @@ export function DropCard({
               disabled={busy}
               onPress={() => claim.mutate('reserve')}
             >
-              <Text>Garder en réserve</Text>
+              <Text>{t.keepInReserve}</Text>
             </Button>
           </>
         ) : (
           <>
-            <Text variant="muted">
-              Affaiblissez-la avec votre créature active pour la capturer : plus elle est fatiguée,
-              plus la capture a de chances de réussir.
-            </Text>
+            <Text variant="muted">{t.captureHint}</Text>
             <Button size="lg" pending={start.isPending} disabled={busy} onPress={fight}>
-              <Text>{drop.battleId ? 'Reprendre le combat' : 'Affronter'}</Text>
+              <Text>{drop.battleId ? t.resume : t.fight}</Text>
             </Button>
           </>
         )}
         <Button variant="ghost" disabled={busy} onPress={confirmRelease}>
-          <Text>Relâcher</Text>
+          <Text>{t.release}</Text>
         </Button>
       </View>
     </PixelFrame>

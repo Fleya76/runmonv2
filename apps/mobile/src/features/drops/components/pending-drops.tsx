@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
+import { useMessages } from '@/shared/i18n/messages';
 import { byRarity, VISIBLE_DROPS } from '../backlog';
 import { usePendingDrops } from '../drops-queries';
+import { dropMessages } from '../i18n';
 import { DropCard } from './drop-card';
 
 /**
@@ -13,6 +15,7 @@ import { DropCard } from './drop-card';
 export function PendingDrops() {
   const { data } = usePendingDrops();
   const [all, setAll] = useState(false);
+  const t = useMessages(dropMessages);
   if (!data || data.length === 0) return null;
   const sorted = byRarity(data);
   const shown = all ? sorted : sorted.slice(0, VISIBLE_DROPS);
@@ -20,17 +23,15 @@ export function PendingDrops() {
   return (
     <View className="gap-3">
       <Text variant="h4" role="heading">
-        {data.length > 1 ? `${data.length} rencontres en attente` : 'Rencontre en attente'}
+        {t.pending(data.length)}
       </Text>
-      {data.length > VISIBLE_DROPS ? (
-        <Text variant="muted">Elles vous attendent : rien ne presse, la plus rare d’abord.</Text>
-      ) : null}
+      {data.length > VISIBLE_DROPS ? <Text variant="muted">{t.noRush}</Text> : null}
       {shown.map((drop) => (
         <DropCard key={drop.id} drop={drop} />
       ))}
       {hidden > 0 || all ? (
         <Button variant="link" onPress={() => setAll((open) => !open)}>
-          <Text>{all ? 'Replier' : hidden > 1 ? `Voir les ${hidden} autres` : 'Voir l’autre'}</Text>
+          <Text>{all ? t.fold : t.showOthers(hidden)}</Text>
         </Button>
       ) : null}
     </View>

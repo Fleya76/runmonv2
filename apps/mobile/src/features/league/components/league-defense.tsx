@@ -1,5 +1,5 @@
 import type { AiProfileDto, LeagueProfile } from '@runmon/contracts';
-import { AI_PROFILE_LABELS, AI_PROFILES, RULES } from '@runmon/game-core';
+import { AI_PROFILES, RULES } from '@runmon/game-core';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { CreatureAvatar, speciesInfo, useCreatures } from '@/features/creatures';
@@ -9,7 +9,11 @@ import { PixelFrame } from '@/shared/components/pixel-frame';
 import { QueryState } from '@/shared/components/query-state';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
+import { commonMessages } from '@/shared/i18n/common';
+import { gameVocabulary } from '@/shared/i18n/game';
+import { useMessages } from '@/shared/i18n/messages';
 import { describeApiError } from '@/shared/lib/form-errors';
+import { leagueMessages } from '../i18n';
 import { useLeagueProfile, useUpdateLeagueDefense } from '../league-queries';
 import { toggleDefender } from '../league-text';
 
@@ -28,6 +32,9 @@ function DefenseEditor({
   const update = useUpdateLeagueDefense();
   const [selected, setSelected] = useState<string[]>(profile.defense.creatureIds);
   const [aiProfile, setAiProfile] = useState<AiProfileDto>(profile.defense.aiProfile);
+  const t = useMessages(leagueMessages);
+  const common = useMessages(commonMessages);
+  const { aiProfiles } = gameVocabulary();
 
   // Sans la liste des créatures, rien à cocher : on attend, ou on propose de réessayer.
   if (!creatures.data) {
@@ -36,15 +43,15 @@ function DefenseEditor({
         isPending={creatures.isPending}
         error={creatures.error}
         onRetry={() => void creatures.refetch()}
-        loadingLabel="Chargement de vos créatures"
+        loadingLabel={t.loadingCreatures}
       />
     );
   }
 
   return (
     <View className="gap-4">
-      <View accessibilityRole="list" accessibilityLabel="Créatures de défense" className="gap-2">
-        <Text variant="label">{`Créatures (${selected.length} / ${MAX})`}</Text>
+      <View accessibilityRole="list" accessibilityLabel={t.defenseCreatures} className="gap-2">
+        <Text variant="label">{t.creatures(selected.length, MAX)}</Text>
         {creatures.data.map((creature) => {
           const checked = selected.includes(creature.id);
           return (
@@ -60,13 +67,13 @@ function DefenseEditor({
           );
         })}
       </View>
-      <View accessibilityRole="radiogroup" accessibilityLabel="Stratégie" className="gap-2">
-        <Text variant="label">Stratégie de l’IA</Text>
+      <View accessibilityRole="radiogroup" accessibilityLabel={t.strategy} className="gap-2">
+        <Text variant="label">{t.aiStrategy}</Text>
         {AI_PROFILES.map((option) => (
           <Choice
             key={option}
-            label={AI_PROFILE_LABELS[option].name}
-            detail={AI_PROFILE_LABELS[option].description}
+            label={aiProfiles[option].name}
+            detail={aiProfiles[option].description}
             selected={aiProfile === option}
             onPress={() => setAiProfile(option)}
           />
@@ -78,10 +85,10 @@ function DefenseEditor({
         pending={update.isPending}
         onPress={() => update.mutate({ creatureIds: selected, aiProfile }, { onSuccess: onSaved })}
       >
-        <Text>Enregistrer</Text>
+        <Text>{common.save}</Text>
       </Button>
       <Button variant="ghost" disabled={update.isPending} onPress={onCancel}>
-        <Text>Annuler</Text>
+        <Text>{common.cancel}</Text>
       </Button>
     </View>
   );
@@ -93,6 +100,7 @@ export function LeagueDefense() {
   const creatures = useCreatures();
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
+  const t = useMessages(leagueMessages);
   if (!profile) return null;
 
   const defenders = profile.defense.creatureIds.flatMap((id) => {
@@ -103,7 +111,7 @@ export function LeagueDefense() {
 
   return (
     <PixelFrame variant="panel" raised contentClassName="gap-3 p-4">
-      <Text variant="h4">Équipe de défense</Text>
+      <Text variant="h4">{t.defenseTeam}</Text>
       {defenders.length > 0 ? (
         <View className="flex-row gap-2" importantForAccessibility="no-hide-descendants">
           {defenders.map((creature) => (
@@ -115,11 +123,11 @@ export function LeagueDefense() {
       {creatures.data || profile.defense.creatureIds.length === 0 ? (
         <Text variant="muted">
           {names.length > 0
-            ? `${names.join(', ')} · ${AI_PROFILE_LABELS[profile.defense.aiProfile].name}`
-            : 'Par défaut : les premières créatures de votre équipe.'}
+            ? `${names.join(', ')} · ${gameVocabulary().aiProfiles[profile.defense.aiProfile].name}`
+            : t.defaultDefense}
         </Text>
       ) : null}
-      {saved && !editing ? <Banner tone="success" message="Défense enregistrée." /> : null}
+      {saved && !editing ? <Banner tone="success" message={t.saved} /> : null}
       {editing ? (
         <DefenseEditor
           profile={profile}
@@ -137,7 +145,7 @@ export function LeagueDefense() {
             setEditing(true);
           }}
         >
-          <Text>Modifier la défense</Text>
+          <Text>{t.edit}</Text>
         </Button>
       )}
     </PixelFrame>

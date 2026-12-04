@@ -7,9 +7,11 @@ import { PixelFrame } from '@/shared/components/pixel-frame';
 import { QueryState } from '@/shared/components/query-state';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
+import { useMessages } from '@/shared/i18n/messages';
 import { describeApiError } from '@/shared/lib/form-errors';
 import { useCrewInvite, useJoinCrew } from '../crew-queries';
 import { crewSizeText } from '../crew-text';
+import { crewMessages } from '../i18n';
 import { SearchCrewByName } from './search-crew-by-name';
 
 /**
@@ -18,10 +20,11 @@ import { SearchCrewByName } from './search-crew-by-name';
  */
 export function JoinCrew({ code }: { code: string }) {
   const parsed = crewInviteCodeSchema.safeParse(code);
+  const t = useMessages(crewMessages);
   if (!parsed.success) {
     return (
       <View className="gap-4">
-        <Banner tone="error" message="Ce code d’invitation n’est pas valide : vérifiez-le." />
+        <Banner tone="error" message={t.invalidCode} />
         <SearchCrewByName />
       </View>
     );
@@ -33,6 +36,7 @@ function InvitedCrew({ code }: { code: string }) {
   const router = useRouter();
   const invite = useCrewInvite(code);
   const join = useJoinCrew();
+  const t = useMessages(crewMessages);
   const alreadyMember =
     join.error instanceof ApiError && join.error.code === CrewErrorCode.AlreadyMember;
 
@@ -50,7 +54,7 @@ function InvitedCrew({ code }: { code: string }) {
         isPending={invite.isPending}
         error={invite.error}
         onRetry={() => void invite.refetch()}
-        loadingLabel="Recherche de l’équipe"
+        loadingLabel={t.findingCrew}
       />
     );
   }
@@ -64,23 +68,20 @@ function InvitedCrew({ code }: { code: string }) {
 
   return (
     <View className="gap-4">
-      <Text variant="muted">Vous êtes invité à rejoindre</Text>
+      <Text variant="muted">{t.invited}</Text>
       <PixelFrame variant="panel" ring="violet" raised contentClassName="gap-1 p-4">
         <Text variant="h2">{`${crew.name} [${crew.tag}]`}</Text>
         <Text variant="muted">{crewSizeText(crew)}</Text>
       </PixelFrame>
-      <Text className="text-paper">
-        Chaque km que vous courez entame son boss de la semaine, et vos zones deviennent alliées sur
-        la carte. Vous pourrez la quitter à tout moment.
-      </Text>
+      <Text className="text-paper">{t.invitedBody}</Text>
       {join.error ? <Banner tone="error" message={describeApiError(join.error)} /> : null}
       {alreadyMember ? (
         <Button variant="secondary" onPress={() => router.replace('/crew')}>
-          <Text>Voir mon équipe</Text>
+          <Text>{t.viewMyCrew}</Text>
         </Button>
       ) : (
         <Button size="lg" disabled={full} pending={join.isPending} onPress={accept}>
-          <Text>{full ? 'Équipe complète' : `Rejoindre ${crew.name}`}</Text>
+          <Text>{full ? t.crewFull : t.joinName(crew.name)}</Text>
         </Button>
       )}
     </View>

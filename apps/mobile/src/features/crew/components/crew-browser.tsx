@@ -16,13 +16,17 @@ import { PixelFrame } from '@/shared/components/pixel-frame';
 import { TextField } from '@/shared/components/text-field';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
-import { applyApiError, describeApiError } from '@/shared/lib/form-errors';
+import { commonMessages } from '@/shared/i18n/common';
+import { useMessages } from '@/shared/i18n/messages';
+import { applyApiError, describeApiError, fieldError } from '@/shared/lib/form-errors';
 import { useDebouncedValue } from '@/shared/lib/use-debounced-value';
 import { useCreateCrew, useCrewList, useJoinCrew } from '../crew-queries';
+import { crewMessages } from '../i18n';
 import { crewSizeText } from '../crew-text';
 
 function CreateCrewForm({ onCreated }: { onCreated: (crewName: string) => void }) {
   const create = useCreateCrew();
+  const t = useMessages(crewMessages);
   const {
     control,
     handleSubmit,
@@ -41,25 +45,25 @@ function CreateCrewForm({ onCreated }: { onCreated: (crewName: string) => void }
       onCreated(crew.name);
     } catch (error) {
       applyApiError(error, setError, {
-        [CrewErrorCode.NameTaken]: 'Ce nom d’équipe est déjà pris.',
+        [CrewErrorCode.NameTaken]: t.create.nameTaken,
       });
     }
   });
 
   return (
     <PixelFrame variant="panel" raised contentClassName="gap-3 p-4">
-      <Text variant="h4">Créer une équipe</Text>
+      <Text variant="h4">{t.create.title}</Text>
       {errors.root?.message ? <Banner tone="error" message={errors.root.message} /> : null}
       <Controller
         control={control}
         name="name"
         render={({ field }) => (
           <TextField
-            label="Nom de l’équipe"
+            label={t.create.name}
             value={field.value}
             onChangeText={field.onChange}
             onBlur={field.onBlur}
-            error={errors.name?.message}
+            error={fieldError(errors.name, t.fields.name)}
             ref={field.ref}
             returnKeyType="next"
             submitBehavior="submit"
@@ -72,13 +76,13 @@ function CreateCrewForm({ onCreated }: { onCreated: (crewName: string) => void }
         name="tag"
         render={({ field }) => (
           <TextField
-            label="Sigle (2 à 4 lettres, affiché sur la carte)"
+            label={t.create.tag}
             autoCapitalize="characters"
             maxLength={4}
             value={field.value}
             onChangeText={field.onChange}
             onBlur={field.onBlur}
-            error={errors.tag?.message}
+            error={fieldError(errors.tag, t.fields.tag)}
             ref={field.ref}
             returnKeyType="go"
             onSubmitEditing={() => void onSubmit()}
@@ -86,7 +90,7 @@ function CreateCrewForm({ onCreated }: { onCreated: (crewName: string) => void }
         )}
       />
       <Button pending={isSubmitting} onPress={() => void onSubmit()}>
-        <Text>Créer l’équipe</Text>
+        <Text>{t.create.submit}</Text>
       </Button>
     </PixelFrame>
   );
@@ -96,6 +100,7 @@ function CreateCrewForm({ onCreated }: { onCreated: (crewName: string) => void }
 function InviteCodeForm() {
   const router = useRouter();
   const [code, setCode] = useState('');
+  const t = useMessages(crewMessages);
   const parsed = crewInviteCodeSchema.safeParse(code);
   const open = () => {
     if (parsed.success) router.push({ pathname: '/join-crew', params: { code: parsed.data } });
@@ -103,8 +108,8 @@ function InviteCodeForm() {
   return (
     <PixelFrame variant="panel" raised contentClassName="gap-3 p-4">
       <TextField
-        label="Code d’invitation"
-        hint={`${CREW_INVITE_LENGTH} caractères, donnés par un membre de l’équipe.`}
+        label={t.inviteCode}
+        hint={t.inviteCodeHint}
         autoCapitalize="characters"
         autoCorrect={false}
         maxLength={CREW_INVITE_LENGTH + 2}
@@ -114,7 +119,7 @@ function InviteCodeForm() {
         onSubmitEditing={open}
       />
       <Button variant="secondary" disabled={!parsed.success} onPress={open}>
-        <Text>Voir l’équipe</Text>
+        <Text>{t.viewCrew}</Text>
       </Button>
     </PixelFrame>
   );
@@ -129,36 +134,31 @@ export function CrewBrowser({ onJoined }: { onJoined: (crewName: string) => void
   const query = useDebouncedValue(search.trim());
   const crews = useCrewList(query);
   const join = useJoinCrew();
+  const t = useMessages(crewMessages);
+  const common = useMessages(commonMessages);
 
   const confirmJoin = (crew: CrewSummary) =>
-    Alert.alert(
-      `Rejoindre ${crew.name} ?`,
-      `${crewSizeText(crew)}. Vous partagerez son boss de la semaine et ses zones alliées. Vous pourrez la quitter à tout moment.`,
-      [
-        { text: 'Annuler', style: 'cancel' },
-        {
-          text: 'Rejoindre',
-          // `mutateAsync` : la liste est démontée dès que l'équipe se charge, l'accueil doit suivre.
-          onPress: () =>
-            join.mutateAsync(crew.id).then(
-              () => onJoined(crew.name),
-              () => undefined, // erreur affichée par `join.error`
-            ),
-        },
-      ],
-    );
+    Alert.alert(t.joinTitle(crew.name), t.joinBody(crewSizeText(crew)), [
+      { text: common.cancel, style: 'cancel' },
+      {
+        text: t.join,
+        // `mutateAsync` : la liste est démontée dès que l'équipe se charge, l'accueil doit suivre.
+        onPress: () =>
+          join.mutateAsync(crew.id).then(
+            () => onJoined(crew.name),
+            () => undefined, // erreur affichée par `join.error`
+          ),
+      },
+    ]);
 
   return (
     <View className="gap-4">
-      <Text variant="muted">
-        Une équipe partage un boss chaque semaine : chacun l’entame en courant ou en gagnant des
-        combats. Vos zones deviennent alliées sur la carte.
-      </Text>
+      <Text variant="muted">{t.intro}</Text>
       {join.error ? <Banner tone="error" message={describeApiError(join.error)} /> : null}
       <View className="gap-3">
         <TextField
-          label="Rechercher une équipe"
-          hint="Son nom, ou le sigle donné par votre club."
+          label={t.search}
+          hint={t.searchHint}
           autoCapitalize="none"
           autoCorrect={false}
           returnKeyType="search"
@@ -168,14 +168,12 @@ export function CrewBrowser({ onJoined }: { onJoined: (crewName: string) => void
         {crews.error ? <Banner tone="error" message={describeApiError(crews.error)} /> : null}
         {crews.isFetching && !crews.data ? (
           <Text variant="muted" accessibilityLiveRegion="polite">
-            Recherche des équipes…
+            {t.searching}
           </Text>
         ) : null}
         {crews.data?.length === 0 ? (
           <Text variant="muted" accessibilityLiveRegion="polite">
-            {query
-              ? `Aucune équipe ne correspond à « ${query} ».`
-              : 'Aucune équipe pour l’instant : créez la première.'}
+            {query ? t.noMatch(query) : t.none}
           </Text>
         ) : null}
         {crews.data?.map((crew) => {
@@ -194,10 +192,10 @@ export function CrewBrowser({ onJoined }: { onJoined: (crewName: string) => void
                 variant="secondary"
                 disabled={full || join.isPending}
                 pending={join.isPending && join.variables === crew.id}
-                accessibilityLabel={full ? `${crew.name} est complète` : `Rejoindre ${crew.name}`}
+                accessibilityLabel={full ? t.isFull(crew.name) : t.joinName(crew.name)}
                 onPress={() => confirmJoin(crew)}
               >
-                <Text>Rejoindre</Text>
+                <Text>{t.join}</Text>
               </Button>
             </PixelFrame>
           );

@@ -11,8 +11,11 @@ import { ProgressBar } from '@/shared/components/progress-bar';
 import { QueryState } from '@/shared/components/query-state';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
+import { gameVocabulary } from '@/shared/i18n/game';
+import { useMessages } from '@/shared/i18n/messages';
 import { describeApiError } from '@/shared/lib/form-errors';
 import { formatNumber } from '@/shared/lib/format';
+import { leagueMessages } from '../i18n';
 import { useDuels, useLeagueProfile, useStartDuel } from '../league-queries';
 import { duelSummary, rankedLeftText, revengeText } from '../league-text';
 
@@ -38,30 +41,35 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 /** Blason de division : cote, et chemin vers la division suivante. */
 function DivisionEmblem({ rating }: { rating: number }) {
+  const t = useMessages(leagueMessages);
+  const names = gameVocabulary().divisions;
   const division = leagueDivision(rating);
   const next = LEAGUE_DIVISIONS.find((item) => item.minRating > rating);
+  const nextText = next ? t.nextAt(names[next.id], formatNumber(next.minRating)) : null;
   return (
     <PixelFrame
       variant="panel"
       ring={DIVISION_RING[division.id]}
       raised
       accessible
-      accessibilityLabel={`Division ${division.name}, cote ${formatNumber(rating)}${next ? `, ${next.name} à ${formatNumber(next.minRating)}` : ''}`}
+      accessibilityLabel={t.emblem(names[division.id], formatNumber(rating), nextText)}
       contentClassName="items-center gap-2 p-4"
     >
       <GameIcon name="sword" size={48} />
-      <Text variant="micro">Division</Text>
-      <Text variant="display">{division.name}</Text>
-      <Text variant="number" className="text-gold">{`${formatNumber(rating)} pts`}</Text>
+      <Text variant="micro">{t.division}</Text>
+      <Text variant="display">{names[division.id]}</Text>
+      <Text variant="number" className="text-gold">
+        {t.rating(formatNumber(rating))}
+      </Text>
       {next ? (
         <View className="w-full gap-1">
           <ProgressBar
             tone="reward"
             value={(rating - division.minRating) / (next.minRating - division.minRating)}
-            label={`Vers la division ${next.name}`}
+            label={t.towards(names[next.id])}
           />
           <Text variant="muted" className="text-center">
-            {`${next.name} à ${formatNumber(next.minRating)} pts`}
+            {nextText}
           </Text>
         </View>
       ) : null}
@@ -73,6 +81,7 @@ function PlayDuel({ profile }: { profile: LeagueProfile }) {
   const [rulesOpen, setRulesOpen] = useState(false);
   const router = useRouter();
   const start = useStartDuel();
+  const t = useMessages(leagueMessages);
   const open = useDuels().data?.find((duel) => duel.role === 'attacker' && duel.result === null);
 
   const play = () =>
@@ -92,24 +101,18 @@ function PlayDuel({ profile }: { profile: LeagueProfile }) {
       {start.error ? <Banner tone="error" message={describeApiError(start.error)} /> : null}
       <Button size="lg" pending={start.isPending} onPress={play}>
         <GameIcon name="sword" size={24} />
-        <Text>{open ? 'Reprendre le duel en cours' : 'Lancer un duel'}</Text>
+        <Text>{open ? t.resume : t.start}</Text>
       </Button>
       <Text variant="muted">{rankedLeftText(profile)}</Text>
-      <Text variant="muted">
-        {`Une victoire rapporte ${RULES.league.win.foulees} Foulées et ${RULES.league.win.xp} XP.`}
-      </Text>
+      <Text variant="muted">{t.winReward(RULES.league.win.foulees, RULES.league.win.xp)}</Text>
       {/* L'équilibrage se lit à la demande : la décision (lancer ou non) n'en dépend pas. */}
-      {rulesOpen ? (
-        <Text variant="muted">
-          {`Toutes les créatures se battent au niveau ${profile.level}, avec les mêmes stats de base quel que soit leur stade et toutes leurs capacités : c’est l’équipe et la tactique qui comptent, pas les km courus.`}
-        </Text>
-      ) : null}
+      {rulesOpen ? <Text variant="muted">{t.rules(profile.level)}</Text> : null}
       <Button
         variant="link"
         accessibilityState={{ expanded: rulesOpen }}
         onPress={() => setRulesOpen((open) => !open)}
       >
-        <Text>{rulesOpen ? 'Masquer les règles' : 'Comment se jouent les duels ?'}</Text>
+        <Text>{rulesOpen ? t.hideRules : t.showRules}</Text>
       </Button>
     </View>
   );
@@ -117,13 +120,14 @@ function PlayDuel({ profile }: { profile: LeagueProfile }) {
 
 export function LeaguePanel() {
   const { data, error, isPending, refetch } = useLeagueProfile();
+  const t = useMessages(leagueMessages);
   if (!data) {
     return (
       <QueryState
         isPending={isPending}
         error={error}
         onRetry={() => void refetch()}
-        loadingLabel="Chargement de la ligue"
+        loadingLabel={t.loading}
       />
     );
   }
@@ -131,8 +135,8 @@ export function LeaguePanel() {
     <View className="gap-4">
       <DivisionEmblem rating={data.rating} />
       <View className="flex-row gap-3">
-        <Stat label="Victoires" value={formatNumber(data.wins)} />
-        <Stat label="Défaites" value={formatNumber(data.losses)} />
+        <Stat label={t.wins} value={formatNumber(data.wins)} />
+        <Stat label={t.losses} value={formatNumber(data.losses)} />
       </View>
       <PlayDuel profile={data} />
     </View>
@@ -143,13 +147,14 @@ export function DuelHistory() {
   const router = useRouter();
   const { data, error, isPending, refetch } = useDuels();
   const revenge = useStartDuel();
+  const t = useMessages(leagueMessages);
   if (!data) {
     return (
       <QueryState
         isPending={isPending}
         error={error}
         onRetry={() => void refetch()}
-        loadingLabel="Chargement des duels"
+        loadingLabel={t.loadingDuels}
       />
     );
   }
@@ -157,7 +162,7 @@ export function DuelHistory() {
     return (
       <PixelFrame variant="inset" contentClassName="items-center gap-2 p-6">
         <GameIcon name="sword" size={36} />
-        <Text className="text-muted-foreground text-center">Aucun duel pour l’instant.</Text>
+        <Text className="text-muted-foreground text-center">{t.noDuel}</Text>
       </PixelFrame>
     );
   }
@@ -186,7 +191,7 @@ export function DuelHistory() {
                 <CreatureAvatar speciesId={duel.opponentCreature.speciesId} size={64} />
               ) : null}
               <Text className="flex-1">
-                {duel.isRevenge ? `Revanche · ${duelSummary(duel)}` : duelSummary(duel)}
+                {duel.isRevenge ? t.revengePrefix(duelSummary(duel)) : duelSummary(duel)}
               </Text>
             </View>
             {revengeHint ? (
@@ -197,7 +202,7 @@ export function DuelHistory() {
                   pending={revenge.isPending && revenge.variables.revengeOf === duel.id}
                   onPress={() => takeRevenge(duel.id)}
                 >
-                  <Text>{`Revanche contre ${duel.opponentName}`}</Text>
+                  <Text>{t.revenge(duel.opponentName)}</Text>
                 </Button>
               </>
             ) : null}
@@ -208,7 +213,7 @@ export function DuelHistory() {
                   router.push({ pathname: '/battle/[battleId]', params: { battleId } })
                 }
               >
-                <Text>Revoir le combat</Text>
+                <Text>{t.replay}</Text>
               </Button>
             ) : null}
           </PixelFrame>

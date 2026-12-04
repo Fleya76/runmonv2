@@ -14,6 +14,9 @@ import { QueryState } from '@/shared/components/query-state';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
 import { creatureSprite } from '@/shared/lib/creature-sprites';
+import { RULES } from '@runmon/game-core';
+import { commonMessages } from '@/shared/i18n/common';
+import { useMessages } from '@/shared/i18n/messages';
 import { describeApiError } from '@/shared/lib/form-errors';
 import { rewardHaptic } from '@/shared/lib/haptics';
 import { useClaimRaid, useExcludeMember, useLeaveCrew, useMyCrew } from '../crew-queries';
@@ -25,10 +28,12 @@ import {
   raidRewardText,
   raidText,
 } from '../crew-text';
+import { crewMessages } from '../i18n';
 import { CrewBrowser } from './crew-browser';
 
 function Raid({ crew }: { crew: Crew }) {
   const claim = useClaimRaid();
+  const t = useMessages(crewMessages);
   const { raid } = crew;
   const bossId = raidBossSpeciesId(raid.bossType, (id) => creatureSprite(id, 128) !== undefined);
   return (
@@ -41,19 +46,19 @@ function Raid({ crew }: { crew: Crew }) {
           <GameIcon name="sword" size={36} />
         )}
         <View className="flex-1 gap-1">
-          <Text variant="h4">Boss de la semaine</Text>
+          <Text variant="h4">{t.weeklyBoss}</Text>
           {raid.done && bossId ? (
-            <Text variant="muted">{`${speciesInfo(bossId).name}, vaincu par l’équipe`}</Text>
+            <Text variant="muted">{t.bossDefeated(speciesInfo(bossId).name)}</Text>
           ) : null}
         </View>
       </View>
       <ProgressBar
         tone="danger"
         value={raid.hp > 0 ? raid.damage / raid.hp : 0}
-        label={`Boss entamé : ${raid.damage} sur ${raid.hp} PV`}
+        label={t.bossProgress(raid.damage, raid.hp)}
       />
       <Text>{raidText(raid)}</Text>
-      <Text variant="muted">{`Récompense pour chaque membre : ${raidRewardText(raid)}.`}</Text>
+      <Text variant="muted">{t.rewardEach(raidRewardText(raid))}</Text>
       {claim.error ? <Banner tone="error" message={describeApiError(claim.error)} /> : null}
       {raid.done && !raid.claimed ? (
         <Button
@@ -61,7 +66,7 @@ function Raid({ crew }: { crew: Crew }) {
           pending={claim.isPending}
           onPress={() => claim.mutate(undefined, { onSuccess: rewardHaptic })}
         >
-          <Text>Prendre ma récompense</Text>
+          <Text>{t.claim}</Text>
         </Button>
       ) : null}
     </PixelFrame>
@@ -72,20 +77,18 @@ function Members({ crew }: { crew: Crew }) {
   const router = useRouter();
   const challenge = useStartDuel();
   const exclusion = useExcludeMember();
+  const t = useMessages(crewMessages);
+  const common = useMessages(commonMessages);
   const iAmOwner = crew.members.some((member) => member.isMe && member.role === 'owner');
   const confirmExclude = (member: CrewMember) =>
-    Alert.alert(
-      `Exclure ${member.displayName} ?`,
-      'Ce joueur quitte l’équipe et ne pourra pas la rejoindre avant 7 jours.',
-      [
-        { text: 'Annuler', style: 'cancel' },
-        {
-          text: 'Exclure',
-          style: 'destructive',
-          onPress: () => exclusion.mutate(member.playerId),
-        },
-      ],
-    );
+    Alert.alert(t.excludeTitle(member.displayName), t.excludeBody(RULES.crew.exclusionDays), [
+      { text: common.cancel, style: 'cancel' },
+      {
+        text: t.exclude,
+        style: 'destructive',
+        onPress: () => exclusion.mutate(member.playerId),
+      },
+    ]);
   const defy = (opponentId: string) =>
     challenge.mutate(
       { opponentId },
@@ -99,13 +102,11 @@ function Members({ crew }: { crew: Crew }) {
     );
   return (
     <View className="gap-2">
-      <Text variant="h4">Membres</Text>
-      <Text variant="muted">
-        Un défi vous oppose à l’équipe de défense d’un membre : pour le plaisir, hors classement.
-      </Text>
+      <Text variant="h4">{t.membersTitle}</Text>
+      <Text variant="muted">{t.challengeHint}</Text>
       {challenge.error ? <Banner tone="error" message={describeApiError(challenge.error)} /> : null}
       {exclusion.error ? <Banner tone="error" message={describeApiError(exclusion.error)} /> : null}
-      {exclusion.isSuccess ? <Banner tone="success" message="Membre exclu de l’équipe." /> : null}
+      {exclusion.isSuccess ? <Banner tone="success" message={t.excluded} /> : null}
       {/* Les plus gros contributeurs de la semaine en tête : l'effort commun se voit. */}
       {[...crew.members]
         .sort((a, b) => b.raidPoints - a.raidPoints)
@@ -134,8 +135,8 @@ function Members({ crew }: { crew: Crew }) {
                     <Text variant="label" className="text-paper">
                       {member.displayName}
                     </Text>
-                    {member.isMe ? <Pill label="Vous" tone="primary" /> : null}
-                    {member.role === 'owner' ? <Pill label="Responsable" /> : null}
+                    {member.isMe ? <Pill label={t.you} tone="primary" /> : null}
+                    {member.role === 'owner' ? <Pill label={t.owner} /> : null}
                   </View>
                   <Text variant="muted" className="text-sm">
                     {line}
@@ -150,10 +151,10 @@ function Members({ crew }: { crew: Crew }) {
                       pending={
                         challenge.isPending && challenge.variables.opponentId === member.playerId
                       }
-                      accessibilityLabel={`Défier ${member.displayName}`}
+                      accessibilityLabel={t.challengeName(member.displayName)}
                       onPress={() => defy(member.playerId)}
                     >
-                      <Text>Défier</Text>
+                      <Text>{t.challenge}</Text>
                     </Button>
                   </View>
                 )}
@@ -165,10 +166,10 @@ function Members({ crew }: { crew: Crew }) {
                     size="sm"
                     disabled={exclusion.isPending}
                     pending={exclusion.isPending && exclusion.variables === member.playerId}
-                    accessibilityLabel={`Exclure ${member.displayName}`}
+                    accessibilityLabel={t.excludeName(member.displayName)}
                     onPress={() => confirmExclude(member)}
                   >
-                    <Text className="text-destructive">Exclure</Text>
+                    <Text className="text-destructive">{t.exclude}</Text>
                   </Button>
                 </View>
               ) : null}
@@ -181,44 +182,36 @@ function Members({ crew }: { crew: Crew }) {
 
 function MyCrew({ crew, welcome }: { crew: Crew; welcome: boolean }) {
   const leave = useLeaveCrew();
+  const t = useMessages(crewMessages);
   // Partage natif : messagerie, groupe du club… Le code se tape aussi à la main.
   const invite = () => void Share.share({ message: inviteMessage(crew) });
   const confirmLeave = () =>
-    Alert.alert(`Quitter ${crew.name} ?`, 'Vous pourrez rejoindre une autre équipe ensuite.', [
-      { text: 'Rester', style: 'cancel' },
-      { text: 'Quitter', style: 'destructive', onPress: () => leave.mutate(undefined) },
+    Alert.alert(t.leaveTitle(crew.name), t.leaveBody, [
+      { text: t.stay, style: 'cancel' },
+      { text: t.leave, style: 'destructive', onPress: () => leave.mutate(undefined) },
     ]);
   return (
     <View className="gap-4">
-      {welcome ? (
-        <Banner
-          tone="success"
-          message={`Bienvenue dans ${crew.name} ! Chaque km que vous courez entame le boss de la semaine.`}
-        />
-      ) : null}
+      {welcome ? <Banner tone="success" message={t.welcome(crew.name)} /> : null}
       <View className="gap-1">
         <Text variant="h1">{`${crew.name} [${crew.tag}]`}</Text>
         <Text variant="muted">{crewSizeText(crew)}</Text>
       </View>
       <PixelFrame variant="panel" raised contentClassName="gap-2 p-4">
         <Text variant="label" className="text-paper">
-          Faire venir votre club
+          {t.bringClub}
         </Text>
-        <Text variant="muted">
-          {`Code d’équipe : ${crew.inviteCode}. Partagez-le, ou envoyez le lien qui ouvre l’équipe dans l’app.`}
-        </Text>
+        <Text variant="muted">{t.codeHint(crew.inviteCode)}</Text>
         <Button variant="secondary" onPress={invite}>
-          <Text>Inviter des coureurs</Text>
+          <Text>{t.inviteRunners}</Text>
         </Button>
       </PixelFrame>
       <Raid crew={crew} />
       <Members crew={crew} />
-      <Text variant="muted">
-        Entre membres d’une même équipe, pas de siège ni d’assaut : vos zones sont alliées.
-      </Text>
+      <Text variant="muted">{t.allied}</Text>
       {leave.error ? <Banner tone="error" message={describeApiError(leave.error)} /> : null}
       <Button variant="ghost" pending={leave.isPending} onPress={confirmLeave}>
-        <Text>Quitter l’équipe</Text>
+        <Text>{t.leaveCrew}</Text>
       </Button>
     </View>
   );
@@ -230,14 +223,15 @@ export function CrewPanel({ welcomeName }: { welcomeName?: string } = {}) {
   // Nom de l'équipe tout juste rejointe (ici, ou depuis une invitation) : l'accueil
   // s'affiche dans l'équipe.
   const [joinedName, setJoinedName] = useState<string | null>(welcomeName ?? null);
-  const title = data === null ? 'Rejoindre une équipe' : 'Mon équipe';
+  const t = useMessages(crewMessages);
+  const title = data === null ? t.joinACrew : t.myCrew;
   if (data === undefined) {
     return (
       <QueryState
         isPending={isPending}
         error={error}
         onRetry={() => void refetch()}
-        loadingLabel="Chargement de l’équipe"
+        loadingLabel={t.loading}
       />
     );
   }

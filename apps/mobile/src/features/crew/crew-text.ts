@@ -1,26 +1,35 @@
 import type { CrewRaid, CrewSummary } from '@runmon/contracts';
-import { ELEMENT_LABELS, type ElementType, RARITIES, SPECIES } from '@runmon/game-core';
+import { type ElementType, RARITIES, SPECIES } from '@runmon/game-core';
+import { gameVocabulary } from '../../shared/i18n/game';
+import { pick } from '../../shared/i18n/messages';
+import { crewMessages } from './i18n';
 
 /** Où en est le boss de la semaine, et ce qu'il reste à faire. */
 export function raidText(raid: CrewRaid): string {
-  const boss = `Boss de type ${ELEMENT_LABELS[raid.bossType]}`;
-  if (raid.claimed) return `${boss} vaincu : récompense reçue. Nouveau boss lundi.`;
-  if (raid.done) return `${boss} vaincu ! Prenez votre récompense.`;
-  return `${boss} : ${raid.damage} / ${raid.hp} PV entamés. 10 dégâts par km couru, 5 par duel ou assaut gagné.`;
+  const t = pick(crewMessages);
+  const boss = t.boss(gameVocabulary().elements[raid.bossType]);
+  if (raid.claimed) return t.raidClaimed(boss);
+  if (raid.done) return t.raidDone(boss);
+  return t.raidProgress(boss, raid.damage, raid.hp);
 }
 
 export function raidRewardText(raid: CrewRaid): string {
-  return `${raid.reward.foulees} Foulées et ${raid.reward.essences} Essences de type ${ELEMENT_LABELS[raid.bossType]}`;
+  return pick(crewMessages).raidReward(
+    raid.reward.foulees,
+    raid.reward.essences,
+    gameVocabulary().elements[raid.bossType],
+  );
 }
 
 export function crewSizeText(crew: Pick<CrewSummary, 'memberCount' | 'maxMembers'>): string {
-  const members = crew.memberCount > 1 ? `${crew.memberCount} membres` : '1 membre';
-  return crew.memberCount >= crew.maxMembers ? `${members} · complète` : members;
+  const t = pick(crewMessages);
+  const members = t.members(crew.memberCount);
+  return crew.memberCount >= crew.maxMembers ? t.full(members) : members;
 }
 
 /** Dégâts au boss de la semaine (« 0 dégât », « 1 dégât », « 12 dégâts »). */
 export function damageText(points: number): string {
-  return points > 1 ? `${points} dégâts` : `${points} dégât`;
+  return pick(crewMessages).damage(points);
 }
 
 /** Ligne sous le nom d'un membre : sa créature active, puis sa part du boss. */
@@ -29,11 +38,12 @@ export function memberLine(member: {
   level: number | null;
   raidPoints: number;
 }): string {
+  const t = pick(crewMessages);
   const creature =
     member.creatureName && member.level !== null
-      ? `${member.creatureName} niv. ${member.level}`
-      : 'Pas encore de compagnon';
-  return `${creature} · ${damageText(member.raidPoints)} au boss`;
+      ? t.creatureLevel(member.creatureName, member.level)
+      : t.noCompanion;
+  return t.memberLine(creature, damageText(member.raidPoints));
 }
 
 /**
@@ -63,5 +73,5 @@ export function inviteLink(code: string): string {
 
 /** Message partagé par un membre pour faire venir son club (ADR 0034). */
 export function inviteMessage(crew: { name: string; inviteCode: string }): string {
-  return `Rejoins « ${crew.name} » sur RunMon : nos sorties font tomber un boss chaque semaine. Code d’équipe : ${crew.inviteCode} (${inviteLink(crew.inviteCode)})`;
+  return pick(crewMessages).inviteMessage(crew.name, crew.inviteCode, inviteLink(crew.inviteCode));
 }

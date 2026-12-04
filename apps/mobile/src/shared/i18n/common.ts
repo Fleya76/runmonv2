@@ -5,6 +5,8 @@ export const commonMessages = defineMessages({
   fr: {
     retry: 'Réessayer',
     cancel: 'Annuler',
+    save: 'Enregistrer',
+    close: 'Fermer',
     /** « Libellé : valeur » (espace avant les deux-points en français seulement). */
     labelled: (label: string, value: string) => `${label} : ${value}`,
     on: 'Oui',
@@ -22,6 +24,8 @@ export const commonMessages = defineMessages({
   en: {
     retry: 'Try again',
     cancel: 'Cancel',
+    save: 'Save',
+    close: 'Close',
     labelled: (label: string, value: string) => `${label}: ${value}`,
     on: 'On',
     off: 'Off',
@@ -38,6 +42,8 @@ export const commonMessages = defineMessages({
   es: {
     retry: 'Reintentar',
     cancel: 'Cancelar',
+    save: 'Guardar',
+    close: 'Cerrar',
     labelled: (label: string, value: string) => `${label}: ${value}`,
     on: 'Sí',
     off: 'No',
