@@ -8,7 +8,9 @@ import { CreatureAvatar } from '@/shared/components/creature-avatar';
 import { PixelFrame } from '@/shared/components/pixel-frame';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
+import { useMessages } from '@/shared/i18n/messages';
 import { useStepBob } from '@/shared/lib/use-step-bob';
+import { authMessages } from '../i18n';
 
 /** Un starter qui piétine sur place ; rythmes décalés pour que le trio ne bouge pas d'un bloc. */
 function Idle({ id, size, intervalMs }: { id: StarterId; size: 64 | 128; intervalMs: number }) {
@@ -28,6 +30,7 @@ function Idle({ id, size, intervalMs }: { id: StarterId; size: 64 | 128; interva
  */
 export function Welcome() {
   const [left, center, right] = STARTER_IDS;
+  const t = useMessages(authMessages);
   return (
     <SafeAreaView className="bg-background flex-1">
       {/* Défile seulement si le texte agrandi ou un petit écran ne laisse pas tout tenir. */}
@@ -46,22 +49,19 @@ export function Welcome() {
             <Text variant="display" role="heading" className="text-4xl">
               RunMon
             </Text>
-            <Text className="text-paper text-xl">Vos sorties font grandir des créatures.</Text>
-            <Text className="text-muted-foreground">
-              Courez ou marchez : chaque mètre fait progresser votre compagnon, et des créatures
-              sauvages vous suivent en chemin.
-            </Text>
+            <Text className="text-paper text-xl">{t.welcome.tagline}</Text>
+            <Text className="text-muted-foreground">{t.welcome.body}</Text>
           </View>
         </View>
         <View className="gap-3">
           <Link href="/sign-up" asChild>
             <Button size="lg">
-              <Text>Commencer</Text>
+              <Text>{t.welcome.start}</Text>
             </Button>
           </Link>
           <Link href="/sign-in" asChild>
             <Button size="lg" variant="secondary">
-              <Text>J’ai déjà un compte</Text>
+              <Text>{t.haveAccount}</Text>
             </Button>
           </Link>
         </View>

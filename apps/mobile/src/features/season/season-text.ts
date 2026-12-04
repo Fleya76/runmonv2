@@ -1,35 +1,39 @@
 import type { Season } from '@runmon/contracts';
-import { findSpecies, LEAGUE_DIVISIONS, RULES, seasonSoftReset } from '@runmon/game-core';
+import { findSpecies, RULES, seasonSoftReset } from '@runmon/game-core';
+import { gameVocabulary } from '../../shared/i18n/game';
+import { pick } from '../../shared/i18n/messages';
 import { formatNumber } from '../../shared/lib/format';
+import { seasonMessages } from './i18n';
 
 const DAY_MS = 24 * 3600 * 1000;
 
 /** « encore 12 jours », « dernier jour ». */
 export function seasonTimeLeft(season: Pick<Season, 'endsAt'>, nowMs: number): string {
+  const t = pick(seasonMessages);
   const days = Math.ceil((Date.parse(season.endsAt) - nowMs) / DAY_MS);
-  if (days <= 1) return 'dernier jour';
-  return `encore ${days} jours`;
+  if (days <= 1) return t.lastDay;
+  return t.daysLeft(days);
 }
 
 export function legendaryName(season: Pick<Season, 'legendary'>): string {
-  return findSpecies(season.legendary.speciesId)?.name ?? 'Légendaire';
+  return findSpecies(season.legendary.speciesId)?.name ?? pick(seasonMessages).legendary;
 }
 
 /** Où en est la quête du légendaire de la saison. */
 export function legendaryText(season: Pick<Season, 'legendary'>): string {
+  const t = pick(seasonMessages);
   const name = legendaryName(season);
   const { points, target, done, claimed } = season.legendary;
-  if (claimed) return `${name} a rejoint vos créatures.`;
-  if (done) return `Quête terminée : ${name} vous attend.`;
-  return `${name} : ${points} / ${target} points. 1 point par km couru, 2 par duel ou assaut gagné.`;
+  if (claimed) return t.claimed(name);
+  if (done) return t.done(name);
+  return t.progress(name, points, target);
 }
 
 /** Récompense de la saison de ligue précédente. */
 export function lastSeasonText(last: NonNullable<Season['lastSeason']>): string {
-  const division = LEAGUE_DIVISIONS.find((item) => item.id === last.division)?.name ?? '';
-  return last.claimed
-    ? `Saison précédente : division ${division}, récompense reçue.`
-    : `Saison précédente terminée en division ${division} : ${last.foulees} Foulées à prendre.`;
+  const t = pick(seasonMessages);
+  const division = gameVocabulary().divisions[last.division];
+  return last.claimed ? t.lastClaimed(division) : t.lastToClaim(division, last.foulees);
 }
 
 /**
@@ -39,5 +43,9 @@ export function lastSeasonText(last: NonNullable<Season['lastSeason']>): string 
 export function seasonResetText(): string {
   const start = RULES.league.startRating;
   const example = start + 400;
-  return `À chaque nouvelle saison, votre cote se rapproche de ${formatNumber(start)} pts : ${formatNumber(example)} pts deviennent ${formatNumber(seasonSoftReset(example))} pts. Les meilleurs repartent devant, sans être hors d’atteinte.`;
+  return pick(seasonMessages).reset(
+    formatNumber(start),
+    formatNumber(example),
+    formatNumber(seasonSoftReset(example)),
+  );
 }

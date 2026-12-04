@@ -5,9 +5,12 @@ import { Banner } from '@/shared/components/banner';
 import { PixelFrame } from '@/shared/components/pixel-frame';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
+import { missionTitle } from '@/shared/i18n/game';
+import { useMessages } from '@/shared/i18n/messages';
 import { describeApiError } from '@/shared/lib/form-errors';
 import { formatNumber } from '@/shared/lib/format';
 import { rewardHaptic } from '@/shared/lib/haptics';
+import { missionMessages } from '../i18n';
 import { chestText, splitWeeklyMissions, weeklyProgressText } from '../mission-text';
 import { useClaimWeeklyChest, useClaimWeeklyMission } from '../missions-queries';
 import { MilestoneTrack, QuestScroll } from './quest-scroll';
@@ -16,7 +19,7 @@ function WeeklyCard({ mission }: { mission: WeeklyMission }) {
   const claim = useClaimWeeklyMission();
   return (
     <QuestScroll
-      title={mission.title}
+      title={missionTitle(mission.missionId, mission.title)}
       value={mission.target > 0 ? mission.progress / mission.target : 0}
       progressText={weeklyProgressText(mission)}
       reward={{ foulees: mission.foulees }}
@@ -38,12 +41,13 @@ function WeeklyCard({ mission }: { mission: WeeklyMission }) {
 export function WeeklyMissions({ weekly }: { weekly: WeeklyMissionsDto }) {
   const chest = useClaimWeeklyChest();
   const [allShown, setAllShown] = useState(false);
+  const t = useMessages(missionMessages);
   const ready = weekly.chest.ready && !weekly.chest.claimed;
   const { shown, folded } = splitWeeklyMissions(weekly.items);
   return (
     <View className="gap-3">
       <Text variant="h4" role="heading">
-        Quêtes de la semaine
+        {t.weekly}
       </Text>
       <PixelFrame
         variant="panel"
@@ -52,7 +56,7 @@ export function WeeklyMissions({ weekly }: { weekly: WeeklyMissionsDto }) {
         contentClassName="gap-3 p-4"
       >
         <Text variant="label" className="text-paper">
-          Coffre de la semaine
+          {t.weeklyChest}
         </Text>
         <MilestoneTrack done={weekly.chest.completed} needed={weekly.chest.needed} />
         <Text variant="muted">{chestText(weekly.chest)}</Text>
@@ -64,7 +68,7 @@ export function WeeklyMissions({ weekly }: { weekly: WeeklyMissionsDto }) {
             pending={chest.isPending}
             onPress={() => chest.mutate(undefined, { onSuccess: rewardHaptic })}
           >
-            <Text>{`Ouvrir le coffre (+${formatNumber(weekly.chest.foulees)} Foulées)`}</Text>
+            <Text>{t.openChest(formatNumber(weekly.chest.foulees))}</Text>
           </Button>
         ) : null}
       </PixelFrame>
@@ -80,13 +84,7 @@ export function WeeklyMissions({ weekly }: { weekly: WeeklyMissionsDto }) {
           accessibilityState={{ expanded: allShown }}
           onPress={() => setAllShown((open) => !open)}
         >
-          <Text>
-            {allShown
-              ? 'Replier'
-              : folded.length > 1
-                ? `Voir les ${folded.length} quêtes de la semaine`
-                : 'Voir l’autre quête de la semaine'}
-          </Text>
+          <Text>{allShown ? t.fold : t.showWeekly(folded.length)}</Text>
         </Button>
       ) : null}
     </View>

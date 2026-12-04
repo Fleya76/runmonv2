@@ -4,6 +4,9 @@ import { Banner } from '@/shared/components/banner';
 import { PixelFrame } from '@/shared/components/pixel-frame';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
+import { commonMessages } from '@/shared/i18n/common';
+import { useMessages } from '@/shared/i18n/messages';
+import { stravaMessages } from '../i18n';
 import {
   useConnectStrava,
   useDisconnectStrava,
@@ -23,6 +26,8 @@ export function StravaCard() {
   const sync = useSyncStrava();
   const disconnect = useDisconnectStrava();
   const refresh = useRefreshGame();
+  const t = useMessages(stravaMessages);
+  const common = useMessages(commonMessages);
 
   // Fin des imports en cours : les nouvelles sorties apparaissent dans la liste.
   const pending = status?.pendingImports ?? 0;
@@ -43,14 +48,10 @@ export function StravaCard() {
     mutation.mutate();
   };
   const confirmDisconnect = () =>
-    Alert.alert(
-      'Délier Strava ?',
-      'Vos prochaines sorties Strava ne seront plus importées. Celles déjà importées restent.',
-      [
-        { text: 'Annuler', style: 'cancel' },
-        { text: 'Délier', style: 'destructive', onPress: () => run(disconnect) },
-      ],
-    );
+    Alert.alert(t.disconnectTitle, t.disconnectBody, [
+      { text: common.cancel, style: 'cancel' },
+      { text: t.disconnect, style: 'destructive', onPress: () => run(disconnect) },
+    ]);
 
   return (
     <PixelFrame variant="panel" raised contentClassName="gap-3 p-4">
@@ -76,7 +77,7 @@ export function StravaCard() {
             disabled={disconnect.isPending}
             onPress={() => run(sync)}
           >
-            <Text>Synchroniser</Text>
+            <Text>{t.sync}</Text>
           </Button>
           <Button
             variant="ghost"
@@ -84,17 +85,15 @@ export function StravaCard() {
             disabled={sync.isPending}
             onPress={confirmDisconnect}
           >
-            <Text>Délier</Text>
+            <Text>{t.disconnect}</Text>
           </Button>
         </View>
       ) : (
         <Button pending={connect.isPending} onPress={() => run(connect)}>
-          <Text>Relier mon compte Strava</Text>
+          <Text>{t.connect}</Text>
         </Button>
       )}
-      <Text variant="muted">
-        Comme une trace GPX : 30 derniers jours, XP et rencontres, sans capture de territoire.
-      </Text>
+      <Text variant="muted">{t.rules}</Text>
     </PixelFrame>
   );
 }

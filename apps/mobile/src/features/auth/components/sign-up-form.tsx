@@ -1,7 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   AuthErrorCode,
-  PASSWORD_MIN_LENGTH,
   type RegisterInput,
   type RegisterRequest,
   registerRequestSchema,
@@ -12,12 +11,15 @@ import { Banner } from '@/shared/components/banner';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
 import { TextField } from '@/shared/components/text-field';
-import { applyApiError } from '@/shared/lib/form-errors';
+import { useMessages } from '@/shared/i18n/messages';
+import { applyApiError, fieldError } from '@/shared/lib/form-errors';
+import { authMessages } from '../i18n';
 import { useAuth } from '../auth-provider';
 import { AuthHeader } from './auth-header';
 
 export function SignUpForm() {
   const { signUp } = useAuth();
+  const t = useMessages(authMessages);
   const {
     control,
     handleSubmit,
@@ -34,7 +36,7 @@ export function SignUpForm() {
       await signUp(values);
     } catch (error) {
       applyApiError(error, setError, {
-        [AuthErrorCode.EmailAlreadyRegistered]: 'Un compte existe déjà avec cette adresse.',
+        [AuthErrorCode.EmailAlreadyRegistered]: t.signUp.emailTaken,
       });
     }
   });
@@ -42,22 +44,22 @@ export function SignUpForm() {
   return (
     <>
       <AuthHeader />
-      <Text variant="h1">Créer un compte</Text>
+      <Text variant="h1">{t.signUp.title}</Text>
       {errors.root?.message && <Banner tone="error" message={errors.root.message} />}
       <Controller
         control={control}
         name="displayName"
         render={({ field }) => (
           <TextField
-            label="Nom affiché"
-            hint="Visible par les autres joueurs, en ligue et dans votre équipe."
+            label={t.signUp.displayName}
+            hint={t.signUp.displayNameHint}
             testID="sign-up-display-name"
             autoComplete="name"
             textContentType="name"
             value={field.value}
             onChangeText={field.onChange}
             onBlur={field.onBlur}
-            error={errors.displayName?.message}
+            error={fieldError(errors.displayName, t.fields.displayName)}
             ref={field.ref}
             returnKeyType="next"
             submitBehavior="submit"
@@ -70,7 +72,7 @@ export function SignUpForm() {
         name="email"
         render={({ field }) => (
           <TextField
-            label="E-mail"
+            label={t.email}
             testID="sign-up-email"
             autoCapitalize="none"
             autoComplete="email"
@@ -79,7 +81,7 @@ export function SignUpForm() {
             value={field.value}
             onChangeText={field.onChange}
             onBlur={field.onBlur}
-            error={errors.email?.message}
+            error={fieldError(errors.email, t.fields.email)}
             ref={field.ref}
             returnKeyType="next"
             submitBehavior="submit"
@@ -92,16 +94,16 @@ export function SignUpForm() {
         name="password"
         render={({ field }) => (
           <TextField
-            label="Mot de passe"
+            label={t.password}
             testID="sign-up-password"
             secureTextEntry
             autoComplete="new-password"
             textContentType="newPassword"
-            hint={`Au moins ${PASSWORD_MIN_LENGTH} caractères.`}
+            hint={t.signUp.passwordHint}
             value={field.value}
             onChangeText={field.onChange}
             onBlur={field.onBlur}
-            error={errors.password?.message}
+            error={fieldError(errors.password, t.fields.newPassword)}
             ref={field.ref}
             returnKeyType="go"
             onSubmitEditing={() => void onSubmit()}
@@ -109,12 +111,12 @@ export function SignUpForm() {
         )}
       />
       <Button pending={isSubmitting} onPress={() => void onSubmit()}>
-        <Text>Créer mon compte</Text>
+        <Text>{t.signUp.submit}</Text>
       </Button>
       {/* Remplace l'écran : basculer entre inscription et connexion n'empile pas d'écrans. */}
       <Link href="/sign-in" replace asChild>
         <Button variant="link">
-          <Text>J’ai déjà un compte</Text>
+          <Text>{t.haveAccount}</Text>
         </Button>
       </Link>
     </>

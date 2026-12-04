@@ -19,10 +19,12 @@ import { PixelFrame } from '@/shared/components/pixel-frame';
 import { TypeBadge } from '@/shared/components/type-badge';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
+import { useMessages } from '@/shared/i18n/messages';
 import { ELEMENT_STYLE } from '@/shared/lib/element-style';
 import { describeApiError } from '@/shared/lib/form-errors';
 import { useStepBob } from '@/shared/lib/use-step-bob';
 import { cn } from '@/shared/lib/utils';
+import { playerMessages } from '../i18n';
 import { useEnterCamp } from '../player-queries';
 
 /** Arrivée image par image, comme un sprite : jamais d'interpolation. */
@@ -76,6 +78,7 @@ export function StarterReveal({ id }: { id: StarterId }) {
   const species = getSpecies(id);
   const style = ELEMENT_STYLE[species.type];
   const enterCamp = useEnterCamp();
+  const t = useMessages(playerMessages);
   const reduceMotion = useReducedMotion();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -86,8 +89,8 @@ export function StarterReveal({ id }: { id: StarterId }) {
   const sparks = useSharedValue(reduceMotion ? 2 : -1);
 
   useEffect(() => {
-    AccessibilityInfo.announceForAccessibility(`${species.name} vous rejoint !`);
-  }, [species.name]);
+    AccessibilityInfo.announceForAccessibility(t.reveal.joins(species.name));
+  }, [species.name, t]);
 
   useEffect(() => {
     if (reduceMotion) return;
@@ -148,7 +151,7 @@ export function StarterReveal({ id }: { id: StarterId }) {
             <View className="absolute left-3 right-3 top-3 items-start">
               <PixelFrame variant="paper" raised contentClassName="gap-2 px-3 py-2">
                 <Text role="heading" className="font-pixel-bold text-ink text-xl">
-                  {`${species.name} vous rejoint !`}
+                  {t.reveal.joins(species.name)}
                 </Text>
                 <TypeBadge type={species.type} />
               </PixelFrame>
@@ -161,16 +164,14 @@ export function StarterReveal({ id }: { id: StarterId }) {
             </View>
           </CampBackdrop>
         </PixelFrame>
-        <Text className="text-paper">
-          {`Chaque mètre de votre première sortie fera grandir ${species.name}. Dès 1 km, une créature sauvage peut vous suivre.`}
-        </Text>
+        <Text className="text-paper">{t.reveal.body(species.name)}</Text>
       </View>
       <View className="gap-3">
         {enterCamp.isError ? (
           <Banner tone="error" message={describeApiError(enterCamp.error)} />
         ) : null}
         <Button size="lg" pending={enterCamp.isPending} onPress={() => enterCamp.mutate()}>
-          <Text>Découvrir le camp</Text>
+          <Text>{t.enterCamp}</Text>
         </Button>
       </View>
     </View>

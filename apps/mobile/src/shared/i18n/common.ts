@@ -4,6 +4,9 @@ import { defineMessages } from './messages';
 export const commonMessages = defineMessages({
   fr: {
     retry: 'Réessayer',
+    cancel: 'Annuler',
+    /** « Libellé : valeur » (espace avant les deux-points en français seulement). */
+    labelled: (label: string, value: string) => `${label} : ${value}`,
     on: 'Oui',
     off: 'Non',
     loadingProfile: 'Chargement du profil',
@@ -18,6 +21,8 @@ export const commonMessages = defineMessages({
   },
   en: {
     retry: 'Try again',
+    cancel: 'Cancel',
+    labelled: (label: string, value: string) => `${label}: ${value}`,
     on: 'On',
     off: 'Off',
     loadingProfile: 'Loading profile',
@@ -32,6 +37,8 @@ export const commonMessages = defineMessages({
   },
   es: {
     retry: 'Reintentar',
+    cancel: 'Cancelar',
+    labelled: (label: string, value: string) => `${label}: ${value}`,
     on: 'Sí',
     off: 'No',
     loadingProfile: 'Cargando perfil',

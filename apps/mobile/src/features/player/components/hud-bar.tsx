@@ -6,25 +6,16 @@ import { useCurrentUser } from '@/features/auth';
 import { PixelFrame } from '@/shared/components/pixel-frame';
 import { ResourceChip } from '@/shared/components/resource-chip';
 import { Text } from '@/shared/components/ui/text';
+import { pick, useMessages } from '@/shared/i18n/messages';
 import { formatNumber } from '@/shared/lib/format';
+import { playerMessages } from '../i18n';
 import { usePlayer } from '../player-queries';
 
 /** Ce que le joueur ne peut pas deviner d'un nombre à côté d'une icône. */
-const RESOURCE_HELP = {
-  foulees: {
-    title: 'Foulées',
-    message:
-      'La monnaie du jeu. Courses, duels et quêtes en rapportent. Elles servent à acheter les Essences qui manquent pour faire évoluer une créature.',
-  },
-  essences: {
-    title: 'Essences',
-    message:
-      'Chaque km couru avec une créature active rapporte une Essence de son type. Elles remplacent la condition de course d’une évolution, jamais le niveau.',
-  },
-} as const;
-
-function explain(resource: keyof typeof RESOURCE_HELP) {
-  Alert.alert(RESOURCE_HELP[resource].title, RESOURCE_HELP[resource].message);
+function explain(resource: 'foulees' | 'essences') {
+  const t = pick(playerMessages).hud;
+  if (resource === 'foulees') Alert.alert(t.fouleesTitle, t.fouleesHelp);
+  else Alert.alert(t.essencesTitle, t.essencesHelp);
 }
 
 /**
@@ -37,6 +28,7 @@ export function HudBar({ title }: { title?: string }) {
   const router = useRouter();
   const user = useCurrentUser();
   const { data: player } = usePlayer();
+  const t = useMessages(playerMessages).hud;
   const essences = player
     ? ELEMENT_TYPES.reduce((total, type) => total + (player.essences[type] ?? 0), 0)
     : 0;
@@ -46,7 +38,7 @@ export function HudBar({ title }: { title?: string }) {
       <View className="flex-row items-center gap-2">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Profil de ${user.displayName}`}
+          accessibilityLabel={t.profile(user.displayName)}
           onPress={() => router.push('/profile')}
           className="active:opacity-80"
         >
@@ -65,13 +57,13 @@ export function HudBar({ title }: { title?: string }) {
             <ResourceChip
               icon="coin"
               value={formatNumber(player.foulees)}
-              label={`${formatNumber(player.foulees)} Foulées`}
+              label={t.foulees(formatNumber(player.foulees))}
               onPress={() => explain('foulees')}
             />
             <ResourceChip
               icon="crystal"
               value={formatNumber(essences)}
-              label={`${formatNumber(essences)} Essences`}
+              label={t.essences(formatNumber(essences))}
               onPress={() => explain('essences')}
             />
           </View>

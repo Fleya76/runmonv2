@@ -1,11 +1,5 @@
 import { ApiError } from '@runmon/api-client';
-import {
-  ELEMENT_LABELS,
-  getSpecies,
-  STARTER_IDS,
-  type StarterId,
-  STAT_LABELS,
-} from '@runmon/game-core';
+import { getSpecies, STARTER_IDS, type StarterId } from '@runmon/game-core';
 import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
@@ -16,22 +10,16 @@ import { PixelFrame } from '@/shared/components/pixel-frame';
 import { TypeBadge } from '@/shared/components/type-badge';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
+import { gameVocabulary } from '@/shared/i18n/game';
+import { useMessages } from '@/shared/i18n/messages';
+import { animalName } from '@/shared/i18n/species-texts';
 import { ELEMENT_STYLE } from '@/shared/lib/element-style';
 import { describeApiError } from '@/shared/lib/form-errors';
 import { useStepBob } from '@/shared/lib/use-step-bob';
 import { cn } from '@/shared/lib/utils';
+import { playerMessages } from '../i18n';
 import { useChooseStarter, useEnterCamp } from '../player-queries';
 import { StarterReveal } from './starter-reveal';
-
-/** Descriptions centrées sur la stat forte de chaque starter (Bestiaire). */
-const PITCH: Record<StarterId, string> = {
-  flamorce:
-    'Une salamandre au tempérament de feu. Forte en attaque : les sorties vallonnées la rendent redoutable.',
-  aquajet:
-    'Un jeune castor bâtisseur, solide en défense. Il récompense la régularité : sortez souvent, il tiendra bon.',
-  florace:
-    'Un hérisson des sous-bois, plein d’endurance. Chaque kilomètre le rend plus résistant, surtout en trail.',
-};
 
 /** Le starter choisi, en grand, sur le fond de son type. */
 function Showcase({ id }: { id: StarterId }) {
@@ -69,37 +57,34 @@ export function StarterPicker() {
   const user = useCurrentUser();
   const choose = useChooseStarter();
   const enterCamp = useEnterCamp();
+  const t = useMessages(playerMessages).picker;
+  const enterCampLabel = useMessages(playerMessages).enterCamp;
+  const vocabulary = gameVocabulary();
   const alreadyDone =
     choose.error instanceof ApiError && choose.error.code === 'PLAYER_ALREADY_ONBOARDED';
   const species = getSpecies(selected);
-  const strength = STAT_LABELS[species.strongStat];
+  const strength = vocabulary.stats[species.strongStat];
 
   if (joined) return <StarterReveal id={joined} />;
 
   // Le starter est présélectionné pour l'aperçu : le choix, qui ne se change pas, se confirme.
   const confirm = () =>
-    Alert.alert(
-      `Partir avec ${species.name} ?`,
-      'Votre premier compagnon ne pourra pas être changé. Vous capturerez d’autres créatures en courant.',
-      [
-        { text: 'Réfléchir encore', style: 'cancel' },
-        {
-          text: `Choisir ${species.name}`,
-          onPress: () =>
-            choose.mutate({ speciesId: selected }, { onSuccess: () => setJoined(selected) }),
-        },
-      ],
-    );
+    Alert.alert(t.confirmTitle(species.name), t.confirmBody, [
+      { text: t.thinkAgain, style: 'cancel' },
+      {
+        text: t.choose(species.name),
+        onPress: () =>
+          choose.mutate({ speciesId: selected }, { onSuccess: () => setJoined(selected) }),
+      },
+    ]);
 
   return (
     <View className="gap-5">
       <View className="gap-1">
         <Text variant="h1" role="heading">
-          Choisissez votre premier compagnon
+          {t.title}
         </Text>
-        <Text className="text-muted-foreground">
-          {`Bienvenue, ${user.displayName}. Il grandit à chaque mètre ; d’autres créatures vous suivront en chemin.`}
-        </Text>
+        <Text className="text-muted-foreground">{t.welcome(user.displayName)}</Text>
       </View>
 
       <Showcase id={selected} />
@@ -113,7 +98,7 @@ export function StarterPicker() {
               key={id}
               accessibilityRole="radio"
               accessibilityState={{ checked }}
-              accessibilityLabel={`${option.name}, type ${ELEMENT_LABELS[option.type]}`}
+              accessibilityLabel={t.optionLabel(option.name, vocabulary.elements[option.type])}
               onPress={() => setSelected(id)}
               className="flex-1 active:opacity-80"
             >
@@ -139,29 +124,29 @@ export function StarterPicker() {
 
       <PixelFrame variant="paper" raised contentClassName="gap-2 p-4">
         <Text className="font-pixel-bold text-ink text-xl">{species.name}</Text>
-        <Text className="text-ink">{PITCH[selected]}</Text>
+        <Text className="text-ink">{t.pitch[selected]}</Text>
         <View className="gap-0.5">
-          <Text className="text-ink text-sm">{`Atout : ${strength.name} · ${strength.fedBy}`}</Text>
-          <Text className="text-ink text-sm opacity-70">{`Animal réel : ${species.animal}`}</Text>
+          <Text className="text-ink text-sm">{t.strength(strength.name, strength.fedBy)}</Text>
+          <Text className="text-ink text-sm opacity-70">
+            {t.animal(animalName(species.animal))}
+          </Text>
         </View>
       </PixelFrame>
 
       {choose.isError ? (
         <Banner
           tone="error"
-          message={
-            alreadyDone ? 'Votre compagnon est déjà choisi.' : describeApiError(choose.error)
-          }
+          message={alreadyDone ? t.alreadyChosen : describeApiError(choose.error)}
         />
       ) : null}
       {alreadyDone ? (
         // Profil en cache resté à « non onboardé » (autre appareil) : on recharge pour ouvrir le camp.
         <Button size="lg" pending={enterCamp.isPending} onPress={() => enterCamp.mutate()}>
-          <Text>Découvrir le camp</Text>
+          <Text>{enterCampLabel}</Text>
         </Button>
       ) : (
         <Button size="lg" pending={choose.isPending} onPress={confirm}>
-          <Text>{`Partir avec ${species.name}`}</Text>
+          <Text>{t.go(species.name)}</Text>
         </Button>
       )}
     </View>

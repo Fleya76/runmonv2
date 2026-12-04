@@ -3,7 +3,9 @@ import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { z } from 'zod';
+import { pick } from '@/shared/i18n/messages';
 import { api } from '@/shared/lib/api';
+import { notificationMessages } from './i18n';
 
 /** Jeton enregistré auprès de l'API pendant cette session, à retirer à la déconnexion. */
 let registeredToken: string | null = null;
@@ -46,7 +48,7 @@ export async function registerForPush(): Promise<boolean> {
 
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('default', {
-      name: 'Jeu',
+      name: pick(notificationMessages).channel,
       importance: Notifications.AndroidImportance.DEFAULT,
     });
   }

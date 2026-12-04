@@ -4,7 +4,10 @@ import { View } from 'react-native';
 import { QueryState } from '@/shared/components/query-state';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
+import { missionTitle } from '@/shared/i18n/game';
+import { useMessages } from '@/shared/i18n/messages';
 import { rewardHaptic } from '@/shared/lib/haptics';
+import { missionMessages } from '../i18n';
 import { missionProgressText, runFirst, splitDailyMissions } from '../mission-text';
 import { useClaimMission, useMissions, useRerollMission } from '../missions-queries';
 import { QuestScroll } from './quest-scroll';
@@ -21,17 +24,18 @@ function MissionCard({
 }) {
   const claim = useClaimMission();
   const reroll = useRerollMission();
+  const t = useMessages(missionMessages);
   const ref = { day: mission.day, slot: mission.slot };
 
   return (
     <QuestScroll
-      title={mission.title}
+      title={missionTitle(mission.missionId, mission.title)}
       value={mission.target > 0 ? mission.progress / mission.target : 0}
       progressText={missionProgressText(mission)}
       reward={mission.reward}
       completed={mission.completed}
       claimed={mission.claimed}
-      note={isToday ? null : 'Mission d’hier : à réclamer aujourd’hui.'}
+      note={isToday ? null : t.yesterday}
       claim={{
         onPress: () => claim.mutate(ref, { onSuccess: rewardHaptic }),
         pending: claim.isPending,
@@ -40,10 +44,7 @@ function MissionCard({
       reroll={
         canReroll
           ? {
-              label:
-                mission.kind === 'run'
-                  ? 'Remplacer par une mission sans sortie'
-                  : 'Remplacer cette mission',
+              label: mission.kind === 'run' ? t.rerollRun : t.reroll,
               onPress: () => reroll.mutate(ref),
               pending: reroll.isPending,
               error: reroll.error,
@@ -58,6 +59,7 @@ function MissionCard({
 export function MissionList() {
   const { data, error, refetch } = useMissions();
   const [allShown, setAllShown] = useState(false);
+  const t = useMessages(missionMessages);
   // Un rafraîchissement raté garde les quêtes déjà chargées ; sans elles, on propose de réessayer.
   if (!data && error) {
     return (
@@ -65,7 +67,7 @@ export function MissionList() {
         isPending={false}
         error={error}
         onRetry={() => void refetch()}
-        loadingLabel="Chargement des quêtes"
+        loadingLabel={t.loading}
       />
     );
   }
@@ -88,9 +90,9 @@ export function MissionList() {
   return (
     <View className="gap-3">
       <Text variant="h4" role="heading">
-        Quêtes du jour
+        {t.daily}
       </Text>
-      <Text variant="muted">Un bonus, pas une obligation : rien n’est perdu si vous passez.</Text>
+      <Text variant="muted">{t.dailyHint}</Text>
       {shown.map(card)}
       {allShown ? folded.map(card) : null}
       {folded.length > 0 ? (
@@ -99,11 +101,7 @@ export function MissionList() {
           accessibilityState={{ expanded: allShown }}
           onPress={() => setAllShown((open) => !open)}
         >
-          <Text>
-            {allShown
-              ? 'Replier'
-              : `Voir ${folded.length > 1 ? `les ${folded.length} autres quêtes` : 'l’autre quête'}`}
-          </Text>
+          <Text>{allShown ? t.fold : t.showOthers(folded.length)}</Text>
         </Button>
       ) : null}
       <WeeklyMissions weekly={data.weekly} />

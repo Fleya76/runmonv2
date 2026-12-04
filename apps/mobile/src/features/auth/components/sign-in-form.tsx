@@ -11,12 +11,15 @@ import { Banner } from '@/shared/components/banner';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
 import { TextField } from '@/shared/components/text-field';
-import { applyApiError } from '@/shared/lib/form-errors';
+import { useMessages } from '@/shared/i18n/messages';
+import { applyApiError, fieldError } from '@/shared/lib/form-errors';
+import { authMessages } from '../i18n';
 import { useAuth } from '../auth-provider';
 import { AuthHeader } from './auth-header';
 
 export function SignInForm() {
   const { signIn } = useAuth();
+  const t = useMessages(authMessages);
   const {
     control,
     handleSubmit,
@@ -33,7 +36,7 @@ export function SignInForm() {
       await signIn(values);
     } catch (error) {
       applyApiError(error, setError, {
-        [AuthErrorCode.InvalidCredentials]: 'E-mail ou mot de passe incorrect.',
+        [AuthErrorCode.InvalidCredentials]: t.signIn.invalidCredentials,
       });
     }
   });
@@ -41,14 +44,14 @@ export function SignInForm() {
   return (
     <>
       <AuthHeader />
-      <Text variant="h1">Connexion</Text>
+      <Text variant="h1">{t.signIn.title}</Text>
       {errors.root?.message && <Banner tone="error" message={errors.root.message} />}
       <Controller
         control={control}
         name="email"
         render={({ field }) => (
           <TextField
-            label="E-mail"
+            label={t.email}
             autoCapitalize="none"
             autoComplete="email"
             keyboardType="email-address"
@@ -56,7 +59,7 @@ export function SignInForm() {
             value={field.value}
             onChangeText={field.onChange}
             onBlur={field.onBlur}
-            error={errors.email?.message}
+            error={fieldError(errors.email, t.fields.email)}
             ref={field.ref}
             returnKeyType="next"
             submitBehavior="submit"
@@ -69,14 +72,14 @@ export function SignInForm() {
         name="password"
         render={({ field }) => (
           <TextField
-            label="Mot de passe"
+            label={t.password}
             secureTextEntry
             autoComplete="current-password"
             textContentType="password"
             value={field.value}
             onChangeText={field.onChange}
             onBlur={field.onBlur}
-            error={errors.password?.message}
+            error={fieldError(errors.password, t.fields.currentPassword)}
             ref={field.ref}
             returnKeyType="go"
             onSubmitEditing={() => void onSubmit()}
@@ -84,17 +87,17 @@ export function SignInForm() {
         )}
       />
       <Button pending={isSubmitting} onPress={() => void onSubmit()}>
-        <Text>Se connecter</Text>
+        <Text>{t.signIn.submit}</Text>
       </Button>
       <Link href="/forgot-password" asChild>
         <Button variant="link">
-          <Text>Mot de passe oublié ?</Text>
+          <Text>{t.signIn.forgot}</Text>
         </Button>
       </Link>
       {/* Remplace l'écran : basculer entre connexion et inscription n'empile pas d'écrans. */}
       <Link href="/sign-up" replace asChild>
         <Button variant="link">
-          <Text>Créer un compte</Text>
+          <Text>{t.signIn.createAccount}</Text>
         </Button>
       </Link>
     </>

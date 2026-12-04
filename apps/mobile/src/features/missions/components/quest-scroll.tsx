@@ -5,9 +5,11 @@ import { PixelFrame } from '@/shared/components/pixel-frame';
 import { ProgressBar } from '@/shared/components/progress-bar';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
+import { useMessages } from '@/shared/i18n/messages';
 import { describeApiError } from '@/shared/lib/form-errors';
 import { formatNumber } from '@/shared/lib/format';
 import { cn } from '@/shared/lib/utils';
+import { missionMessages } from '../i18n';
 
 /**
  * Quête en parchemin (docs/design/direction-artistique.md § 4.5) : titre, barre à
@@ -36,14 +38,15 @@ export function QuestScroll({
   claim: { onPress: () => void; pending: boolean; error: unknown };
   reroll?: { label: string; onPress: () => void; pending: boolean; error: unknown } | null;
 }) {
+  const t = useMessages(missionMessages);
   const ready = completed && !claimed;
   const error = claim.error ?? reroll?.error ?? null;
   const rewardLabel = [
-    `${formatNumber(reward.foulees)} Foulées`,
+    t.foulees(formatNumber(reward.foulees)),
     reward.xp ? `${formatNumber(reward.xp)} XP` : null,
   ]
     .filter(Boolean)
-    .join(' et ');
+    .join(t.and);
 
   return (
     <PixelFrame
@@ -69,12 +72,12 @@ export function QuestScroll({
           </Pressable>
         ) : null}
       </View>
-      <ProgressBar tone="reward" value={value} label={`Avancement : ${progressText}`} />
+      <ProgressBar tone="reward" value={value} label={t.progress(progressText)} />
       <View className="flex-row items-center justify-between gap-2">
         <Text className="text-ink text-sm">{progressText}</Text>
         <View
           accessible
-          accessibilityLabel={`Récompense : ${rewardLabel}`}
+          accessibilityLabel={t.rewardLabel(rewardLabel)}
           className="flex-row items-center gap-1"
         >
           <GameIcon name="coin" size={24} />
@@ -91,10 +94,10 @@ export function QuestScroll({
       {error ? <Banner tone="error" message={describeApiError(error)} /> : null}
       {claimed ? (
         // Encre, pas `leaf-dark` : le parchemin estompé ferait tomber le vert sous 4,5:1.
-        <Text className="font-pixel text-ink text-sm">{`Reçu : ${rewardLabel}`}</Text>
+        <Text className="font-pixel text-ink text-sm">{t.received(rewardLabel)}</Text>
       ) : ready ? (
         <Button variant="reward" pending={claim.pending} onPress={claim.onPress}>
-          <Text>Réclamer</Text>
+          <Text>{t.claim}</Text>
         </Button>
       ) : null}
     </PixelFrame>
@@ -103,10 +106,11 @@ export function QuestScroll({
 
 /** Piste à jalons vers un coffre : un cran par mission terminée. */
 export function MilestoneTrack({ done, needed }: { done: number; needed: number }) {
+  const t = useMessages(missionMessages);
   return (
     <View
       accessible
-      accessibilityLabel={`${Math.min(done, needed)} missions sur ${needed} pour ouvrir le coffre`}
+      accessibilityLabel={t.milestones(Math.min(done, needed), needed)}
       className="flex-row items-center gap-2"
     >
       {Array.from({ length: needed }, (_, index) => (

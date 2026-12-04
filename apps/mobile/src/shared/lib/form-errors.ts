@@ -3,7 +3,7 @@ import { apiErrorMessage } from '../i18n/api-errors';
 import { commonMessages } from '../i18n/common';
 import { getLocale } from '../i18n/locale';
 import { pick } from '../i18n/messages';
-import type { FieldValues, Path, UseFormSetError } from 'react-hook-form';
+import type { FieldError, FieldValues, Path, UseFormSetError } from 'react-hook-form';
 
 /**
  * Message d'une erreur d'API, jamais d'après le texte du serveur sauf en français :
@@ -40,4 +40,18 @@ export function applyApiError<T extends FieldValues>(
     }
   }
   setError('root', { message: describeApiError(error) });
+}
+
+/**
+ * Message d'un champ invalide, choisi par le type de l'erreur de validation
+ * (`too_small`, `invalid_format`…) : les schémas des contrats écrivent en français,
+ * ou pas du tout (message anglais par défaut de Zod). Sans message prévu pour ce
+ * type (erreur de champ renvoyée par le serveur), le texte reçu est gardé.
+ */
+export function fieldError(
+  error: FieldError | undefined,
+  messages: Partial<Record<string, string>>,
+): string | undefined {
+  if (!error) return undefined;
+  return messages[error.type] ?? error.message;
 }

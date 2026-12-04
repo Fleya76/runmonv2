@@ -9,10 +9,12 @@ import { ProgressBar } from '@/shared/components/progress-bar';
 import { QueryState } from '@/shared/components/query-state';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
+import { useMessages } from '@/shared/i18n/messages';
 import { api } from '@/shared/lib/api';
 import { describeApiError } from '@/shared/lib/form-errors';
 import { gameKeys } from '@/shared/lib/query-keys';
 import { rewardHaptic } from '@/shared/lib/haptics';
+import { seasonMessages } from '../i18n';
 import { lastSeasonText, legendaryText, seasonResetText, seasonTimeLeft } from '../season-text';
 
 function useSeason() {
@@ -57,6 +59,7 @@ export function SeasonCard() {
   const { data: season, error: loadError, refetch } = useSeason();
   const legendary = useClaimLegendary();
   const reward = useClaimSeasonReward();
+  const t = useMessages(seasonMessages);
   if (!season) {
     // Chargement : rien (la carte est une section de l'Arène). Échec : le dire et réessayer.
     return loadError ? (
@@ -64,7 +67,7 @@ export function SeasonCard() {
         isPending={false}
         error={loadError}
         onRetry={() => void refetch()}
-        loadingLabel="Chargement de la saison"
+        loadingLabel={t.loading}
       />
     ) : null;
   }
@@ -81,7 +84,7 @@ export function SeasonCard() {
       <View className="flex-row items-center gap-2">
         <GameIcon name="crystal" size={36} />
         <View className="flex-1">
-          <Text variant="h4">Saison en cours</Text>
+          <Text variant="h4">{t.title}</Text>
           <Text variant="micro">{timeLeftNow(season.endsAt)}</Text>
         </View>
       </View>
@@ -91,7 +94,7 @@ export function SeasonCard() {
           <ProgressBar
             tone="reward"
             value={quest.target > 0 ? quest.points / quest.target : 0}
-            label={`Quête du légendaire : ${quest.points} sur ${quest.target} points`}
+            label={t.questLabel(quest.points, quest.target)}
           />
         </View>
         <CreatureAvatar speciesId={quest.speciesId} size={64} silhouette={!quest.done} />
@@ -105,7 +108,7 @@ export function SeasonCard() {
           pending={legendary.isPending}
           onPress={() => legendary.mutate(undefined, { onSuccess: rewardHaptic })}
         >
-          <Text>Recevoir le légendaire</Text>
+          <Text>{t.claimLegendary}</Text>
         </Button>
       ) : null}
       {season.lastSeason ? (
@@ -117,7 +120,7 @@ export function SeasonCard() {
               pending={reward.isPending}
               onPress={() => reward.mutate(undefined, { onSuccess: rewardHaptic })}
             >
-              <Text>{`Prendre ${season.lastSeason.foulees} Foulées`}</Text>
+              <Text>{t.claimReward(season.lastSeason.foulees)}</Text>
             </Button>
           )}
         </>
