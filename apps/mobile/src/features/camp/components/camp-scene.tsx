@@ -11,9 +11,11 @@ import { Badge } from '@/shared/components/badge';
 import { CampBackdrop } from '@/shared/components/camp-backdrop';
 import { PixelFrame } from '@/shared/components/pixel-frame';
 import { Text } from '@/shared/components/ui/text';
+import { useMessages } from '@/shared/i18n/messages';
 import { useStepBob } from '@/shared/lib/use-step-bob';
 import { cn } from '@/shared/lib/utils';
 import type { CampMessage, DayPhase } from '../camp-text';
+import { campMessages } from '../i18n';
 
 export function CampScene({
   phase,
@@ -38,6 +40,7 @@ export function CampScene({
   onWildPress: () => void;
 }) {
   const reduceMotion = useReducedMotion();
+  const t = useMessages(campMessages);
   const idle = useStepBob();
   const hop = useSharedValue(0);
 
@@ -68,7 +71,7 @@ export function CampScene({
       {wildSpeciesId ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Une créature sauvage vous a suivi : voir la rencontre"
+          accessibilityLabel={t.scene.wild}
           onPress={onWildPress}
           className="absolute bottom-6 left-4 active:opacity-80"
         >
@@ -82,7 +85,7 @@ export function CampScene({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={activeLabel}
-            accessibilityHint="Ouvre sa fiche"
+            accessibilityHint={t.scene.openSheet}
             onPress={pressCreature}
           >
             <View

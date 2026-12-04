@@ -14,6 +14,7 @@ import { GameIcon } from '@/shared/components/game-icon';
 import { PixelFrame } from '@/shared/components/pixel-frame';
 import { QueryState } from '@/shared/components/query-state';
 import { Text } from '@/shared/components/ui/text';
+import { useMessages } from '@/shared/i18n/messages';
 import type { PixelIconName } from '@/shared/lib/pixel-art';
 import { useColors } from '@/shared/lib/theme';
 import {
@@ -23,14 +24,15 @@ import {
   claimableCount,
   dayPhase,
   homeXpText,
-  IMPORT_INVITE,
+  importInvite,
   isFirstVisit,
   nextRunPanel,
   questsLabel,
-  RUN_XP_EXAMPLE,
+  runXpExample,
   showImportInvite,
   streakLabel,
 } from '../camp-text';
+import { campMessages } from '../i18n';
 import { CampScene } from './camp-scene';
 import { NextRunPanel } from './next-run-panel';
 
@@ -94,6 +96,7 @@ function QuickAction({
  */
 export function CampScreen() {
   const router = useRouter();
+  const t = useMessages(campMessages);
   const colors = useColors();
   const queryClient = useQueryClient();
   const { height } = useWindowDimensions();
@@ -188,7 +191,7 @@ export function CampScreen() {
           phase={phase}
           compact={height < COMPACT_HEIGHT}
           activeSpeciesId={active?.speciesId ?? null}
-          activeLabel={active ? `${activeName}, niveau ${active.level}, créature active` : ''}
+          activeLabel={active ? t.scene.active(activeName, active.level) : ''}
           message={message}
           onBubblePress={() => go(message.target)}
           onCreaturePress={openActive}
@@ -202,7 +205,7 @@ export function CampScreen() {
               isPending={false}
               error={loadError}
               onRetry={() => void refresh()}
-              loadingLabel="Chargement du camp"
+              loadingLabel={t.loading}
             />
           </View>
         ) : null}
@@ -212,24 +215,22 @@ export function CampScreen() {
           <View className="flex-row gap-2 px-4">
             <QuickAction
               icon="scroll"
-              label="Quêtes"
+              label={t.quick.quests}
               accessibilityLabel={questsLabel(claimable)}
               alert={claimable > 0}
               onPress={() => scrollTo('missions')}
             />
             <QuickAction
               icon="paw"
-              label="Rencontres"
-              accessibilityLabel={
-                drops.length > 0 ? `Rencontres, ${drops.length} en attente` : 'Rencontres'
-              }
+              label={t.quick.drops}
+              accessibilityLabel={t.quick.dropsLabel(drops.length)}
               count={drops.length}
               calm={drops.length > CALM_DROPS}
               onPress={() => scrollTo('drops')}
             />
             <QuickAction
               icon="flag"
-              label="Série"
+              label={t.quick.streak}
               accessibilityLabel={streakLabel(player)}
               count={player.streakWeeks}
               // Un compte de semaines n'est pas une alerte : pastille sombre, pas rouge.
@@ -238,8 +239,8 @@ export function CampScreen() {
             />
             <QuickAction
               icon="social"
-              label="Équipe"
-              accessibilityLabel="Équipe et boss de la semaine"
+              label={t.quick.crew}
+              accessibilityLabel={t.quick.crewLabel}
               onPress={() => router.push('/crew')}
             />
           </View>
@@ -249,10 +250,10 @@ export function CampScreen() {
           <View className="px-4">
             <PixelFrame variant="panel" raised contentClassName="gap-3 p-4">
               <Text variant="label" className="text-paper">
-                Une sortie interrompue a été retrouvée.
+                {t.interrupted}
               </Text>
               <Button onPress={startRun}>
-                <Text>La reprendre ou l’enregistrer</Text>
+                <Text>{t.resumeOrSave}</Text>
               </Button>
             </PixelFrame>
           </View>
@@ -266,11 +267,11 @@ export function CampScreen() {
           <View className="px-4">
             <PixelFrame variant="panel" raised contentClassName="gap-3 p-4">
               <Text variant="label" className="text-paper">
-                {IMPORT_INVITE.title}
+                {importInvite().title}
               </Text>
-              <Text variant="muted">{IMPORT_INVITE.body}</Text>
+              <Text variant="muted">{importInvite().body}</Text>
               <Button variant="secondary" onPress={() => router.push('/activities')}>
-                <Text>{IMPORT_INVITE.action}</Text>
+                <Text>{importInvite().action}</Text>
               </Button>
             </PixelFrame>
           </View>
@@ -280,7 +281,7 @@ export function CampScreen() {
         {player && !firstVisit && player.homeXp.today > 0 ? (
           <View className="gap-1 px-4">
             <Text className="text-sky-light">{homeXpText(player.homeXp.today)}</Text>
-            <Text variant="muted">{RUN_XP_EXAMPLE}</Text>
+            <Text variant="muted">{runXpExample()}</Text>
           </View>
         ) : null}
 

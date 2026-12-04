@@ -1,7 +1,9 @@
 import type { Creature, Player } from '@runmon/contracts';
 import { ACTIVE_WEEK_MIN_RUNS, RULES } from '@runmon/game-core';
+import { pick } from '../../shared/i18n/messages';
 import type { DayPhase } from '../../shared/components/camp-backdrop';
 import { formatDistance, formatNumber } from '../../shared/lib/format';
+import { campMessages } from './i18n';
 
 export type { DayPhase };
 
@@ -98,101 +100,48 @@ export function campMessage(state: {
   loading?: boolean;
 }): CampMessage {
   const { drops, claimable, sieges, active, activeName, run, loading = false } = state;
+  const t = pick(campMessages).bubble;
   if (drops > 0) {
     // Au-delà de 3, un compte précis se lit comme une dette (ADR 0035) : elles attendent.
-    if (drops > CALM_DROPS) {
-      return {
-        text: 'Des créatures sauvages vous attendent au camp, sans se presser.',
-        hint: 'Touchez pour voir la plus rare',
-        target: 'drops',
-      };
-    }
-    return {
-      text:
-        drops > 1
-          ? `${drops} créatures sauvages vous ont suivi !`
-          : 'Une créature sauvage vous a suivi !',
-      hint: 'Touchez pour l’affronter',
-      target: 'drops',
-    };
+    if (drops > CALM_DROPS) return { text: t.manyDrops, hint: t.seeRarest, target: 'drops' };
+    return { text: t.drops(drops), hint: t.fight, target: 'drops' };
   }
   if (active?.evolution.canEvolve) {
-    return {
-      text: `${activeName} est prête à évoluer !`,
-      hint: 'Touchez pour ouvrir sa fiche',
-      target: 'creature',
-    };
+    return { text: t.canEvolve(activeName), hint: t.openSheet, target: 'creature' };
   }
   if (claimable > 0) {
-    return {
-      text:
-        claimable > 1
-          ? `${claimable} récompenses vous attendent !`
-          : 'Une récompense vous attend !',
-      hint: 'Touchez pour voir vos quêtes',
-      target: 'missions',
-    };
+    return { text: t.rewards(claimable), hint: t.seeQuests, target: 'missions' };
   }
   if (sieges > 0) {
-    return {
-      text: sieges > 1 ? `${sieges} sièges à jouer.` : 'Un siège vous attend.',
-      hint: 'Touchez pour le lancer',
-      target: 'sieges',
-    };
+    return { text: t.sieges(sieges), hint: t.launch, target: 'sieges' };
   }
   // La semaine de repos vient de servir : le dire, une semaine durant (ADR 0035).
   if (run?.restWeekUsed) {
-    return {
-      text: `Votre série de ${weeksText(run.streakWeeks)} tient : semaine de repos utilisée.`,
-      hint: null,
-      target: null,
-    };
+    return { text: t.restUsed(weeksText(run.streakWeeks)), hint: null, target: null };
   }
   if (run && streakAtRisk(run)) {
-    const missing = runsMissingThisWeek(run);
-    return {
-      text:
-        missing > 1
-          ? `Encore ${missing} sorties cette semaine pour garder votre série !`
-          : 'Plus qu’une sortie cette semaine pour garder votre série !',
-      hint: 'Touchez pour courir',
-      target: 'run',
-    };
+    return { text: t.streakAtRisk(runsMissingThisWeek(run)), hint: t.goRun, target: 'run' };
   }
   if (!active && loading) {
-    return { text: 'Le camp s’éveille…', hint: null, target: null };
+    return { text: t.waking, hint: null, target: null };
   }
   if (!active) {
-    return {
-      text: 'Choisissez une créature active pour partir courir.',
-      hint: 'Touchez pour voir vos créatures',
-      target: 'creatures',
-    };
+    return { text: t.pickActive, hint: t.seeCreatures, target: 'creatures' };
   }
   if (run?.totals.activities === 0) {
-    return {
-      text: `${activeName} grandit à chaque mètre couru. On y va ?`,
-      hint: 'Touchez pour votre première sortie',
-      target: 'run',
-    };
+    return { text: t.firstRun(activeName), hint: t.firstRunHint, target: 'run' };
   }
   // Jour de repos (ADR 0035) : le repos se valorise, il ne se rattrape pas.
   if (run && run.restDays > 0 && runsMissingThisWeek(run) === 0) {
     return {
-      text: `${activeName} récupère. Prochaine sortie : +${restBonusPercent(run.restDays)} % d’XP.`,
+      text: t.resting(activeName, restBonusPercent(run.restDays)),
       hint: null,
       target: null,
     };
   }
   const left = metersToNextLevel(active);
-  if (left === null) {
-    return { text: `${activeName} est au sommet de sa forme.`, hint: null, target: null };
-  }
-  return {
-    text: `Encore ${formatDistance(left)} avant le niveau ${active.level + 1}.`,
-    hint: null,
-    target: null,
-  };
+  if (left === null) return { text: t.maxed(activeName), hint: null, target: null };
+  return { text: t.toNextLevel(formatDistance(left), active.level + 1), hint: null, target: null };
 }
 
 /** Bonus d'XP de repos, en pourcentage, pour une sortie commencée maintenant. */
@@ -220,16 +169,12 @@ export function nextRunPanel(state: {
   runMissions: number;
 }): NextRunPanel {
   const { run, active, activeName, runMissions } = state;
+  const t = pick(campMessages).panel;
   // Première sortie : seulement l'essentiel, pas encore de bonus de repos ni de série.
   if (run.totals.activities === 0) {
     return {
-      title: 'Votre première sortie',
-      lines: [
-        active
-          ? `${activeName} gagne 1 XP par mètre couru.`
-          : 'Votre créature active gagne 1 XP par mètre couru.',
-        'Une créature sauvage peut vous suivre dès 1 km.',
-      ],
+      title: t.firstTitle,
+      lines: [active ? t.xpPerMeter(activeName) : t.xpPerMeterGeneric, t.dropFrom1km],
     };
   }
 
@@ -237,55 +182,41 @@ export function nextRunPanel(state: {
   const lines: string[] = [];
   const missing = runsMissingThisWeek(run);
   if (missing > 0 && run.streakWeeks > 0 && run.restWeeks > 0) {
-    lines.push(
-      `Série de ${weeksText(run.streakWeeks)} protégée : une semaine de repos est en réserve.`,
-    );
+    lines.push(t.protected(weeksText(run.streakWeeks)));
   } else if (missing > 0 && run.streakWeeks > 0) {
-    const runs = missing > 1 ? `${missing} sorties` : '1 sortie';
-    lines.push(`Encore ${runs} pour garder votre série de ${weeksText(run.streakWeeks)}.`);
+    lines.push(t.keepStreak(missing, weeksText(run.streakWeeks)));
   } else if (missing > 0) {
-    lines.push(
-      missing > 1
-        ? `${missing} sorties cette semaine lancent une série : plus de rencontres.`
-        : 'Encore 1 sortie cette semaine pour lancer une série : plus de rencontres.',
-    );
+    lines.push(t.startStreak(missing));
   }
   const left = active ? metersToNextLevel(active) : null;
   if (active && left !== null) {
-    lines.push(`${activeName} : niveau ${active.level + 1} dans ${formatDistance(left)}.`);
+    lines.push(t.nextLevel(activeName, active.level + 1, formatDistance(left)));
   }
-  if (rest > 0) lines.push(`Bonus de repos : +${rest} % d’XP.`);
-  if (runMissions > 0) {
-    lines.push(
-      runMissions > 1 ? `${runMissions} quêtes avancent en courant.` : '1 quête avance en courant.',
-    );
-  }
-  if (lines.length === 0) lines.push('Chaque mètre couru fait progresser votre équipe.');
-  return { title: 'Prochaine sortie', lines: lines.slice(0, MAX_PERK_LINES) };
+  if (rest > 0) lines.push(t.restBonus(rest));
+  if (runMissions > 0) lines.push(t.quests(runMissions));
+  if (lines.length === 0) lines.push(t.progress);
+  return { title: t.title, lines: lines.slice(0, MAX_PERK_LINES) };
 }
 
 function weeksText(weeks: number): string {
-  return weeks > 1 ? `${formatNumber(weeks)} semaines` : '1 semaine';
+  return pick(campMessages).weeks(formatNumber(weeks), weeks > 1);
 }
 
 /** Libellé accessible du raccourci « Quêtes » : les récompenses prêtes, au bon nombre. */
 export function questsLabel(claimable: number): string {
-  if (claimable <= 0) return 'Quêtes';
-  return claimable > 1
-    ? `Quêtes, ${formatNumber(claimable)} récompenses à réclamer`
-    : 'Quêtes, 1 récompense à réclamer';
+  const t = pick(campMessages);
+  if (claimable <= 0) return t.quick.quests;
+  return t.questsLabel(formatNumber(claimable), claimable > 1);
 }
 
 /** Raccourci « Série » : semaines de série, et ce qui manque cette semaine. */
 export function streakLabel(run: RunState): string {
+  const t = pick(campMessages).streak;
   const missing = runsMissingThisWeek(run);
-  const base =
-    run.streakWeeks > 0 ? `Série de ${weeksText(run.streakWeeks)}` : 'Aucune série en cours';
-  if (missing === 0) return `${base}, semaine validée`;
-  if (run.restWeeks > 0 && run.streakWeeks > 0) return `${base}, semaine de repos en réserve`;
-  return missing > 1
-    ? `${base}, ${missing} sorties à faire cette semaine`
-    : `${base}, 1 sortie à faire cette semaine`;
+  const base = run.streakWeeks > 0 ? t.of(weeksText(run.streakWeeks)) : t.none;
+  if (missing === 0) return t.done(base);
+  if (run.restWeeks > 0 && run.streakWeeks > 0) return t.rest(base);
+  return t.missing(base, missing);
 }
 
 /**
@@ -293,11 +224,13 @@ export function streakLabel(run: RunState): string {
  * de plafond affiché ni de barre à remplir chaque jour (ADR 0035).
  */
 export function homeXpText(today: number): string {
-  return `${formatNumber(today)} XP gagnés aujourd’hui sans courir.`;
+  return pick(campMessages).homeXp(formatNumber(today));
 }
 
 /** XP gagnée en courant : 1 XP par mètre, pour comparer à l'XP du jour sans courir. */
-export const RUN_XP_EXAMPLE = `En courant : 1 XP par mètre, soit ${formatNumber(5000)} XP pour 5 km.`;
+export function runXpExample(): string {
+  return pick(campMessages).runXpExample(formatNumber(5000));
+}
 
 /**
  * Invitation à importer ses sorties récentes (Strava, Apple Santé, Health Connect,
@@ -318,8 +251,6 @@ export function isFirstVisit(run: Pick<RunState, 'totals'> | undefined): boolean
   return run?.totals.activities === 0;
 }
 
-export const IMPORT_INVITE = {
-  title: 'Vous courez déjà avec une montre ?',
-  body: `Importez vos sorties des ${RULES.import.maxAgeDays} derniers jours depuis Strava, Apple Santé ou Health Connect : elles comptent tout de suite pour vos créatures.`,
-  action: 'Importer mes sorties',
-} as const;
+export function importInvite() {
+  return pick(campMessages).importInvite;
+}

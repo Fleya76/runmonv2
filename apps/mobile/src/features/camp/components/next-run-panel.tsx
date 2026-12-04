@@ -3,7 +3,9 @@ import { GameIcon } from '@/shared/components/game-icon';
 import { PixelFrame } from '@/shared/components/pixel-frame';
 import { Button } from '@/shared/components/ui/button';
 import { Text } from '@/shared/components/ui/text';
+import { useMessages } from '@/shared/i18n/messages';
 import type { NextRunPanel as NextRunPanelContent } from '../camp-text';
+import { campMessages } from '../i18n';
 
 /**
  * Ce que la prochaine sortie rapporterait, avec l'action « Courir » : l'orange
@@ -16,6 +18,7 @@ export function NextRunPanel({
   content: NextRunPanelContent;
   onRun: () => void;
 }) {
+  const t = useMessages(campMessages).panel;
   return (
     <PixelFrame ring="ember" contentClassName="gap-3 p-3">
       <View className="flex-row items-center gap-2">
@@ -32,8 +35,8 @@ export function NextRunPanel({
           </View>
         ))}
       </View>
-      <Button size="lg" onPress={onRun} accessibilityLabel="Courir : commencer une sortie">
-        <Text>Courir</Text>
+      <Button size="lg" onPress={onRun} accessibilityLabel={t.runLabel}>
+        <Text>{t.run}</Text>
       </Button>
     </PixelFrame>
   );
