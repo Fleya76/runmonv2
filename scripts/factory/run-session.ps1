@@ -89,10 +89,20 @@ function Reset-Worktree {
 # Runs one Claude session, waiting through usage limits. Returns done|idle|blocked|paused|error.
 function Invoke-ClaudeSession {
     $prompt = "Execute les instructions de docs/factory/prompts/$Role.md"
-    $claudeArgs = @($prompt, '-p', '--output-format', 'json', '--settings', $FactoryPermissions)
+    $resumePrompt = 'La limite de tokens a coupe ta session. Reprends la meme tache la ou tu t es arrete, sur la meme branche, puis termine par la ligne FACTORY_STATUS.'
+    $commonArgs = @('-p', '--output-format', 'json', '--settings', $FactoryPermissions)
+    # Set after a usage limit: the next attempt resumes that conversation instead of starting over.
+    $resumeId = $null
     for ($attempt = 1; $attempt -le 6; $attempt++) {
         if (Test-FactoryPaused) { return 'paused' }
-        Write-Log "Claude session start (attempt $attempt)."
+        if ($resumeId) {
+            $claudeArgs = @($resumePrompt, '--resume', $resumeId) + $commonArgs
+            Write-Log "Claude session resume $resumeId (attempt $attempt)."
+        }
+        else {
+            $claudeArgs = @($prompt) + $commonArgs
+            Write-Log "Claude session start (attempt $attempt)."
+        }
         Push-Location $FactoryWorktree
         $output = (& claude @claudeArgs 2>&1 | ForEach-Object { "$_" }) -join "`n"
         $exitCode = $LASTEXITCODE
@@ -100,11 +110,13 @@ function Invoke-ClaudeSession {
 
         $result = $output
         $isError = $exitCode -ne 0
+        $sessionId = $null
         $jsonStart = $output.IndexOf('{"')
         if ($jsonStart -ge 0) {
             try {
                 $json = $output.Substring($jsonStart) | ConvertFrom-Json
                 $result = [string]$json.result
+                $sessionId = [string]$json.session_id
                 $isError = [bool]$json.is_error -or $isError
                 Write-Log ("Session end: exit {0}, cost {1} USD, {2} turns." -f $exitCode, $json.total_cost_usd, $json.num_turns)
             }
@@ -120,8 +132,15 @@ function Invoke-ClaudeSession {
                 Write-Log "Usage limit, reset in $waitMinutes min: too long, next scheduled run will retry."
                 return 'error'
             }
+            if ($sessionId) { $resumeId = $sessionId }
             Write-Log ("Usage limit: waiting until {0:HH:mm}." -f $reset)
             if (-not (Wait-Until $reset)) { return 'paused' }
+            continue
+        }
+        if ($isError -and $resumeId) {
+            # The conversation could not be resumed: start a fresh session on the next attempt.
+            Write-Log "Resume of $resumeId failed (exit $exitCode): starting a fresh session."
+            $resumeId = $null
             continue
         }
         if ($isError) {
