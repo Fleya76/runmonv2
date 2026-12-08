@@ -32,37 +32,39 @@ staging et en production.
 
 ## Variables d'environnement de l'API
 
-| Variable                                   | Requis    | Défaut                 | Rôle                                                                                                                                     |
-| ------------------------------------------ | --------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `NODE_ENV`                                 | oui       | —                      | `development`, `test`, `staging`, `production`                                                                                           |
-| `DATABASE_URL`                             | oui       | —                      | PostgreSQL de l'application (compte aux droits minimaux : pas de `CREATE DATABASE`)                                                      |
-| `WEB_APP_URL`                              | oui       | —                      | URL du web, pour les liens des e-mails                                                                                                   |
-| `CORS_ORIGINS`                             | non       | vide                   | Origines web autorisées, séparées par des virgules                                                                                       |
-| `PORT`                                     | non       | `3000`                 |                                                                                                                                          |
-| `LOG_LEVEL`                                | non       | `info`                 | `fatal` … `trace`, `silent`                                                                                                              |
-| `TRUST_PROXY_HOPS`                         | non       | `0`                    | Nombre de proxys devant l'API (IP réelle pour la limitation de débit)                                                                    |
-| `SESSION_TTL_DAYS`                         | non       | `30`                   | Durée des sessions                                                                                                                       |
-| `COOKIE_DOMAIN`                            | non       | —                      | Domaine parent si web et API sont sur des sous-domaines distincts                                                                        |
-| `COOKIE_SECURE`                            | non       | `true` hors dev/test   | Interdit à `false` en staging/production                                                                                                 |
-| `AUTH_RATE_LIMIT_PER_MINUTE`               | non       | `10`                   | Tentatives par minute et par IP sur les routes d'authentification                                                                        |
-| `MOBILE_MIN_VERSION`                       | non       | —                      | Version mobile minimale (x.y.z) ; en dessous, réponse 426                                                                                |
-| `MAIL_TRANSPORT`                           | non       | `log`                  | `smtp` imposé en staging/production                                                                                                      |
-| `SMTP_URL`, `MAIL_FROM`                    | si smtp   | —                      | Envoi des e-mails                                                                                                                        |
-| `PUSH_TRANSPORT`                           | non       | `log`                  | Notifications push : `expo` imposé en staging/production (ADR 0022)                                                                      |
-| `EXPO_ACCESS_TOKEN`                        | non       | —                      | Seulement si la « sécurité renforcée des notifications » Expo est activée (secret)                                                       |
-| `PUSH_DISPATCH_INTERVAL_MS`                | non       | `10000`                | Intervalle d'envoi de la file des notifications ; `0` la coupe                                                                           |
-| `API_PUBLIC_URL`                           | si Strava | —                      | URL publique de l'API (retour OAuth Strava, webhooks)                                                                                    |
-| `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | non       | —                      | Application Strava (ADR 0026) ; absents, l'import Strava est coupé (secret)                                                              |
-| `STRAVA_TOKEN_KEY`                         | si Strava | —                      | Clé AES-256 (32 octets en base64) des jetons Strava en base (secret)                                                                     |
-| `STRAVA_RETURN_URL_PREFIXES`               | non       | `runmon://`            | Adresses de retour vers l'app acceptées ; `exp://` en plus pour Expo Go                                                                  |
-| `STRAVA_WEBHOOK_VERIFY_TOKEN`              | non       | —                      | Jeton choisi à la création de l'abonnement aux webhooks                                                                                  |
-| `STRAVA_WEBHOOK_SUBSCRIPTION_ID`           | non       | —                      | Abonnement attendu ; les évènements des autres sont ignorés                                                                              |
-| `STRAVA_IMPORT_INTERVAL_MS`                | non       | `15000`                | Intervalle de la file d'import Strava ; `0` la coupe                                                                                     |
-| `STRAVA_TRANSPORT`                         | non       | `http`                 | `memory` (faux Strava) réservé aux tests                                                                                                 |
-| `API_DOCS_ENABLED`                         | non       | `true` hors production | Documentation interactive                                                                                                                |
-| `REMINDER_INTERVAL_MS`                     | non       | `1800000`              | Tour des rappels push (ADR 0033) ; `0` le coupe                                                                                          |
-| `TERRAIN_PROVIDER`                         | non       | `none`                 | `overpass` pour lire les milieux (ADR 0016). **À activer pour la bêta** : sans lui, la moitié des rares et épiques n'apparaissent jamais |
-| `TERRAIN_OVERPASS_URL`                     | non       | `overpass-api.de`      | Instance Overpass ; l'instance publique suffit pour une bêta de quelques dizaines de joueurs                                             |
+| Variable                                   | Requis    | Défaut                        | Rôle                                                                                                                                     |
+| ------------------------------------------ | --------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                                 | oui       | —                             | `development`, `test`, `staging`, `production`                                                                                           |
+| `DATABASE_URL`                             | oui       | —                             | PostgreSQL de l'application (compte aux droits minimaux : pas de `CREATE DATABASE`)                                                      |
+| `WEB_APP_URL`                              | oui       | —                             | URL du web, pour les liens des e-mails                                                                                                   |
+| `CORS_ORIGINS`                             | non       | vide                          | Origines web autorisées, séparées par des virgules                                                                                       |
+| `PORT`                                     | non       | `3000`                        |                                                                                                                                          |
+| `LOG_LEVEL`                                | non       | `info`                        | `fatal` … `trace`, `silent`                                                                                                              |
+| `TRUST_PROXY_HOPS`                         | non       | `0`                           | Nombre de proxys devant l'API (IP réelle pour la limitation de débit)                                                                    |
+| `SESSION_TTL_DAYS`                         | non       | `30`                          | Durée des sessions                                                                                                                       |
+| `COOKIE_DOMAIN`                            | non       | —                             | Domaine parent si web et API sont sur des sous-domaines distincts                                                                        |
+| `COOKIE_SECURE`                            | non       | `true` hors dev/test          | Interdit à `false` en staging/production                                                                                                 |
+| `AUTH_RATE_LIMIT_PER_MINUTE`               | non       | `10`                          | Tentatives par minute et par IP sur les routes d'authentification                                                                        |
+| `MOBILE_MIN_VERSION`                       | non       | —                             | Version mobile minimale (x.y.z) ; en dessous, réponse 426                                                                                |
+| `MAIL_TRANSPORT`                           | non       | `log`                         | `smtp` imposé en staging/production                                                                                                      |
+| `SMTP_URL`                                 | si smtp   | —                             | Envoi des e-mails                                                                                                                        |
+| `MAIL_FROM`                                | non       | `RunMon <no-reply@localhost>` | Expéditeur des e-mails ; à renseigner en staging/production                                                                              |
+| `PUSH_TRANSPORT`                           | non       | `log`                         | Notifications push : `expo` imposé en staging/production (ADR 0022)                                                                      |
+| `EXPO_ACCESS_TOKEN`                        | non       | —                             | Seulement si la « sécurité renforcée des notifications » Expo est activée (secret)                                                       |
+| `PUSH_DISPATCH_INTERVAL_MS`                | non       | `10000`                       | Intervalle d'envoi de la file des notifications ; `0` la coupe                                                                           |
+| `API_PUBLIC_URL`                           | si Strava | —                             | URL publique de l'API (retour OAuth Strava, webhooks)                                                                                    |
+| `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | non       | —                             | Application Strava (ADR 0026) ; absents, l'import Strava est coupé (secret)                                                              |
+| `STRAVA_TOKEN_KEY`                         | si Strava | —                             | Clé AES-256 (32 octets en base64) des jetons Strava en base (secret)                                                                     |
+| `STRAVA_RETURN_URL_PREFIXES`               | non       | `runmon://`                   | Adresses de retour vers l'app acceptées ; `exp://` en plus pour Expo Go                                                                  |
+| `STRAVA_WEBHOOK_VERIFY_TOKEN`              | non       | —                             | Jeton choisi à la création de l'abonnement aux webhooks                                                                                  |
+| `STRAVA_WEBHOOK_SUBSCRIPTION_ID`           | non       | —                             | Abonnement attendu ; les évènements des autres sont ignorés                                                                              |
+| `STRAVA_IMPORT_INTERVAL_MS`                | non       | `15000`                       | Intervalle de la file d'import Strava ; `0` la coupe                                                                                     |
+| `STRAVA_TRANSPORT`                         | non       | `http`                        | `memory` (faux Strava) réservé aux tests                                                                                                 |
+| `API_DOCS_ENABLED`                         | non       | `true` hors production        | Documentation interactive                                                                                                                |
+| `REMINDER_INTERVAL_MS`                     | non       | `1800000`                     | Tour des rappels push (ADR 0033) ; `0` le coupe                                                                                          |
+| `WEATHER_PROVIDER`                         | non       | `open-meteo`                  | Météo des sorties (Open-Meteo, gratuit, sans clé) ; `none` la coupe (tests, hors ligne)                                                  |
+| `TERRAIN_PROVIDER`                         | non       | `none`                        | `overpass` pour lire les milieux (ADR 0016). **À activer pour la bêta** : sans lui, la moitié des rares et épiques n'apparaissent jamais |
+| `TERRAIN_OVERPASS_URL`                     | non       | `overpass-api.de`             | Instance Overpass ; l'instance publique suffit pour une bêta de quelques dizaines de joueurs                                             |
 
 Web : `NEXT_PUBLIC_API_URL` (public), `API_INTERNAL_URL` (optionnel, réseau interne).
 Mobile : `EXPO_PUBLIC_API_URL` (public, intégré au bundle — aucun secret). Les notifications push
@@ -77,6 +79,10 @@ demandée (pas d'`ACCESS_BACKGROUND_LOCATION`, donc pas de déclaration de local
 arrière-plan sur Google Play). Il faut un build de développement ou de production : dans Expo Go
 sur iOS, l'app repasse au suivi au premier plan et demande de garder l'écran allumé. À la revue
 App Store, justifier le mode `location` par l'enregistrement des sorties.
+
+L'import depuis Apple Santé et Health Connect (ADR 0029) exige aussi un build natif : dans Expo Go,
+il est simplement indisponible. iOS demande la capacité HealthKit sur l'identifiant d'app (compte
+Apple Developer payant) ; Google Play, une déclaration d'accès aux données de santé.
 
 ## Déployer l'API
 
@@ -157,6 +163,15 @@ pendant le déploiement : renommage ou suppression de colonne en _expand and con
 - À brancher selon l'hébergeur : collecte des logs, alerte sur le taux de 5xx, alerte si
   `/api/v1/health/ready` échoue, alerte sur les échecs d'envoi d'e-mail.
 
+## Mesure de rétention
+
+```sh
+pnpm --filter @runmon/api analytics:retention
+```
+
+Rapport en lecture seule des cohortes D1, D7 et D30, sur les seuls joueurs qui ont donné leur
+accord (ADR 0031). Le script n'amorce pas l'application (ni import Strava, ni notifications).
+
 ## Sauvegardes
 
 - Production : sauvegardes automatiques de l'hébergeur PostgreSQL (point-in-time recovery si disponible).
@@ -171,15 +186,29 @@ pendant le déploiement : renommage ou suppression de colonne en _expand and con
 
 ## Données personnelles
 
-- Stockées : e-mail, nom affiché, empreinte du mot de passe (argon2id), sessions (empreinte du jeton,
+- Compte : e-mail, nom affiché, empreinte du mot de passe (argon2id), sessions (empreinte du jeton,
   user-agent), jetons de réinitialisation (empreinte).
-- Supprimer un compte supprime en cascade ses sessions, jetons et projets (contraintes de clé étrangère).
+- Sorties : tracé GPS complet (`activities.polyline`), heures, distance, dénivelé, météo et milieux
+  traversés. Les traces importées (GPX, Apple Santé, Health Connect) suivent le même chemin.
+- Pas quotidiens (ADR 0028) : nombre de pas par heure, seulement pour le jour et la veille.
+- Strava (ADR 0026) : identifiant et nom de l'athlète, jetons chiffrés en AES-256-GCM.
+- Notifications (ADR 0022) : jetons Expo des appareils, historique des notifications envoyées.
+- Rétention (ADR 0031) : jours d'ouverture de l'app, seulement avec l'accord du joueur.
+- Envoyés à des tiers : une position de la sortie arrondie à ~1 km, sans identité, à Open-Meteo
+  (`WEATHER_PROVIDER`), tracé à Overpass si `TERRAIN_PROVIDER=overpass`, notifications au service
+  push d'Expo.
+- Supprimer un utilisateur en base supprime en cascade toutes ses données (contraintes de clé
+  étrangère), y compris les duels, sièges et assauts où il était l'adversaire d'un autre joueur.
+  **Aucune route ne permet encore de supprimer son compte** (tâche F-003 du backlog).
 - À définir avant la production : durée de conservation des sessions expirées et des jetons utilisés
   (tâche de purge), procédure d'export et de suppression sur demande.
 
 ## Limites connues
 
 - Limitation de débit en mémoire : par instance. Avec plusieurs instances, prévoir un stockage partagé.
-- Pas de file de tâches : l'e-mail de réinitialisation est envoyé pendant la requête. Si l'envoi devient
-  lent ou peu fiable, passer par une file avec reprise (outbox) — voir le plan, §5 « Asynchronisme ».
+- Les files en base (notifications, imports Strava) tournent dans chaque instance de l'API et
+  réservent leurs lignes par `FOR UPDATE SKIP LOCKED` : sûres à plusieurs instances.
+- L'e-mail de réinitialisation est envoyé pendant la requête, hors file. Si l'envoi devient lent ou
+  peu fiable, le passer par une file en base avec reprise, comme les notifications — voir
+  [`boilerplate-engineering-rules.md`](../boilerplate-engineering-rules.md), « Asynchronisme ».
 - Pas de vérification d'adresse e-mail à l'inscription.
