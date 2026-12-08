@@ -104,11 +104,8 @@ export function EvolutionSequence({
         style={{ paddingTop: insets.top + 24, paddingBottom: insets.bottom + 16 }}
       >
         <View className="items-center gap-2 px-6">
-          <Text
-            role="heading"
-            className="font-pixel-bold text-paper text-center text-2xl"
-            accessibilityLiveRegion="polite"
-          >
+          {/* Pas de région live : la révélation est annoncée une fois, explicitement. */}
+          <Text role="heading" className="font-pixel-bold text-paper text-center text-2xl">
             {revealed ? t.born(to) : t.evolving(from)}
           </Text>
           {revealed && type ? <TypeBadge type={type} /> : null}
