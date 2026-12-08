@@ -132,7 +132,8 @@ function Invoke-ClaudeSession {
                 Write-Log "Usage limit, reset in $waitMinutes min: too long, next scheduled run will retry."
                 return 'error'
             }
-            if ($sessionId) { $resumeId = $sessionId }
+            # Resume only a session that had started working; otherwise start over.
+            if ($sessionId -and [int]$json.num_turns -gt 1) { $resumeId = $sessionId }
             Write-Log ("Usage limit: waiting until {0:HH:mm}." -f $reset)
             if (-not (Wait-Until $reset)) { return 'paused' }
             continue
