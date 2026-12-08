@@ -19,6 +19,10 @@ $FactoryDefaultLimitWaitMinutes = 30
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 $OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 
+# GitHub CLI may be missing from PATH in shells opened before its install.
+$ghDir = Join-Path $env:ProgramFiles 'GitHub CLI'
+if ((Test-Path $ghDir) -and ($env:Path -notlike "*$ghDir*")) { $env:Path = "$ghDir;$env:Path" }
+
 function Test-FactoryPaused {
     return (Test-Path $FactoryPauseFile)
 }
