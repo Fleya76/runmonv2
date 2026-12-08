@@ -84,6 +84,9 @@ export const creatureMessages = defineMessages({
       otherWay: (n: number, type: string, balance: number) =>
         `Autre voie : ${n} Essences ${type} (vous en avez ${balance}). Chaque km couru avec une créature ${type} active en rapporte une.`,
       born: (name: string) => `${name} est né !`,
+      evolving: (name: string) => `${name} évolue…`,
+      skipHint: 'Touchez pour passer',
+      continue: 'Continuer',
       evolve: 'Faire évoluer',
       notReady: 'Pas encore prête',
       orSpend: (n: number, type: string, balance: number) =>
@@ -192,6 +195,9 @@ export const creatureMessages = defineMessages({
       otherWay: (n: number, type: string, balance: number) =>
         `Another way: ${n} ${type} Essences (you have ${balance}). Every km run with an active ${type} creature earns one.`,
       born: (name: string) => `${name} is born!`,
+      evolving: (name: string) => `${name} is evolving…`,
+      skipHint: 'Tap to skip',
+      continue: 'Continue',
       evolve: 'Evolve',
       notReady: 'Not ready yet',
       orSpend: (n: number, type: string, balance: number) =>
@@ -301,6 +307,9 @@ export const creatureMessages = defineMessages({
       otherWay: (n: number, type: string, balance: number) =>
         `Otra vía: ${n} Esencias de ${type} (tienes ${balance}). Cada km corrido con una criatura de ${type} activa da una.`,
       born: (name: string) => `¡Ha nacido ${name}!`,
+      evolving: (name: string) => `${name} está evolucionando…`,
+      skipHint: 'Toca para saltar',
+      continue: 'Continuar',
       evolve: 'Evolucionar',
       notReady: 'Aún no está lista',
       orSpend: (n: number, type: string, balance: number) =>

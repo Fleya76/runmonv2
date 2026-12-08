@@ -35,6 +35,7 @@ import {
 import { creatureMessages } from '../i18n';
 import { speciesInfo } from '../species-info';
 import { levelProgressValue } from './creature-card';
+import { EvolutionSequence } from './evolution-sequence';
 
 export function CreatureDetail({ creatureId }: { creatureId: string }) {
   const { data, error, isPending, refetch } = useCreature(creatureId);
@@ -276,15 +277,34 @@ function Evolution({ creature }: { creature: Creature }) {
   const player = usePlayer();
   const t = useMessages(creatureMessages).detail;
   const elements = gameVocabulary().elements;
+  const [sequence, setSequence] = useState<{ fromSpeciesId: string; toSpeciesId: string } | null>(
+    null,
+  );
   const { evolution } = creature;
+  // Séquence plein écran à la réussite : elle reste montée même si la nouvelle forme est finale.
+  const sequenceView = sequence ? (
+    <EvolutionSequence {...sequence} onClose={() => setSequence(null)} />
+  ) : null;
   if (!evolution.toSpeciesId || !evolution.condition) {
     return (
-      <PixelFrame variant="inset" contentClassName="p-4">
-        <Text variant="muted">{t.finalStage}</Text>
-      </PixelFrame>
+      <>
+        {sequenceView}
+        <PixelFrame variant="inset" contentClassName="p-4">
+          <Text variant="muted">{t.finalStage}</Text>
+        </PixelFrame>
+      </>
     );
   }
-  const next = speciesInfo(evolution.toSpeciesId).name;
+  const toSpeciesId = evolution.toSpeciesId;
+  const next = speciesInfo(toSpeciesId).name;
+  // Les formes sont figées à l'appui : après la réponse, la fiche montre déjà la nouvelle.
+  const evolveWith = (useEssences: boolean) => {
+    const fromSpeciesId = creature.speciesId;
+    evolve.mutate(
+      { useEssences },
+      { onSuccess: () => setSequence({ fromSpeciesId, toSpeciesId }) },
+    );
+  };
   const levelReached = evolution.level !== null && creature.level >= evolution.level;
   const cost = evolution.essenceCost;
   const balance = cost ? (player.data?.essences[cost.type] ?? 0) : 0;
@@ -323,15 +343,15 @@ function Evolution({ creature }: { creature: Creature }) {
         ) : null}
       </View>
 
+      {sequenceView}
       {evolve.isError ? <Banner tone="error" message={describeApiError(evolve.error)} /> : null}
-      {evolve.isSuccess ? <Banner tone="success" message={t.born(next)} /> : null}
 
       <Button
         variant="reward"
         size="lg"
         disabled={!evolution.canEvolve}
         pending={evolve.isPending && !evolve.variables.useEssences}
-        onPress={() => evolve.mutate({ useEssences: false })}
+        onPress={() => evolveWith(false)}
       >
         <Text>{evolution.canEvolve ? t.evolve : t.notReady}</Text>
       </Button>
@@ -343,7 +363,7 @@ function Evolution({ creature }: { creature: Creature }) {
             variant="secondary"
             disabled={balance < cost.amount}
             pending={evolve.isPending && evolve.variables.useEssences}
-            onPress={() => evolve.mutate({ useEssences: true })}
+            onPress={() => evolveWith(true)}
           >
             <Text>{t.evolveFor(cost.amount)}</Text>
           </Button>
