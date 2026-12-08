@@ -157,6 +157,9 @@ Vent `#8fe3d8` (rafales), Ténèbres `#7b4fb8` (lune), Endurance `#ff5fa2` (cœu
 | Micro-étiquettes     | **Silkscreen** 400 (OFL), capitales | 10 · 12      | « NIV. », « RARE », coût en Souffle — 2 mots maximum        |
 | Texte courant        | Police système                      | 16 / 24      | Descriptions, aide, règles, réglages : tout texte > 1 ligne |
 
+Exception ([ADR 0036](../decisions/0036-pixel-pour-le-jeu-interface-sobre.md)) : les chiffres de la
+sortie en cours sont en police système grasse à chasse fixe (variante `stat`), lus en mouvement.
+
 Règles : pas de police pixel sous 12 dp ; interlettrage +0,5 sur Silkscreen ; `maxFontSizeMultiplier`
 1,3 sur la police pixel (la mise en page tient), illimité sur le texte courant. Les polices sont
 embarquées (fichiers TTF dans `apps/mobile/assets/fonts`, plugin `expo-font`).
