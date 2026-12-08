@@ -1,7 +1,8 @@
 import { SESSION_COOKIE_NAME } from '@runmon/contracts';
 import { type NextRequest, NextResponse } from 'next/server';
 
-const PUBLIC_PATHS = ['/login', '/register', '/forgot-password', '/reset-password'];
+const PUBLIC_PATHS = ['/login', '/register', '/forgot-password', '/reset-password', '/bienvenue'];
+const LANDING_PATH = '/bienvenue';
 
 /**
  * Redirection rapide vers la connexion quand aucun cookie de session n'est
@@ -14,6 +15,9 @@ export function proxy(request: NextRequest) {
     (path) => pathname === path || pathname.startsWith(`${path}/`),
   );
   if (isPublic || request.cookies.has(SESSION_COOKIE_NAME)) return NextResponse.next();
+
+  // Visiteur sans session sur la racine : page d'accueil publique, l'URL reste `/`.
+  if (pathname === '/') return NextResponse.rewrite(new URL(LANDING_PATH, request.url));
 
   // La page demandée est rouverte après la connexion (validée par `safeRedirectPath`).
   const login = new URL('/login', request.url);

@@ -3,6 +3,22 @@
 /* Couleurs, rayons et typographie : tokens partagés avec le mobile (@runmon/ui). */
 @import '@runmon/ui/theme.css';
 
+/* Polices et animation de l'identité Pixel Art (page d'accueil publique), aux noms du mobile. */
+@theme inline {
+  --font-pixel: var(--font-pixelify), ui-monospace, monospace;
+  --font-micro: var(--font-silkscreen), ui-monospace, monospace;
+  --animate-bob: bob 1.2s steps(2, jump-none) infinite alternate;
+
+  @keyframes bob {
+    from {
+      transform: translateY(0);
+    }
+    to {
+      transform: translateY(-6px);
+    }
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

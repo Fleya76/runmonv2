@@ -79,6 +79,13 @@ describe('tokens', () => {
     expect(css).toContain('@media (prefers-color-scheme: dark)');
   });
 
+  it('expose au web la palette Pixel Art et le thème game, aux noms du mobile', () => {
+    const css = toTailwindCss();
+    expect(css).toContain('--color-night-950: #0d0e1f;');
+    expect(css).toContain('--color-ember-light: #ffb26b;');
+    expect(css).toMatch(/\[data-theme='game'\] \{[^}]*--background: #16182f;/);
+  });
+
   it('produit les variables NativeWind en canaux RGB', () => {
     expect(toNativeWindVars('light')['--primary']).toBe('47 91 211');
     expect(Object.keys(toNativeWindVars('dark'))).toContain('--muted-foreground');

@@ -176,16 +176,21 @@ export function kebab(name: string): string {
 
 const rem = (px: number) => `${px / 16}rem`;
 
+/** `night950` → `night-950`, `emberLight` → `ember-light` : mêmes classes que sur le mobile. */
+const pixelName = (name: string) => kebab(name.replace(/([a-z])(\d)/, '$1-$2'));
+
 /**
  * Thème Tailwind CSS v4 du web : variables de couleur (thème sombre selon la
- * préférence système) et bloc `@theme` qui en fait des classes
- * (`bg-primary`, `rounded-lg`, `text-xl`…). Écrit dans `dist/theme.css` au build.
+ * préférence système, thème `game` sous `data-theme="game"`) et bloc `@theme`
+ * qui en fait des classes (`bg-primary`, `bg-night-800`, `rounded-lg`,
+ * `text-xl`…). Écrit dans `dist/theme.css` au build.
  */
 export function toTailwindCss(): string {
   const vars = (scheme: ColorScheme) =>
     colorTokens.map((name) => `  --${kebab(name)}: ${tokens.color[scheme][name]};`).join('\n');
   const theme = [
     ...colorTokens.map((name) => `  --color-${kebab(name)}: var(--${kebab(name)});`),
+    ...Object.entries(tokens.pixel).map(([name, hex]) => `  --color-${pixelName(name)}: ${hex};`),
     ...Object.entries(tokens.radius).map(([name, px]) => `  --radius-${name}: ${rem(px)};`),
     ...Object.entries(tokens.fontSize).flatMap(([name, [size, lineHeight]]) => [
       `  --text-${name}: ${rem(size)};`,
@@ -197,6 +202,8 @@ export function toTailwindCss(): string {
     '/* Généré depuis @runmon/ui (src/tokens.ts) : ne pas modifier à la main. */',
     `:root {\n${vars('light')}\n  --min-touch-target: ${rem(tokens.minTouchTarget)};\n}`,
     `@media (prefers-color-scheme: dark) {\n  :root {\n${vars('dark').replace(/^/gm, '  ')}\n  }\n}`,
+    // Identité Pixel Art du jeu (ADR 0027), pour les pages web qui le présentent.
+    `[data-theme='game'] {\n  color-scheme: dark;\n${vars('game')}\n}`,
     `@theme inline {\n${theme}\n}`,
     '',
   ].join('\n\n');
