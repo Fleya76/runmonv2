@@ -29,24 +29,23 @@ const KINDS: readonly ActivityKind[] = ['run', 'walk'];
 
 /**
  * Chiffre lu en courant, d'un coup d'œil : grand, contrasté, sur une ligne (la
- * police rétrécit plutôt que de couper « 1:02:45 »). Lu d'un bloc par les
+ * police rétrécit plutôt que de couper « 1:02:45 »). Police système et pas de
+ * cadre (ADR 0036) : rien entre l'œil et le chiffre. Lu d'un bloc par les
  * lecteurs d'écran (« Durée : 12:34 »).
  */
 function BigStat({ label, value }: { label: string; value: string }) {
   const common = useMessages(commonMessages);
   return (
-    <PixelFrame
-      variant="panel"
+    <View
       accessible
       accessibilityLabel={common.labelled(label, value)}
-      className="flex-1"
-      contentClassName="items-center gap-0.5 px-1 py-2"
+      className="flex-1 items-center gap-1"
     >
-      <Text variant="number" className="text-paper text-xl" numberOfLines={1} adjustsFontSizeToFit>
+      <Text variant="stat" numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
-      <Text variant="micro">{label}</Text>
-    </PixelFrame>
+      <Text className="text-night-200 text-sm">{label}</Text>
+    </View>
   );
 }
 
@@ -305,8 +304,8 @@ export function RunRecorder({ stake }: { stake: string | null }) {
             {/* Pas de région live ici : la distance change à chaque position GPS (les annonces
                 vocales la donnent par palier) ; seul le changement d'état est annoncé. */}
             <Text
-              className="font-pixel-bold text-paper text-[48px] leading-[56px]"
-              maxFontSizeMultiplier={1.2}
+              variant="stat"
+              className="text-6xl"
               numberOfLines={1}
               adjustsFontSizeToFit
               accessibilityLabel={common.labelled(t.distance, formatDistance(stats.distanceM))}
@@ -314,14 +313,13 @@ export function RunRecorder({ stake }: { stake: string | null }) {
               {formatDistance(stats.distanceM)}
             </Text>
             <Text
-              variant="micro"
               accessibilityLiveRegion="polite"
-              className={cn('text-sm', TRACKING_CLASS[trackingState])}
+              className={cn('text-base font-semibold', TRACKING_CLASS[trackingState])}
             >
               {t.tracking[trackingState]}
             </Text>
           </View>
-          <View className="flex-row gap-3">
+          <View className="border-night-700 flex-row gap-3 border-t-2 pt-4">
             <BigStat label={t.duration} value={formatDuration(stats.elapsedS)} />
             <BigStat label={t.pace} value={formatPace(stats.elapsedS, stats.distanceM)} />
             <BigStat label={t.elevation} value={`${stats.elevationGainM} m`} />

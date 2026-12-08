@@ -6,7 +6,6 @@ import { CreatureAvatar, speciesInfo, typeLabel, useCreatures } from '@/features
 import { DropCard, encounterReason, noEncounterHint } from '@/features/drops';
 import { TerritoryOutcomeCard } from '@/features/territory';
 import { Banner } from '@/shared/components/banner';
-import { Pill } from '@/shared/components/pill';
 import { QueryState } from '@/shared/components/query-state';
 import { Button } from '@/shared/components/ui/button';
 import { GameIcon } from '@/shared/components/game-icon';
@@ -79,6 +78,17 @@ function ResultView({ result }: { result: ActivityResultDto }) {
   const common = useMessages(commonMessages);
   const vocabulary = gameVocabulary();
   const statusMessages: Partial<Record<string, string>> = t.status;
+  const details = [
+    ...activity.categories.map((type) => typeLabel(type)),
+    ...activity.terrain.map((tag) => vocabulary.terrains[tag]),
+    ...(activity.source === 'gpx' ? [t.gpx] : []),
+    ...(activity.source === 'strava' ? [t.strava] : []),
+    ...(activity.weather
+      ? [
+          `${t.weather[activity.weather.condition]}, ${Math.round(activity.weather.temperatureC)} °C`,
+        ]
+      : []),
+  ];
 
   return (
     <View className="gap-5">
@@ -123,6 +133,10 @@ function ResultView({ result }: { result: ActivityResultDto }) {
           />
           <Metric label={messages.elevation} value={`${activity.elevationGainM} m`} />
         </View>
+        {/* Ce qui décrit la sortie (types, terrain, source, météo), en une ligne et non en pastilles. */}
+        {details.length > 0 ? (
+          <Text className="text-night-200 text-center text-sm">{details.join(' · ')}</Text>
+        ) : null}
       </PixelFrame>
 
       {accepted ? (
@@ -195,22 +209,6 @@ function ResultView({ result }: { result: ActivityResultDto }) {
               ))}
             </View>
           ) : null}
-
-          <View className="flex-row flex-wrap gap-2">
-            {activity.categories.map((type) => (
-              <Pill key={type} label={typeLabel(type)} />
-            ))}
-            {activity.terrain.map((tag) => (
-              <Pill key={tag} label={vocabulary.terrains[tag]} />
-            ))}
-            {activity.source === 'gpx' ? <Pill label={t.gpx} /> : null}
-            {activity.source === 'strava' ? <Pill label={t.strava} /> : null}
-            {activity.weather ? (
-              <Pill
-                label={`${t.weather[activity.weather.condition]} · ${Math.round(activity.weather.temperatureC)} °C`}
-              />
-            ) : null}
-          </View>
         </PixelFrame>
       ) : null}
 

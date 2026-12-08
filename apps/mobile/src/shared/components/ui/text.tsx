@@ -28,6 +28,11 @@ const textVariants = cva(
         /** Étiquette courte en capitales (« NIV. », « RARE ») : deux mots au plus. */
         micro: 'font-micro text-xs uppercase text-night-400',
         small: 'font-pixel text-sm',
+        /**
+         * Chiffre lu en mouvement (sortie en cours, ADR 0036) : police système grasse,
+         * chiffres à chasse fixe qui ne dansent pas, sans plafond d'agrandissement.
+         */
+        stat: 'font-bold tabular-nums text-paper text-3xl',
         // Texte courant : police système, lisible et sans plafond de taille.
         p: 'mt-3 leading-7',
         blockquote: 'border-night-600 mt-4 border-l-2 pl-3 italic',
