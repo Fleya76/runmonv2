@@ -58,8 +58,10 @@ jobs:
       - name: Installation reproductible (lockfile figé)
         run: pnpm install --frozen-lockfile
 
-      - name: API compilée
-        run: pnpm turbo run build --filter=@runmon/api
+      # Paquets partagés de l'application aussi (`@runmon/ui`…) : le bundle release les lit
+      # depuis leur `dist/`, que seul `build` produit.
+      - name: API et paquets partagés compilés
+        run: pnpm turbo run build --filter=@runmon/api --filter=@runmon/mobile^...
 
       - name: APK de test (release, API locale)
         run: pnpm --filter @runmon/mobile e2e:build

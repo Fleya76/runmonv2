@@ -1,5 +1,5 @@
 import * as Notifications from 'expo-notifications';
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { registerForPush } from './push-registration';
 import { pushTarget } from './push-target';
@@ -26,6 +26,6 @@ export function usePushNotifications(enabled: boolean): void {
     const target = pushTarget(lastResponse.notification.request.content.data);
     // Une seule navigation par toucher, même si l'écran se remonte.
     Notifications.clearLastNotificationResponse();
-    if (target) router.push(target as Href);
+    if (target) router.push(target);
   }, [enabled, lastResponse, router]);
 }
