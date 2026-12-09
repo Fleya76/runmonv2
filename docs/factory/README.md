@@ -28,6 +28,11 @@ Réponds dans l'issue `Daily` du jour par un commentaire :
 Puis relis les PR `factory/*` et merge celles qui te conviennent. Un commentaire de revue sur une
 PR est traité en priorité au passage suivant.
 
+Le worker utilise les skills de Claude Code installés sur ce PC : `write-spec`, `ux-copy`,
+`accessibility-review`, `security-audit`, puis `simplify` et `code-review` avant chaque PR. La
+liste fait foi dans [prompts/worker.md](prompts/worker.md). Les skills sont chargés depuis
+`~/.claude` : une session ne voit que ce qui y est installé.
+
 Les sessions signent tout ce qu'elles écrivent sur GitHub par `[factory]`. Un commentaire sans
 cette marque vient de toi.
 

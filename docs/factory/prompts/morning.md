@@ -21,7 +21,9 @@ Rassemble, sans rien inventer :
 
 Propose 1 à 3 directives, numérotées, prises dans le backlog (`prête` ou `sans risque`) ou dans
 les blocages de la veille. Pour chacune : l'ID du backlog, le résultat attendu en une phrase, et
-le risque. Respecte la stratégie § 6 : aucun nouveau système de jeu, jamais de puissance payante.
+le risque, ainsi que les skills que le worker devra utiliser (tableau « Skills à utiliser » de
+`docs/factory/prompts/worker.md`). Respecte la stratégie § 6 : aucun nouveau système de jeu, jamais
+de puissance payante.
 Rappelle en une ligne les tâches `humain` les plus urgentes.
 
 ## 3. Publier
