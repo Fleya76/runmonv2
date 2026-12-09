@@ -85,10 +85,26 @@ describe('assaultSummary', () => {
 });
 
 describe('mapNotice', () => {
-  const calm = { zoomedOut: false, error: false, loading: false, truncated: false, empty: false };
+  const calm = {
+    zoomedOut: false,
+    error: false,
+    loading: false,
+    outsidePilot: false,
+    truncated: false,
+    empty: false,
+  };
 
   it('ne dit rien quand des zones sont affichées', () => {
     expect(mapNotice(calm)).toBeNull();
+  });
+
+  it('dit où se jouent les territoires hors de la zone pilote, avant la carte vide', () => {
+    expect(mapNotice({ ...calm, outsidePilot: true, empty: true })).toBe(
+      'Pendant la bêta, les territoires se jouent à Rouen. Vos sorties d’ici comptent pour le reste.',
+    );
+    expect(mapNotice({ ...calm, outsidePilot: true, error: true })).toBe(
+      'Territoires indisponibles pour le moment.',
+    );
   });
 
   it('explique comment prendre une zone sur une carte vide', () => {

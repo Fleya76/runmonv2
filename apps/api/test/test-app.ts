@@ -34,6 +34,8 @@ const testEnv: Record<string, string> = {
   STRAVA_IMPORT_INTERVAL_MS: '0',
   // Pas d'appel réseau sortant pendant les tests.
   WEATHER_PROVIDER: 'none',
+  // Territoires partout ; un test de la zone pilote la fixe lui-même.
+  TERRITORY_PILOT_AREA: '',
   // Les tests enchaînent beaucoup de connexions depuis la même IP ; la
   // limitation de débit est testée à part avec une limite basse.
   AUTH_RATE_LIMIT_PER_MINUTE: '10000',

@@ -2533,6 +2533,9 @@
           },
           "truncated": {
             "type": "boolean"
+          },
+          "outsidePilotArea": {
+            "type": "boolean"
           }
         },
         "required": [

@@ -5,6 +5,25 @@ const booleanString = z
   .optional()
   .transform((value) => (value === undefined ? undefined : value === 'true'));
 
+/** `minLat,minLon,maxLat,maxLon` en rectangle valide, sinon `null`. */
+function parseBox(value: string) {
+  const parts = value.split(',').map((part) => Number(part.trim()));
+  const [minLat, minLon, maxLat, maxLon] = parts;
+  if (
+    parts.length !== 4 ||
+    minLat === undefined ||
+    minLon === undefined ||
+    maxLat === undefined ||
+    maxLon === undefined ||
+    parts.some((n) => !Number.isFinite(n))
+  ) {
+    return null;
+  }
+  const inRange = minLat >= -90 && maxLat <= 90 && minLon >= -180 && maxLon <= 180;
+  if (!inRange || maxLat <= minLat || maxLon <= minLon) return null;
+  return { minLat, minLon, maxLat, maxLon };
+}
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'staging', 'production']),
@@ -53,6 +72,27 @@ const envSchema = z
      */
     TERRAIN_PROVIDER: z.enum(['overpass', 'none']).default('none'),
     TERRAIN_OVERPASS_URL: z.url().default('https://overpass-api.de/api/interpreter'),
+
+    /**
+     * Zone pilote de la bêta (stratégie § 6, règle 4), `minLat,minLon,maxLat,maxLon` :
+     * hors d'elle, les sorties ne prennent pas de cellule et la carte reste vide.
+     * Absente ou vide : territoires partout.
+     */
+    TERRITORY_PILOT_AREA: z
+      .string()
+      .optional()
+      .transform((value, ctx) => {
+        if (value === undefined || value.trim() === '') return null;
+        const area = parseBox(value);
+        if (!area) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'attendu « minLat,minLon,maxLat,maxLon », bornes croissantes',
+          });
+          return z.NEVER;
+        }
+        return area;
+      }),
 
     MAIL_TRANSPORT: z.enum(['smtp', 'log', 'memory']).default('log'),
     SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
