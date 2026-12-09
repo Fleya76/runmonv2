@@ -11,7 +11,10 @@ apps/
 packages/
   contracts/          Schémas Zod des requêtes/réponses + génération d'openapi.json
   api-client/         Client typé (openapi-fetch) généré depuis openapi.json, ApiError, unwrap
-  ui/                 Design tokens partagés (couleurs sémantiques clair/sombre, rayons, typographie)
+  game-core/          Règles du jeu, pures et partagées par l'API et le mobile : catalogue des espèces,
+                      moteur de combat, entraînement, missions, RULES_VERSION (ADR 0008, 0009, 0018)
+  ui/                 Design tokens partagés (couleurs sémantiques clair/sombre, palette pixel, rayons,
+                      typographie)
   types/              Types réellement transverses (Brand, assertNever)
   config-typescript/  tsconfig partagés (strict)
   config-eslint/      ESLint partagé (typescript-eslint, cycles, frontières entre features)
@@ -56,7 +59,19 @@ packages/contracts (Zod)
 
 Les modules triviaux (`health`, `docs`) n'ont pas ces couches : pas d'architecture imposée sans besoin.
 
-`common/` contient l'outillage transverse : configuration validée, erreurs, logs, base, e-mail, sécurité.
+Modules métier : `auth`, `projects` (implémentation de référence), et ceux du jeu : `activities`,
+`battles`, `creatures`, `crews`, `economy`, `league`, `missions`, `notifications`, `player`,
+`seasons`, `steps`, `strava`, `territories`.
+
+`common/` contient l'outillage transverse : configuration validée, erreurs, logs, base, e-mail,
+notifications push, sécurité.
+
+Tâches de fond : pas de file externe. Les notifications push (ADR 0022) et les imports Strava
+(ADR 0026) sont des files en base (`push_notifications`, `strava_imports`), vidées à intervalle
+régulier par un répartiteur dans le processus de l'API (`PUSH_DISPATCH_INTERVAL_MS`,
+`STRAVA_IMPORT_INTERVAL_MS`) ; réservation `FOR UPDATE SKIP LOCKED`, donc sûres à plusieurs
+instances. Le tour des rappels (ADR 0033, `REMINDER_INTERVAL_MS`) alimente la file des
+notifications.
 
 ## Authentification et autorisation
 
@@ -73,15 +88,15 @@ Les modules triviaux (`health`, `docs`) n'ont pas ces couches : pas d'architectu
 
 ## Fronts
 
-| État            | Web                                                                   | Mobile                                                                     |
-| --------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Données serveur | TanStack Query (`features/*/api`) ; Server Components pour la session | TanStack Query                                                             |
-| Formulaires     | React Hook Form + schémas du contrat                                  | idem                                                                       |
-| Styles          | Tailwind CSS 4 ; tokens via `@runmon/ui/theme.css`                    | NativeWind 4 (Tailwind 3.4) ; tokens via `tailwind.config.ts` + `vars()`   |
-| Composants      | shadcn/ui (copiés dans `shared/components/ui`), Lucide                | React Native Reusables (copiés dans `shared/components/ui`), Lucide        |
-| Session         | Cookie httpOnly, vérifié par l'API dans le layout `(app)`             | `AuthProvider` + SecureStore, `Stack.Protected`                            |
-| Filtres         | Paramètres d'URL (`/projects?status=archived`)                        | —                                                                          |
-| Hors ligne      | —                                                                     | `onlineManager` (expo-network), rafraîchissement au retour au premier plan |
+| État            | Web                                                                   | Mobile                                                                                                   |
+| --------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Données serveur | TanStack Query (`features/*/api`) ; Server Components pour la session | TanStack Query                                                                                           |
+| Formulaires     | React Hook Form + schémas du contrat                                  | idem                                                                                                     |
+| Styles          | Tailwind CSS 4 ; tokens via `@runmon/ui/theme.css`                    | NativeWind 4 (Tailwind 3.4) ; tokens via `tailwind.config.ts` + `vars()`, thème unique `game` (ADR 0027) |
+| Composants      | shadcn/ui (copiés dans `shared/components/ui`), Lucide                | React Native Reusables (copiés dans `shared/components/ui`), `PixelFrame`, icônes pixel `GameIcon`       |
+| Session         | Cookie httpOnly, vérifié par l'API dans le layout `(app)`             | `AuthProvider` + SecureStore, `Stack.Protected`                                                          |
+| Filtres         | Paramètres d'URL (`/projects?status=archived`)                        | —                                                                                                        |
+| Hors ligne      | —                                                                     | `onlineManager` (expo-network), rafraîchissement au retour au premier plan                               |
 
 Les composants d'interface sont propres à chaque plateforme. Seuls les tokens sont partagés
 (`@runmon/ui`) : deux composants adaptés valent mieux qu'un composant universel plein de conditions.

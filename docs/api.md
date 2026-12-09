@@ -9,7 +9,8 @@ Document brut : `GET /api/docs/openapi.json`, identique à `packages/contracts/o
 - JSON en entrée et en sortie. Les champs inconnus des requêtes sont ignorés.
 - Dates : ISO 8601 UTC (`2026-10-14T19:25:31.425Z`). Identifiants : UUID v7.
 - Toutes les routes exigent une session, sauf celles marquées publiques (santé, documentation,
-  inscription, connexion, réinitialisation).
+  inscription, connexion, réinitialisation, et pour Strava : retour OAuth `GET /strava/callback`,
+  webhooks `GET` et `POST /strava/webhook`).
 - `x-request-id` : repris s'il est fourni (8 à 64 caractères `[A-Za-z0-9_-]`), sinon généré ; renvoyé
   dans chaque réponse et présent dans chaque ligne de log.
 
@@ -36,6 +37,10 @@ Document brut : `GET /api/docs/openapi.json`, identique à `packages/contracts/o
 | 426  | `CLIENT_UPGRADE_REQUIRED` (application mobile trop ancienne)                       |
 | 429  | `RATE_LIMITED`                                                                     |
 | 500  | `INTERNAL_ERROR` (sans détail ni pile ; chercher le `correlationId` dans les logs) |
+
+Ce tableau ne liste que les codes communs et ceux de l'authentification et des projets. Chaque
+domaine du jeu déclare les siens dans son schéma de `packages/contracts/src/<domaine>/schemas.ts`
+(`ActivityErrorCode`, `BattleErrorCode`, `CreatureErrorCode`…), qui fait foi.
 
 Les clients décident à partir de `code`, jamais de `message`. Le champ `code` du schéma est une chaîne
 libre : un ancien client doit accepter un code apparu après sa publication.
