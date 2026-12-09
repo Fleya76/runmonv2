@@ -6,6 +6,9 @@ question, ne lance aucun skill interactif. Tu ne modifies aucun fichier du repo.
 Lis d'abord `CLAUDE.md`, `AGENTS.md`, `docs/factory/README.md`, `docs/factory/backlog.md` et la
 section 6 de `docs/strategie/strategie-de-lancement.md`.
 
+Commandes shell : une commande simple par appel, sans boucle `for`, sans variable ni script
+`python` ou `node -e` : ils sont refusés.
+
 ## 1. Bilan de la veille
 
 Rassemble, sans rien inventer :
@@ -21,7 +24,9 @@ Rassemble, sans rien inventer :
 
 Propose 1 à 3 directives, numérotées, prises dans le backlog (`prête` ou `sans risque`) ou dans
 les blocages de la veille. Pour chacune : l'ID du backlog, le résultat attendu en une phrase, et
-le risque. Respecte la stratégie § 6 : aucun nouveau système de jeu, jamais de puissance payante.
+le risque, ainsi que les skills que le worker devra utiliser (tableau « Skills à utiliser » de
+`docs/factory/prompts/worker.md`). Respecte la stratégie § 6 : aucun nouveau système de jeu, jamais
+de puissance payante.
 Rappelle en une ligne les tâches `humain` les plus urgentes.
 
 ## 3. Publier

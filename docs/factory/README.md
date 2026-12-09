@@ -14,7 +14,7 @@ une fois par jour, par écrit, dans une issue GitHub « Daily ». Rien ne part e
 - Les sessions tournent dans le worktree `..\runmon-factory`, jamais dans ton dossier de travail.
 - Quand la limite de tokens tombe, le script lit l'heure de déblocage, attend, puis relance la même
   session (`scripts/factory/run-session.ps1`). Un verrou empêche deux workers en même temps.
-- Plafond : 10 sessions par jour (`FACTORY_DAILY_CAP` dans `scripts/factory/common.ps1`).
+- Plafond : 15 sessions par jour (`FACTORY_DAILY_CAP` dans `scripts/factory/common.ps1`).
 - Journaux locaux : `.factory/logs/` (ignoré par Git).
 
 ## Ton rôle chaque matin
@@ -27,6 +27,11 @@ Réponds dans l'issue `Daily` du jour par un commentaire :
 
 Puis relis les PR `factory/*` et merge celles qui te conviennent. Un commentaire de revue sur une
 PR est traité en priorité au passage suivant.
+
+Le worker utilise les skills de Claude Code installés sur ce PC : `write-spec`, `ux-copy`,
+`accessibility-review`, `security-audit`, puis `simplify` et `code-review` avant chaque PR. La
+liste fait foi dans [prompts/worker.md](prompts/worker.md). Les skills sont chargés depuis
+`~/.claude` : une session ne voit que ce qui y est installé.
 
 Les sessions signent tout ce qu'elles écrivent sur GitHub par `[factory]`. Un commentaire sans
 cette marque vient de toi.
