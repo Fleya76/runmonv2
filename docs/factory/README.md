@@ -14,7 +14,7 @@ une fois par jour, par écrit, dans une issue GitHub « Daily ». Rien ne part e
 - Les sessions tournent dans le worktree `..\runmon-factory`, jamais dans ton dossier de travail.
 - Quand la limite de tokens tombe, le script lit l'heure de déblocage, attend, puis relance la même
   session (`scripts/factory/run-session.ps1`). Un verrou empêche deux workers en même temps.
-- Plafond : 10 sessions par jour (`FACTORY_DAILY_CAP` dans `scripts/factory/common.ps1`).
+- Plafond : 15 sessions par jour (`FACTORY_DAILY_CAP` dans `scripts/factory/common.ps1`).
 - Journaux locaux : `.factory/logs/` (ignoré par Git).
 
 ## Ton rôle chaque matin

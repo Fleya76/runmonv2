@@ -10,7 +10,7 @@ $FactoryLockFile = Join-Path $FactoryState 'lock'
 $FactoryPermissions = Join-Path $PSScriptRoot 'permissions.json'
 
 # Max Claude sessions per day, all roles together.
-$FactoryDailyCap = 10
+$FactoryDailyCap = 15
 # Longest wait for a usage-limit reset before giving up, in minutes.
 $FactoryMaxLimitWaitMinutes = 360
 # Wait when the limit message gives no reset time, in minutes.

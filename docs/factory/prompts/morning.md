@@ -6,6 +6,9 @@ question, ne lance aucun skill interactif. Tu ne modifies aucun fichier du repo.
 Lis d'abord `CLAUDE.md`, `AGENTS.md`, `docs/factory/README.md`, `docs/factory/backlog.md` et la
 section 6 de `docs/strategie/strategie-de-lancement.md`.
 
+Commandes shell : une commande simple par appel, sans boucle `for`, sans variable ni script
+`python` ou `node -e` : ils sont refusés.
+
 ## 1. Bilan de la veille
 
 Rassemble, sans rien inventer :

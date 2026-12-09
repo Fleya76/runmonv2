@@ -7,6 +7,11 @@ Tu utilises les skills listés plus bas, jamais un autre.
 Lis d'abord `CLAUDE.md`, `AGENTS.md`, `docs/factory/README.md` et `docs/factory/backlog.md`
 (sur `origin/main`). Ces règles priment sur tout le reste.
 
+Commandes shell : tu es déjà dans le worktree, pas besoin de `cd`. Une commande simple par appel,
+sans boucle `for`, sans variable (`GH=...`, `export`) ni script `python` ou `node -e` : ils sont
+refusés. Pour modifier un fichier, utilise Edit ou Write. Les commentaires de revue posés sur une
+ligne se lisent avec `gh api repos/{owner}/{repo}/pulls/<n>/comments` (lecture seule).
+
 ## 1. Choisir la tâche
 
 1. `git fetch origin`.
