@@ -30,6 +30,8 @@ export const territoryMessages = defineMessages({
       zoomedOut: 'Zoomez pour voir les territoires.',
       error: 'Territoires indisponibles pour le moment.',
       loading: 'Chargement des territoires…',
+      outsidePilot: (city: string) =>
+        `Pendant la bêta, les territoires se jouent à ${city}. Vos sorties d’ici comptent pour le reste.`,
       truncated: 'Trop d’hexagones ici : zoomez pour tout voir.',
       empty:
         'Aucune zone dans ce coin : courez au moins 150 m dans un hexagone pour prendre la première.',
@@ -159,6 +161,8 @@ export const territoryMessages = defineMessages({
       zoomedOut: 'Zoom in to see territories.',
       error: 'Territories unavailable right now.',
       loading: 'Loading territories…',
+      outsidePilot: (city: string) =>
+        `During the beta, territories are played in ${city}. Your runs here still count for everything else.`,
       truncated: 'Too many hexes here: zoom in to see everything.',
       empty: 'No zones around here: run at least 150 m in a hex to take the first one.',
     },
@@ -283,6 +287,8 @@ export const territoryMessages = defineMessages({
       zoomedOut: 'Acerca el mapa para ver los territorios.',
       error: 'Territorios no disponibles por ahora.',
       loading: 'Cargando territorios…',
+      outsidePilot: (city: string) =>
+        `Durante la beta, los territorios se juegan en ${city}. Tus carreras aquí cuentan para todo lo demás.`,
       truncated: 'Demasiados hexágonos aquí: acerca el mapa para verlo todo.',
       empty: 'Ninguna zona por aquí: corre al menos 150 m en un hexágono para tomar la primera.',
     },

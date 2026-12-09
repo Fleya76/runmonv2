@@ -73,6 +73,11 @@ export const territoryCellsResponseSchema = z
     items: z.array(territoryCellSchema),
     /** Plus de `TERRITORY_MAX_CELLS` cellules dans la zone : zoomer pour tout voir. */
     truncated: z.boolean(),
+    /**
+     * La zone de carte est hors de la zone pilote de la bêta : les territoires ne
+     * s'y jouent pas. Absent des API antérieures au flag : traiter comme `false`.
+     */
+    outsidePilotArea: z.boolean().optional(),
   })
   .meta({ id: 'TerritoryCellsResponse' });
 

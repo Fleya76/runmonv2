@@ -29,8 +29,8 @@ export class TerritoriesController {
     @CurrentUser() user: AuthenticatedUser,
     @Query(new ZodValidationPipe(territoryCellsQuerySchema)) query: TerritoryCellsQuery,
   ): Promise<TerritoryCellsResponse> {
-    const { cells, truncated } = await this.territories.cells(user.id, query);
-    return { items: cells.map(toCellDto), truncated };
+    const { cells, truncated, outsidePilotArea } = await this.territories.cells(user.id, query);
+    return { items: cells.map(toCellDto), truncated, outsidePilotArea };
   }
 
   @Get('zones')

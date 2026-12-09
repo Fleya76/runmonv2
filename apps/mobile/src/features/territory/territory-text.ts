@@ -2,6 +2,7 @@ import type { Assault, Rent, Siege, TerritoryCell, Zone } from '@runmon/contract
 import { pick } from '../../shared/i18n/messages';
 import { formatTimeLeft } from '../../shared/lib/format';
 import { territoryMessages } from './i18n';
+import { PILOT_CITY } from './map-geometry';
 
 /**
  * Pourquoi un assaut à distance n'est pas possible contre cette zone, en clair ;
@@ -61,6 +62,8 @@ export function mapNotice(state: {
   error: boolean;
   /** Premier chargement des cellules : une carte vide ne veut pas encore dire « personne ici ». */
   loading: boolean;
+  /** Carte hors de la zone pilote de la bêta : les territoires ne s'y jouent pas. */
+  outsidePilot: boolean;
   truncated: boolean;
   empty: boolean;
 }): string | null {
@@ -68,6 +71,7 @@ export function mapNotice(state: {
   if (state.zoomedOut) return t.zoomedOut;
   if (state.error) return t.error;
   if (state.loading) return t.loading;
+  if (state.outsidePilot) return t.outsidePilot(PILOT_CITY.name);
   if (state.truncated) return t.truncated;
   if (state.empty) return t.empty;
   return null;

@@ -232,14 +232,17 @@ function TerritoryMapView({ start, hasZone }: { start: MapRegion; hasZone: boole
   }, [hasZone, showsUserLocation, moveDuration]);
 
   const empty = cells.data !== undefined && cells.data.items.length === 0;
+  // Absent des API antérieures au flag de la zone pilote : la carte reste ouverte.
+  const outsidePilot = cells.data?.outsidePilotArea === true;
   const notice = mapNotice({
     zoomedOut: !box,
     error: Boolean(cells.error),
     loading: cells.isPending,
+    outsidePilot,
     truncated: Boolean(cells.data?.truncated),
     empty,
   });
-  const showPilot = empty && farFromPilot(region);
+  const showPilot = outsidePilot || (empty && farFromPilot(region));
 
   return (
     <View className="flex-1">

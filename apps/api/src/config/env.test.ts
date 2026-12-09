@@ -24,6 +24,32 @@ function errorMessage(source: Record<string, string>): string {
   throw new Error('Configuration acceptée à tort');
 }
 
+describe('TERRITORY_PILOT_AREA', () => {
+  it('est coupée par défaut, et quand elle est vide', () => {
+    expect(parseEnv(valid).TERRITORY_PILOT_AREA).toBeNull();
+    expect(parseEnv({ ...valid, TERRITORY_PILOT_AREA: ' ' }).TERRITORY_PILOT_AREA).toBeNull();
+  });
+
+  it('lit un rectangle minLat,minLon,maxLat,maxLon', () => {
+    const env = parseEnv({ ...valid, TERRITORY_PILOT_AREA: '49.33, 0.95, 49.52, 1.25' });
+    expect(env.TERRITORY_PILOT_AREA).toEqual({
+      minLat: 49.33,
+      minLon: 0.95,
+      maxLat: 49.52,
+      maxLon: 1.25,
+    });
+  });
+
+  it.each(['49.3,0.9,49.5', '49.5,0.9,49.3,1.2', 'a,b,c,d', '49.3,0.9,91,1.2', '1,2,3,4,5'])(
+    'refuse « %s »',
+    (value) => {
+      expect(errorMessage({ ...valid, TERRITORY_PILOT_AREA: value })).toContain(
+        'TERRITORY_PILOT_AREA',
+      );
+    },
+  );
+});
+
 describe('parseEnv', () => {
   it('applique les valeurs par défaut', () => {
     const env = parseEnv(valid);

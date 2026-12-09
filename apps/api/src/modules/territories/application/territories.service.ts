@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   BattleErrorCode,
   CreatureErrorCode,
@@ -20,6 +20,7 @@ import {
 } from '@runmon/game-core';
 import { polygonToCells } from 'h3-js';
 import { AppError } from '../../../common/errors/app-error.js';
+import { ENV, type Env } from '../../../config/env.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { type BattleRecord, BattlesService, battleRewardKey } from '../../battles/index.js';
 import { CreaturesRepository, playerNotOnboarded, toCreatureState } from '../../creatures/index.js';
@@ -27,6 +28,7 @@ import { CrewRaidWatcher, CrewsRepository } from '../../crews/index.js';
 import { EconomyService, utcDayStart } from '../../economy/index.js';
 import { notices, NotificationsService } from '../../notifications/index.js';
 import { crossedCells } from '../domain/cells.js';
+import { boxMeetsPilotArea, withinPilotArea } from '../domain/pilot-area.js';
 import { decayCutoff, hoursFrom, planRun, regroupZones } from '../domain/territory-rules.js';
 import {
   type AssaultRecord,
@@ -65,6 +67,7 @@ export class TerritoriesService {
     private readonly crews: CrewsRepository,
     private readonly raids: CrewRaidWatcher,
     private readonly notifications: NotificationsService,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   // --- Sortie ----------------------------------------------------------------
@@ -83,7 +86,11 @@ export class TerritoriesService {
     // Les sièges expirés du coureur se règlent avant que la carte ne bouge.
     await this.settleExpired(tx, runnerId, now);
 
-    const crossed = crossedCells(validSegments(points));
+    // Hors de la zone pilote, une sortie ne prend ni n'assiège aucune cellule.
+    const crossed = withinPilotArea(
+      crossedCells(validSegments(points)),
+      this.env.TERRITORY_PILOT_AREA,
+    );
     const empty: RunTerritory = {
       outcome: { capturedCells: 0, refreshedCells: 0, takenCells: 0 },
       sieges: [],
@@ -390,7 +397,12 @@ export class TerritoriesService {
       [query.maxLat, query.maxLon],
       [query.maxLat, query.minLon],
     ];
-    const inBox = polygonToCells(polygon, T.h3Resolution);
+    const area = this.env.TERRITORY_PILOT_AREA;
+    const outsidePilotArea = !boxMeetsPilotArea(query, area);
+    // Hors de la zone pilote, rien ne s'affiche, même des cellules prises avant la limite.
+    const inBox = outsidePilotArea
+      ? []
+      : withinPilotArea(polygonToCells(polygon, T.h3Resolution), area);
     const rows = await this.territories.activeCellsAmong(
       inBox,
       decayCutoff(now),
@@ -415,6 +427,7 @@ export class TerritoriesService {
         garrison: (row.zoneId ? garrisons.get(row.zoneId)?.current : undefined) ?? G.max,
       })),
       truncated: rows.length > TERRITORY_MAX_CELLS,
+      outsidePilotArea,
     };
   }
 
