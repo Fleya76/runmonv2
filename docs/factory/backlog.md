@@ -12,7 +12,7 @@ La PR qui termine une tâche passe son état à `faite` dans ce fichier.
 
 | ID    | Tâche                                                                                                                                                                                        | Type        | État     |
 | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | -------- |
-| F-010 | Événements fins en interne (onboarding, sortie démarrée/terminée, tracé perdu, combat, mission, duel), avec le même consentement que l'ADR 0031 et sans outil tiers : ADR, puis API + mobile | prête       | à faire  |
+| F-010 | Événements fins en interne (onboarding, sortie démarrée/terminée, tracé perdu, combat, mission, duel), avec le même consentement que l'ADR 0031 et sans outil tiers : ADR, puis API + mobile | prête       | en cours |
 | F-001 | Feature flag pour limiter territoires et équipes à la ville pilote (API + mobile, tests compris)                                                                                             | prête       | à faire  |
 | F-002 | Onboarding de 60 secondes jusqu'à la première récompense : audit du parcours actuel, puis spec (`write-spec`) à valider                                                                      | prête       | à faire  |
 | F-003 | Suppression de compte depuis l'app et brouillon de politique de confidentialité (mentionne ADR 0031)                                                                                         | prête       | à faire  |

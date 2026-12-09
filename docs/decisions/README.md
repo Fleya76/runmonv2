@@ -27,3 +27,4 @@ Une décision par fichier, numérotée, jamais réécrite : une décision rempla
 | [0034](0034-invitation-equipe-et-boss-vaincu.md)  | Code d'invitation d'équipe et notification « boss vaincu »                   | Acceptée |
 | [0035](0035-recurrence-saine.md)                  | Récurrence saine : semaine de repos, heures calmes, Camp apaisé              | Acceptée |
 | [0036](0036-pixel-pour-le-jeu-interface-sobre.md) | Pixel pour le jeu, interface sobre pour la lecture                           | Acceptée |
+| [0037](0037-evenements-fins-internes.md)          | Événements fins internes, avec consentement                                  | Proposée |
